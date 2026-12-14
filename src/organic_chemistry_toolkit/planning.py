@@ -35,6 +35,9 @@ _EAS_SELECTIVE_REACTIONS = {
     "Friedel-Crafts methylation",
     "Friedel-Crafts ethylation",
     "Friedel-Crafts acetylation",
+    "Friedel-Crafts isopropylation",
+    "Friedel-Crafts sec-butylation",
+    "Friedel-Crafts acylation",
 }
 _LESS_SUBSTITUTED = {"anti-Markovnikov HBr addition", "internal alkene hydroboration"}
 _MARKOVNIKOV_REACTIONS = {
@@ -44,9 +47,11 @@ _MARKOVNIKOV_REACTIONS = {
     "alkene bromohydrin formation",
     "alkene chloromethoxylation",
     "alkene hydration",
+    "alkene ethoxy addition",
+    "alkene bromothiolation",
     "alkene hydrohalogenation",
 }
-_ZAITSEV_REACTIONS = {"dehydrohalogenation", "alcohol dehydration"}
+_ZAITSEV_REACTIONS = {"dehydrohalogenation", "alcohol dehydration", "sulfonate elimination"}
 _SIGNED_SELECTIVITY_REACTIONS = (
     _EAS_SELECTIVE_REACTIONS
     | _MARKOVNIKOV_REACTIONS
@@ -62,6 +67,7 @@ _ALKENE_STEREO_ADDITIONS = {
     "bromination": (35, True),
     "alkene chlorohydrin formation": ((8, 17), True),
     "alkene bromohydrin formation": ((8, 35), True),
+    "alkene bromothiolation": ((16, 35), True),
     "alkene chloromethoxylation": ((8, 17), True),
     "internal alkene hydroboration": ((8, 1), False),
     "alkene chlorination": (17, True),
@@ -120,6 +126,8 @@ def _alkene_substitution_score(product):
 
 def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas_scores):
     """Return a heuristic regioselectivity score for one matched product set."""
+    if reaction_name in _EAS_SELECTIVE_REACTIONS:
+        return float(eas_scores.get(map_to_react_idx.get(1), 0.0))
     if reaction_name == "Grignard epoxide opening" and len(mols) == 2:
         return float(
             mols[1].GetAtomWithIdx(map_to_react_idx[3]).GetDegree()
@@ -128,10 +136,6 @@ def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas
     if not reaction_name or len(mols) != 1:
         return 0.0
     mol = mols[0]
-
-    if reaction_name in _EAS_SELECTIVE_REACTIONS:
-        r_idx = map_to_react_idx.get(1)
-        return float(eas_scores.get(r_idx, 0.0)) if r_idx is not None else 0.0
 
     if reaction_name in _MARKOVNIKOV_REACTIONS | _LESS_SUBSTITUTED:
         i1 = map_to_react_idx.get(1)
@@ -290,6 +294,69 @@ def _anti_bromination_products(reactant, product):
     return _stereospecific_alkene_addition(reactant, product, atomic_num=35, anti=True)
 
 
+def _cis_halohydrin(mol, sites):
+    """Check the actual reacting pair, not unrelated substituents elsewhere in the molecule."""
+    from .chmc42 import _ring_face
+
+    oxygen, a, b = (sites[i] for i in (1, 2, 3))
+    for ring in mol.GetRingInfo().AtomRings():
+        if len(ring) not in (5, 6) or a not in ring or b not in ring:
+            continue
+        halogen = next(
+            n.GetIdx() for n in mol.GetAtomWithIdx(b).GetNeighbors() if n.GetAtomicNum() in (17, 35)
+        )
+        face = _ring_face(mol, ring, a, oxygen)
+        if face is not None and face == _ring_face(mol, ring, b, halogen):
+            return True
+    return False
+
+
+def _alkane_weights(mol, reaction_name):
+    """Illustrative rates per hydrogen times the number of symmetry-equivalent H atoms."""
+    from .chmc42 import _RADICAL_RATES
+    from collections import Counter
+
+    if any(
+        a.GetAtomicNum() != 6
+        or a.GetHybridization() != Chem.HybridizationType.SP3
+        or a.GetFormalCharge()
+        for a in mol.GetAtoms()
+    ):
+        return {}
+    rates = _RADICAL_RATES["Br" if reaction_name == "radical bromination" else "Cl"]
+    ranks = Chem.CanonicalRankAtoms(mol, breakTies=False)
+    counts = Counter(ranks)
+    return {
+        a.GetIdx(): counts[ranks[a.GetIdx()]] * a.GetTotalNumHs() * rates[a.GetDegree() - 1]
+        for a in mol.GetAtoms()
+        if 1 <= a.GetDegree() <= 3
+    }
+
+
+_RELATED_TRANSFORMATIONS = {
+    "ester hydrolysis": ("lactone hydrolysis",),
+    "amide hydrolysis": ("lactam hydrolysis",),
+    "cyclic ketal deprotection": (
+        "mixed cyclic ketal hydrolysis",
+        "spiroketal hydrolysis",
+        "six-membered ketal deprotection",
+    ),
+    "HCl addition": ("terminal alkyne hydrochlorination",),
+}
+
+
+def _da_variants(mols):
+    """Extra [4+2] bond patterns. Preserve the six ring map numbers for stereo transfer."""
+    if mols[1].HasSubstructMatch(Chem.MolFromSmarts("[C]#[C]")):
+        yield "[C:1]=[C:2][C:3]=[C:4].[C:5]#[C:6]>>[C:1]1[C:2]=[C:3][C:4][C:5]=[C:6]1"
+    if mols[0].HasSubstructMatch(Chem.MolFromSmarts("o1cccc1")):
+        for before, after in (("=", "-"), ("#", "=")):
+            yield (
+                "[o:7]1[c;R1:1][c;R1:2][c;R1:3][c;R1:4]1."
+                f"[C:5]{before}[C:6]>>[O:7]1[C:1]2[C:2]=[C:3][C:4]1[C:5]{after}[C:6]2"
+            )
+
+
 def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, traces=None):
     """Run template and return (groups, scores, invalid_count, hit_match_cap)."""
     if reaction_name in ("Wittig methylenation", "Wittig reaction") and mols[0].HasSubstructMatch(
@@ -302,25 +369,29 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, trac
             substrate.GetAtomWithIdx(idx).SetBoolProp("_protected", True)
         mols = (substrate, *mols[1:])
     raw = rxn.RunReactants(tuple(mols), maxProducts=max_outcomes + 1)
-    ring_reaction = {
-        "ester hydrolysis": "lactone hydrolysis",
-        "amide hydrolysis": "lactam hydrolysis",
-    }.get(reaction_name)
-    if ring_reaction and len(raw) <= max_outcomes:
-        raw += _syn_reaction(ring_reaction, synthesis_library, 1).RunReactants(
-            tuple(mols), maxProducts=max_outcomes + 1 - len(raw)
+    if reaction_name == "Diels-Alder":
+        extra = (rdChemReactions.ReactionFromSmarts(rule) for rule in _da_variants(mols))
+    else:
+        extra = (
+            _syn_reaction(name, synthesis_library, 1)
+            for name in _RELATED_TRANSFORMATIONS.get(reaction_name, ())
         )
+    for variant in extra:
+        if len(raw) > max_outcomes:
+            break
+        raw += variant.RunReactants(tuple(mols), maxProducts=max_outcomes + 1 - len(raw))
     truncated = len(raw) > max_outcomes
     raw = raw[:max_outcomes]
     groups = {}
     scores = {}
     invalid = 0
-    eas_scores = (
-        _eas_site_scores(mols[0])[0]
-        if reaction_name in _EAS_SELECTIVE_REACTIONS and len(mols) == 1
+    eas_scores = _eas_site_scores(mols[0])[0] if reaction_name in _EAS_SELECTIVE_REACTIONS else {}
+    stereo_spec = _ALKENE_STEREO_ADDITIONS.get(reaction_name)
+    weights = (
+        _alkane_weights(mols[0], reaction_name)
+        if raw and reaction_name in {"radical bromination", "radical chlorination"}
         else {}
     )
-    stereo_spec = _ALKENE_STEREO_ADDITIONS.get(reaction_name)
 
     def outcomes():
         for outcome in raw:
@@ -356,7 +427,11 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, trac
             invalid += 1
             continue
         for product in outcome:
-            if reaction_name in _ZAITSEV_REACTIONS | {"radical bromination", "radical chlorination"}:
+            if reaction_name in _ZAITSEV_REACTIONS | {
+                "radical bromination",
+                "radical chlorination",
+                "beta methoxy elimination",
+            }:
                 _elimination_hydrogen(product)
             try:
                 Chem.SanitizeMol(product)
@@ -377,7 +452,11 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, trac
             by_key.sort(key=lambda pair: pair[0])
             key = tuple(smi for smi, _ in by_key)
             prods = tuple(product for _, product in by_key)
+            if reaction_name == "halohydrin closure" and _cis_halohydrin(mols[0], map_to_react_idx):
+                continue
             score = _score_reaction_outcome(reaction_name, mols, prods, map_to_react_idx, eas_scores)
+            if weights:
+                score = weights[map_to_react_idx[1]]
             if key not in groups:
                 if len(groups) >= max_outcomes:
                     product_cap = True
@@ -449,14 +528,14 @@ def reaction_outcomes(
     Pass explain=True to attach the model's bond changes and reasoning to each returned outcome.
     In changes, product_origins lists (input slot, atom index) for each product atom
     in SMILES order, both zero-based. None denotes a template-supplied atom.
-    For dehydrohalogenation only, bulky_base=True favors less substituted alkenes.
+    For halide and sulfonate elimination, bulky_base=True favors less substituted alkenes.
     Use predict_reaction for competing pathways and cyclohexane geometry.
     The output is a structural teaching model, not a prediction of yield.
     """
     limit = _syn_size(max_outcomes, "max_outcomes", 1)
     reaction = _SYNTHESIS_ALIASES.get(reaction, reaction)
-    if bulky_base and reaction != "dehydrohalogenation":
-        raise ValueError("bulky_base is only supported for dehydrohalogenation.")
+    if bulky_base and reaction not in {"dehydrohalogenation", "sulfonate elimination"}:
+        raise ValueError("bulky_base requires a halide or sulfonate elimination.")
     a = molecule(name)
     mols = (a,) if second is None else (a, molecule(second))
     if second is None and reaction not in synthesis_library and reaction in coupling_library:

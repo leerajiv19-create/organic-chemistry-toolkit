@@ -12,6 +12,7 @@ from IPython.display import display
 from .core import molecule
 from .chmc42 import trans_diaxial
 from .planning import reaction_outcomes
+from .templates import reaction_conditions
 from .composition import verify_smiles
 
 
@@ -26,6 +27,10 @@ class _Profile:
 
 
 _E2 = "dehydrohalogenation"
+_SULFONATE_E2 = "sulfonate elimination"
+_ACYL_STEPS = tuple(
+    group + " Grignard acyl substitution" for group in ("ester", "acid chloride", "anhydride")
+)
 _profiles = {}
 
 
@@ -41,6 +46,7 @@ _add(
     "Methyl halides have no beta H; substitution by tert-butoxide is not modeled.",
     "CC(Br)CC",
     _E2,
+    _SULFONATE_E2,
 )
 for label, rx in (
     ("NaOEt|sodium ethoxide|EtONa", "halide to ethyl ether"),
@@ -55,6 +61,8 @@ for label, rx in (
         "CC(Br)CC",
         rx,
         _E2,
+        rx.replace("halide", "sulfonate"),
+        _SULFONATE_E2,
     )
 for label, rx in (
     ("NaN3|sodium azide", "azide"),
@@ -69,6 +77,7 @@ for label, rx in (
         "Steric crowding suppresses SN2. Tertiary centers are excluded.",
         "C[C@H](Br)CC",
         "halide to " + rx,
+        "sulfonate to " + rx,
     )
 _add(
     "H2O|water",
@@ -86,6 +95,7 @@ _add(
     "No rearrangements or solvent trapping. Use HBr/ROOR for the radical pathway.",
     "CC=C",
     "alkene hydrohalogenation",
+    "tertiary alcohol bromination",
 )
 _add(
     "HBr/ROOR|HBr + peroxide|HBr peroxide",
@@ -98,10 +108,16 @@ _add(
 _add(
     "H2O/H+|acid hydration|H3O+",
     "polar addition",
-    "Water traps the carbocation following protonation.",
+    "Water can trap a protonated alkene or hydrolyze an acid-sensitive functional group.",
     "No rearrangements or equilibrium estimates.",
     "CC=C",
     "alkene hydration",
+    "imine hydrolysis",
+    "enamine hydrolysis",
+    "epoxide hydrolysis",
+    "cyclic acetal deprotection",
+    "cyclic ketal deprotection",
+    "six-membered acetal deprotection",
 )
 _add(
     "BH3|hydroboration oxidation|BH3/THF",
@@ -227,9 +243,10 @@ _add(
     "TBAF|tetrabutylammonium fluoride",
     "deprotection",
     "Fluoride attacks silicon; Si–O cleavage and protonation restore OH.",
-    "Only the TBS motif is modeled here.",
+    "Models TBS and TMS ethers separately, without assigning a cleavage order.",
     "CCO[Si](C)(C)C(C)(C)C",
     "TBS deprotection",
+    "TMS deprotection",
 )
 _add(
     "TsCl|tosyl chloride",
@@ -258,20 +275,53 @@ _add(
 _add(
     "Grignard|RMgX",
     "carbonyl addition",
-    "The polarized carbon–magnesium bond supplies a carbon nucleophile. Carbonyl attack gives an alkoxide before workup.",
-    "Supply a covalent Grignard partner as second. Protic groups can quench the reagent.",
+    "Carbon bonded to magnesium attacks an electrophilic carbon. Nitriles give ketones after hydrolysis; acyl derivatives can undergo two additions.",
+    "Supply RMgX as second. Assumes excess for esters, acid chlorides and anhydrides. Protic groups can quench the reagent.",
     "CC=O",
     "Grignard addition",
+    "Grignard nitrile addition",
+    *_ACYL_STEPS,
 )
 _add(
     "RLi|organolithium",
     "carbonyl addition",
-    "Nucleophilic carbon attacks the carbonyl carbon, shifting the pi pair to oxygen.",
+    "Nucleophilic carbon adds to a carbonyl or nitrile. A nitrile gives a ketone on hydrolysis.",
     "Supply a covalent organolithium as second. Acid-base reactions can compete.",
     "CC=O",
     "organolithium addition",
+    "organolithium nitrile addition",
 )
-_partners = {"Grignard": "C[Mg]Br", "RLi": "C[Li]", "Wittig": "C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1"}
+_add(
+    "Gilman|R2CuLi",
+    "acyl substitution",
+    "A diorganocuprate transfers one carbon group to an activated acyl center, giving a ketone.",
+    "Use a symmetric cuprate anion as second. Acid chlorides and acyclic anhydrides only.",
+    "CCC(=O)Cl",
+    "acid chloride Gilman acylation",
+    "anhydride Gilman acylation",
+)
+_add(
+    "Br2/hv|Br2/light|radical bromination",
+    "radical substitution",
+    "Compare the number of equivalent hydrogens and the relative rates of abstraction.",
+    "Only simple saturated hydrocarbons are ranked. Scores are illustrative weights, not yields.",
+    "CCC(C)CC",
+    "radical bromination",
+)
+_add(
+    "Cl2/hv|Cl2/light|radical chlorination",
+    "radical substitution",
+    "Less selective abstraction makes the number of equivalent hydrogens important.",
+    "Only simple saturated hydrocarbons are ranked. Scores are illustrative weights, not yields.",
+    "CCC(C)CC",
+    "radical chlorination",
+)
+_partners = {
+    "Grignard": "C[Mg]Br",
+    "RLi": "C[Li]",
+    "Wittig": "C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1",
+    "Gilman": "C[Cu-]C",
+}
 
 
 def _normalize(s):
@@ -351,10 +401,11 @@ def _wittig(m, partner, group, trace):
 
 def _halide_model(m, key, profile, solvent, temperature, notes):
     sites = m.GetSubstructMatches(Chem.MolFromSmarts("[CX4][Cl,Br,I]"))
-    if len(sites) != 1:
-        notes.append("Requires exactly one alkyl chloride, bromide or iodide.")
+    sulfonates = m.GetSubstructMatches(Chem.MolFromSmarts("[CX4]OS(=O)(=O)[#6]"))
+    if len(sites) + len(sulfonates) != 1 or (sulfonates and key == "H2O"):
+        notes.append("Requires one alkyl halide or sulfonate site; water solvolysis requires a halide.")
         return [], None
-    alpha = m.GetAtomWithIdx(sites[0][0])
+    alpha = m.GetAtomWithIdx((sites or sulfonates)[0][0])
     degree = sum(a.GetAtomicNum() == 6 for a in alpha.GetNeighbors())
     if degree + alpha.GetTotalNumHs() != 3:
         notes.append("The halide carbon must otherwise bear only carbon or H.")
@@ -366,7 +417,7 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
         and n.GetHybridization() == Chem.HybridizationType.SP3
         and n.GetTotalNumHs()
     ]
-    notes.append(f"C[{alpha.GetIdx()}] is the halide carbon; sp3 beta sites bearing H: {beta}.")
+    notes.append(f"C[{alpha.GetIdx()}] bears the leaving group; sp3 beta sites bearing H: {beta}.")
     if degree == 3:
         notes.append("A tertiary carbon blocks backside displacement.")
     if key == "H2O":
@@ -382,7 +433,7 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
         notes.append("Neopentyl-like crowding suppresses ordinary backside displacement.")
         can_sub = False
     if alpha.IsInRing() and can_elim:
-        if not alpha.IsInRingSize(6) or alpha.GetTotalNumHs() != 1:
+        if sulfonates or not alpha.IsInRingSize(6) or alpha.GetTotalNumHs() != 1:
             notes.append("Ring geometry or exocyclic elimination requires a separate analysis.")
             return [], None
         try:
@@ -421,9 +472,10 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
             notes.append("Secondary halide: insufficient evidence to rank SN2 versus E2.")
     branches = []
     if can_sub:
-        branches.append((profile.templates[0], "SN2", sub))
+        rx = profile.templates[0]
+        branches.append((rx.replace("halide", "sulfonate") if sulfonates else rx, "SN2", sub))
     if can_elim:
-        branches.append((_E2, "E2", elim))
+        branches.append((_SULFONATE_E2 if sulfonates else _E2, "E2", elim))
     return branches, allowed
 
 
@@ -442,8 +494,25 @@ def _rearrangement_risk(m, trace):
     )
 
 
+def _second_addition(report, partner):
+    """Follow only the ketone created at the original acyl carbon, even in a keto ester."""
+    final = []
+    for first in report["ranked_outcomes"]:
+        trace = first["why"]["changes"]
+        ketone = first["products"][0]
+        follow = reaction_outcomes(ketone, "Grignard addition", partner, explain=True)
+        report["hit_match_cap"] |= follow["hit_match_cap"]
+        report["invalid_outcomes"] += follow["invalid_outcomes"]
+        for row in follow["ranked_outcomes"]:
+            second = row["why"]["changes"]
+            slot, index = second["template_sites"][1]
+            if slot == 0 and trace["product_origins"][0][index] == trace["template_sites"][2]:
+                final.append(dict(row, first=trace, intermediate=ketone))
+    return final
+
+
 def predict_reaction(substrate, reagent, solvent="", temperature=None, second=None, show=False):
-    """Compare one-event candidates for a reagent profile. Use reagent_reference() for accepted names. Temperature is °C. Conditions affect selected branches only; no yields, universal solvent effects or arbitrary reagent mixtures."""
+    """Compare candidates for a reagent profile. Excess Grignard additions include both steps. Use reagent_reference() for names and limits. Temperature is °C. Rankings are qualitative, not yields."""
     key = next(
         (
             n
@@ -463,7 +532,9 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         ):
             raise ValueError("Enter temperature in °C above absolute zero.")
     if (second is not None) != (key in _partners):
-        raise ValueError("Supply second only for Grignard, RLi or Wittig; see reagent_reference().")
+        raise ValueError(
+            "Supply second only for Grignard, Gilman, RLi or Wittig; see reagent_reference()."
+        )
     m = molecule(substrate)
     partner = molecule(second) if second is not None else None
     profile = _profiles[key]
@@ -482,7 +553,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         branches = [
             (rx, profile.family, int(key == "NaBH4" and "aldehyde" in rx)) for rx in profile.templates
         ]
-    if key in {"Grignard", "RLi", "LiAlH4", "DIBAL-H", "KOtBu", "PCC"} and (
+    if key in {"Grignard", "Gilman", "RLi", "LiAlH4", "DIBAL-H", "KOtBu", "PCC"} and (
         water or medium in {"methanol", "ethanol", "meoh", "etoh"}
     ):
         notes.append("Incompatible reaction medium for this model. Do not enter the workup solvent.")
@@ -493,17 +564,36 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     incomplete = False
     shift_risk = False
     for rx, mechanism, priority in branches:
+        if (
+            rx.endswith("hydrolysis")
+            or rx.endswith("acetal deprotection")
+            or rx == "cyclic ketal deprotection"
+        ):
+            mechanism = rx
+        elif rx.endswith("nitrile addition"):
+            mechanism = "nitrile addition then hydrolysis"
+        elif rx in _ACYL_STEPS:
+            mechanism = "acyl substitution then Grignard addition"
+        elif rx == "tertiary alcohol bromination":
+            mechanism = "SN1"
         report = reaction_outcomes(m, rx, partner, explain=True, bulky_base=key == "KOtBu")
         if report["blocked"]:
             notes.extend(report["blocked_reasons"])
+        ranked_rows = (
+            _second_addition(report, partner) if rx in _ACYL_STEPS else report["ranked_outcomes"]
+        )
         incomplete |= bool(report["hit_match_cap"] or report["invalid_outcomes"])
         candidates = [
-            r
-            for r in report["ranked_outcomes"]
-            if allowed is None or rx != _E2 or r["products"][0] in allowed
+            r for r in ranked_rows if allowed is None or rx != _E2 or r["products"][0] in allowed
         ]
         for row in candidates:
             trace = row["why"]["changes"]
+            if rx == "alkene hydration" and any(
+                n.GetAtomicNum() == 7
+                for site in (1, 2)
+                for n in m.GetAtomWithIdx(trace["template_sites"][site][1]).GetNeighbors()
+            ):
+                continue
             group = row["products"]
             variants = (
                 _wittig(m, partner, group, trace) if key == "Wittig" and trace.get("available") else None
@@ -511,12 +601,16 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             reason = report["selectivity"]
             if row["why"]["site_explanation"]:
                 reason += " " + row["why"]["site_explanation"]
-            if key in {"HBr", "H2O/H+"} and row["label"] != "minor" and _rearrangement_risk(m, trace):
+            if (
+                mechanism == "polar addition"
+                and row["label"] != "minor"
+                and _rearrangement_risk(m, trace)
+            ):
                 shift_risk = True
                 notes.append(
                     "Check a possible 1,2 shift to a more substituted carbocation. Only unrearranged candidates shown; ranking withheld."
                 )
-            if rx == _E2 and mechanism == "E2":
+            if mechanism == "E2":
                 sites = trace["template_sites"]
                 reason += f" Requires an anti-periplanar H on C[{sites[1][1]}] opposite the leaving group on C[{sites[2][1]}]; alkene E/Z not assigned."
             if key == "NaBH4" and "aldehyde" in rx:
@@ -526,6 +620,20 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 changes = {
                     k: trace.get(k, []) for k in ("formed_bonds", "broken_bonds", "changed_bonds")
                 }
+                sites = trace.get("template_sites", {})
+                if "first" in row:
+                    sites = row["first"]["template_sites"]
+                    changes = {
+                        "acyl substitution": row["first"],
+                        "ketone": row["intermediate"],
+                        "second addition": trace,
+                    }
+                    reason = "Two equivalents; atom indices restart at the ketone intermediate."
+                    notes.append(
+                        "The ketone is an intermediate. The same Grignard reagent adds again before workup."
+                    )
+                elif mechanism != profile.family and not halide:
+                    notes.append(reaction_conditions[rx])
                 rows.append(
                     dict(
                         products=products,
@@ -535,7 +643,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                         stereo=stereo,
                         formula=tuple(c["formula"] for c in checks),
                         changes=changes,
-                        sites=trace.get("template_sites", {}),
+                        sites=sites,
                         priority=priority,
                         within=(row["score"] or 0) - index,
                     )
@@ -585,15 +693,17 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         )
     return dict(
         reagent=key,
-        reasoning=profile.reasoning,
+        reasoning=(
+            "Acid activates the C=N or enamine group. Water addition and amine departure restore a carbonyl."
+            if rows and all(r["mechanism"] in {"imine hydrolysis", "enamine hydrolysis"} for r in rows)
+            else profile.reasoning
+        ),
         notes=list(dict.fromkeys(notes)),
-        status="incomplete"
-        if incomplete
-        else "no prediction"
-        if not rows
-        else "ranked"
-        if ranked
-        else "unranked",
+        status=(
+            "incomplete"
+            if incomplete
+            else "no prediction" if not rows else "ranked" if ranked else "unranked"
+        ),
         favored=rows[0]["products"] if ranked and unique else None,
         favored_groups=favored_groups,
         candidates=pd.DataFrame(

@@ -1,0 +1,22 @@
+# page|case|replacement input if needed|new operation (same target as cases.txt)
+0|1-G||Friedel-Crafts isopropylation
+0|1-H||Friedel-Crafts acylation+C=CC(=O)Cl
+0|1-J||beta methoxy elimination
+0|2-B||Friedel-Crafts sec-butylation
+0|2-J||six-membered acetal protection
+0|3-A||Friedel-Crafts acylation+C=CCCC(=O)Cl
+0|3-C||intramolecular alkene hydroarylation
+0|5-G||@Gilman+[Cu-](Cc1ccccc1)Cc1ccccc1
+0|derivatives-k||halide to nitrile;Grignard nitrile addition+Br[Mg]c1ccccc1
+1|acyl-c||ammonium carboxylate formation+CCN
+1|acyl-f||anhydride condensation+CCCC(=O)O
+1|acyl-g||transesterification+CC(C)O
+1|acyl-h||ester aminolysis+CCN
+1|acyl-k||acid chloride aminolysis+CCCN
+1|acyl-m||@Gilman+CC[Cu-]CC
+1|acyl-n||mixed anhydride formation+CCC(=O)[O-]
+1|acyl-q||@Gilman+C[Cu-]C
+4|wheel-ether||alkene ethoxy addition
+4|wheel-thioether||alkene bromothiolation
+7|sequence-c||internal alkene hydroboration;alcohol tosylation;sulfonate elimination
+8|wheel-cleavage||terminal alkyne oxidative cleavage

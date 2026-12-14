@@ -74,7 +74,7 @@ def _path(m, key, row):
         expose.append(sites[1])
     if key == "H2O/H+":
         expose.extend([d, d + 1])
-    if kind == "SN1":
+    if kind == "SN1" and key == "H2O":
         expose.append(d)
     state = Chem.AddHs(state, onlyOnAtoms=expose) if expose else state
     for atom in state.GetAtoms():
@@ -93,7 +93,47 @@ def _path(m, key, row):
         steps.append((title, state, moves, result))
         state = result
 
-    if kind == "polar addition":
+    if kind in {"imine hydrolysis", "enamine hydrolysis"}:
+        h = hydrogen(d)
+        if kind == "imine hydrolysis":
+            carbon, nitrogen = sites[1], sites[2]
+            step("Protonate imine nitrogen", (nitrogen, (nitrogen, h), 0.35), ((d, h), d, -0.35))
+        else:
+            beta, carbon, nitrogen = sites[1], sites[2], sites[3]
+            step(
+                "Protonate the enamine to form an iminium ion",
+                ((beta, carbon), (beta, h), 0.35),
+                ((d, h), d, -0.35),
+                (nitrogen, (nitrogen, carbon), 0.35),
+            )
+        oxygen = d + 1
+        step(
+            "Water attacks the iminium carbon",
+            (oxygen, (oxygen, carbon), 0.35),
+            ((carbon, nitrogen), nitrogen, -0.35),
+        )
+        h = hydrogen(oxygen)
+        step("Deprotonate the oxygen", (d, (d, h), 0.35), ((oxygen, h), oxygen, -0.35))
+        step(
+            "Protonate nitrogen to make a leaving group",
+            (nitrogen, (nitrogen, h), 0.35),
+            ((d, h), d, -0.35),
+        )
+        step(
+            "Release the amine as the carbonyl reforms",
+            (oxygen, (oxygen, carbon), 0.35),
+            ((carbon, nitrogen), nitrogen, -0.35),
+        )
+        h = hydrogen(oxygen)
+        step("Regenerate hydronium", (d, (d, h), 0.35), ((oxygen, h), oxygen, -0.35))
+    elif row.template == "tertiary alcohol bromination":
+        a = sites[1]
+        oxygen = next(n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors() if n.GetAtomicNum() == 8)
+        step("Protonate the alcohol", (oxygen, (oxygen, d), 0.35), ((d, d + 1), d + 1, -0.35))
+        step("Water leaves; form a planar carbocation", ((a, oxygen), oxygen, -0.35))
+        state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        step("Bromide captures the carbocation", (d + 1, (d + 1, a), 0.35))
+    elif kind == "polar addition":
         a, b = sites[1], sites[2]
         h, x = (d, d + 1) if key == "HBr" else (hydrogen(d), d)
         step(
@@ -109,10 +149,11 @@ def _path(m, key, row):
                 (d + 2, (d + 2, h), 0.35),
                 ((d + 1, h), d + 1, -0.35),
             )
-    else:
+    elif kind in {"SN2", "SN1", "E1", "E2"}:
         a = sites[2] if kind in ("E1", "E2") else sites[1]
         neighbors = [n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors()]
-        x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in (17, 35, 53))
+        elements = (8,) if row.template.startswith("sulfonate") else (17, 35, 53)
+        x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in elements)
         departure = ((a, x), x, -0.45)
         if kind == "SN2":
             step("Backside attack and simultaneous departure", (d, (d, a), 0.36), departure)
@@ -140,14 +181,16 @@ def _path(m, key, row):
                 )
                 for i in (a, b):
                     state.GetAtomWithIdx(i).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+    else:
+        raise ValueError("No verified arrow sequence for this transformation.")
     products = Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")
-    if row.products[0] not in products:
+    if not Counter(row.products) <= Counter(products):
         raise ValueError("Arrow product differs from the predicted structure.")
     return steps
 
 
 def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True):
-    """Replay curved arrows for alkyl halide SN1/SN2/E1/E2 or polar HBr/acid hydration. Read paths separately; atom numbers start at zero. Counterions omitted."""
+    """Replay arrows for halide or sulfonate substitution/elimination, tertiary alcohol with HBr, polar addition and imine/enamine hydrolysis. Read paths separately; atom numbers start at zero. Counterions omitted."""
     m = molecule(substrate)
     report = predict_reaction(m, reagent, solvent, temperature)
     key = report["reagent"]

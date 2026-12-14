@@ -1,0 +1,304 @@
+# Page / diagram locator / reference / input(s) / operation(s) / expected product(s)
+# D: depicted endpoint or explicitly drawn example. I: independently inferred.
+# S: a subtask or simplified proxy. @ profile. + coupling partner. ; ordered steps.
+# ? automatic reverse search, > automatic forward search. ! forbidden outcome.
+0|1-A|I|CCC|radical bromination|CC(Br)C
+0|1-B|I|CC(Br)C|@NaOEt:80|C=CC
+0|1-C|I|C=CC|allylic bromination|C=CCBr
+0|1-D|I|C=CCBr|@NaOH:20:water|C=CCO
+0|1-E|I|C=CCO|Jones primary alcohol oxidation|C=CC(=O)O
+0|1-F|I|C=CC(=O)O|acid chloride formation|C=CC(=O)Cl
+0|1-A-F|I|CCC|radical bromination;dehydrohalogenation;allylic bromination;halide to alcohol;Jones primary alcohol oxidation;acid chloride formation|C=CC(=O)Cl
+0|1-G|I|c1ccccc1|~Friedel-Crafts isopropylation|CC(C)c1ccccc1
+0|1-H|I|CC(C)c1ccccc1|~Friedel-Crafts acryloylation|C=CC(=O)c1ccc(C(C)C)cc1
+0|1-J|I|CC(C)c1ccc(C(=O)C2C(OC)C=C(C)CC2)cc1|~E1cb methoxide loss|CC(C)c1ccc(C(=O)C2=CC=C(C)CC2)cc1
+0|1-K|I|CC(C)c1ccc(C(=O)C2=CC=C(C)CC2)cc1|Clemmensen reduction|CC(C)c1ccc(CC2=CC=C(C)CC2)cc1
+0|1-final-addition|I|CC(C)c1ccc(CC2=CC=C(C)CC2)cc1|Diels-Alder+O=C1OC(=O)C=C1|CC(C)c1ccc(CC23C=CC(C)(CC2)C2C(=O)OC(=O)C23)cc1
+0|1-endpoint|D|CCC,c1ccccc1,O=C1OC(=O)C=C1,COC=CC(C)=C|?8|CC(C)c1ccc(CC23C=CC(C)(CC2)C2C(=O)OC(=O)C23)cc1
+0|2-B|I|c1ccccc1|~Friedel-Crafts sec-butylation|CCC(C)c1ccccc1
+0|2-C|I|CCC(C)c1ccccc1|benzylic bromination|CCC(C)(Br)c1ccccc1
+0|2-E|I|CCC(C)(Br)c1ccccc1|dehydrohalogenation|CC=C(C)c1ccccc1
+0|2-F|I|CC=C(C)c1ccccc1|allylic bromination|BrCC=C(C)c1ccccc1
+0|2-alcohol|D|BrCC=C(C)c1ccccc1|halide to alcohol|OCC=C(C)c1ccccc1
+0|2-G|I|OCC=C(C)c1ccccc1|@PCC|O=CC=C(C)c1ccccc1
+0|2-I|I|C=C(C)C=C|Diels-Alder+O=CC=C(C)c1ccccc1|CC1=CCC(C=O)C(C)(c2ccccc2)C1
+0|2-J|D|CC1=CCC(C=O)C(C)(c2ccccc2)C1|cyclic acetal protection|CC1=CCC(C2OCCCO2)C(C)(c2ccccc2)C1
+0|2-endpoint|D|c1ccccc1,CCC(C)Cl,C=C(C)C=C,OCCCO|?8|CC1=CCC(C2OCCCO2)C(C)(c2ccccc2)C1
+0|3-A|I|c1ccccc1|~Friedel-Crafts pentenoylation|C=CCCC(=O)c1ccccc1
+0|3-B|I|C=CCCC(=O)c1ccccc1|Clemmensen reduction|C=CCCCc1ccccc1
+0|3-C|I|C=CCCCc1ccccc1|~intramolecular alkene hydroarylation|CC1CCCc2ccccc21
+0|3-D|I|CC1CCCc2ccccc21|benzylic bromination;benzylic bromination|CC1(Br)CCC(Br)c2ccccc21
+0|3-aromatization|D|CC1(Br)CCC(Br)c2ccccc21|dehydrohalogenation;dehydrohalogenation|Cc1cccc2ccccc12
+0|3-E|I|Cc1cccc2ccccc12|benzylic oxidation|O=C(O)c1cccc2ccccc12
+0|3-G|I|C1C=CCC2C1(C(=O)O)C=Cc1ccccc12|@LiAlH4|C1C=CCC2C1(CO)C=Cc1ccccc12
+0|3-H|I|C1C=CCC2C1(CO)C=Cc1ccccc12|@PCC|C1C=CCC2C1(C=O)C=Cc1ccccc12
+0|3-tail|D|C1C=CCC2C1(C(=O)O)C=Cc1ccccc12|carboxylic acid reduction;PCC primary alcohol oxidation;imine formation+NC1CCCC1|C1C=CCC2C1(C=NC1CCCC1)C=Cc1ccccc12
+0|3-endpoint|D|c1ccccc1,C=CCCC(=O)Cl,C=CC=C,NC1CCCC1|?8|C1C=CCC2C1(C=NC1CCCC1)C=Cc1ccccc12
+0|4-A|I|C=C(C)C(C)C|@HBr|CC(C)(Br)C(C)C
+0|4-B|I|CC(C)(Br)C(C)C|@NaOEt:80|CC(C)=C(C)C
+0|4-D|I|CC(C)=C(C)C|@Br2|CC(C)(Br)C(C)(Br)C
+0|4-F|I|CC(C)(Br)C(C)(Br)C|dehydrohalogenation;dehydrohalogenation|C=C(C)C(C)=C
+0|4-cycloaddition|D|C=C(C)C(C)=C|Diels-Alder+C=CC(C)=O|CC1=C(C)CC(C(C)=O)CC1
+0|4-G|I|CC1=C(C)CC(C(C)=O)CC1|@Grignard+CC(C)(O[Si](C)(C)C)CC[Mg]Br|CC1=C(C)CC(C(C)(O)CCC(C)(C)O[Si](C)(C)C)CC1
+0|4-H|I|CC1=C(C)CC(C(C)(O)CCC(C)(C)O[Si](C)(C)C)CC1|@TBAF|CC1=C(C)CC(C(C)(O)CCC(C)(C)O)CC1
+0|4-endpoint|D|C=C(C)C(C)C,C=CC(C)=O,CC(C)(O[Si](C)(C)C)CC[Mg]Br,c1ccccc1|?8|CC1=C(C)CC(C2(C)CCC(C)(C)c3ccccc32)CC1
+0|5-A-C|I|c1ccccc1|Friedel-Crafts methylation;benzylic methyl bromination|BrCc1ccccc1
+0|5-B-D-F|I|c1ccccc1|Friedel-Crafts ethylation;benzylic oxidation;acid chloride formation|O=C(Cl)c1ccccc1
+0|5-E|I|BrCc1ccccc1|~Gilman reagent formation|[Li+].[Cu-](Cc1ccccc1)Cc1ccccc1
+0|5-G|I|O=C(Cl)c1ccccc1|~Gilman acylation|O=C(Cc1ccccc1)c1ccccc1
+0|5-H|I|O=C(Cc1ccccc1)c1ccccc1|@NaBH4|OC(Cc1ccccc1)c1ccccc1
+0|5-I|I|OC(Cc1ccccc1)c1ccccc1|alcohol dehydration|c1ccccc1/C=C/c1ccccc1
+0|5-final-addition|I|C1=C2NCCNC2=CC1|Diels-Alder+c1ccccc1/C=C/c1ccccc1|C1C2C(c3ccccc3)C(c3ccccc3)C1C1=C2NCCN1
+0|5-endpoint|D|c1ccccc1,C1=C2NCCNC2=CC1|?8|C1C2C(c3ccccc3)C(c3ccccc3)C1C1=C2NCCN1
+0|6-A|I|c1ccccc1|aromatic chlorination|Clc1ccccc1
+0|6-B|I|Clc1ccccc1|Grignard formation|Cl[Mg]c1ccccc1
+0|6-C|I|Cl[Mg]c1ccccc1|Grignard ethylene oxide addition|OCCc1ccccc1
+0|6-D|I|OCCc1ccccc1|alcohol to chloride|ClCCc1ccccc1
+0|6-E|I|ClCCc1ccccc1|aromatic nitration|ClCCc1ccc([N+](=O)[O-])cc1
+0|6-A-E|I|c1ccccc1|aromatic chlorination;Grignard formation;Grignard ethylene oxide addition;alcohol to chloride;aromatic nitration|ClCCc1ccc([N+](=O)[O-])cc1
+0|6-F|I|ClCCc1ccc([N+](=O)[O-])cc1|~Friedel-Crafts phenethylation|O=[N+]([O-])c1ccc(CCc2ccccc2)cc1
+0|6-G|I|O=[N+]([O-])c1ccc(CCc2ccccc2)cc1|benzylic bromination|O=[N+]([O-])c1ccc(CC(Br)c2ccccc2)cc1
+0|6-H|I|O=[N+]([O-])c1ccc(CC(Br)c2ccccc2)cc1|@NaOEt:80|O=[N+]([O-])c1ccc(/C=C/c2ccccc2)cc1
+0|6-adduct-a|D|COC1=CCC=C1|Diels-Alder+O=[N+]([O-])c1ccc(/C=C/c2ccccc2)cc1|COC1=CC2CC1C(c1ccccc1)C2c1ccc([N+](=O)[O-])cc1
+0|6-adduct-b|D|COC1=CCC=C1|Diels-Alder+O=[N+]([O-])c1ccc(/C=C/c2ccccc2)cc1|COC1=CC2CC1C(c1ccc([N+](=O)[O-])cc1)C2c1ccccc1
+0|6-endpoint|D|c1ccccc1,C1CO1,COC1=CCC=C1|?8|COC1=CC2CC1C(c1ccccc1)C2c1ccc([N+](=O)[O-])cc1
+0|SN-a|I|CCCI|@NaOEt::ethanol|CCCOCC
+0|SN-b|I|CCC[C@@H](Cl)C|@NaOH|CCC[C@H](O)C
+0|SN-c|I|CCCBr|@KOtBu|C=CC
+0|SN-d|I|CCCCBr|@NaOH|CCCCO
+0|SN-e|I|CCC(C)(C)Cl|@NaOH|CC=C(C)C
+0|SN-f|I|CCC(C)(C)Cl|@H2O|CCC(C)(C)O
+0|SN-h|I|CC#C|acetylide alkylation+CCCBr|CC#CCCC
+0|SN-i|I|CC#C|acetylide alkylation+BrCC1CCCC1|CC#CCC1CCCC1
+0|SN-j|S|CC1(O)CC(C)CCC1|@HBr|CC1(Br)CC(C)CCC1
+0|SN-k|S|CCC(O)C(C)C|alcohol dehydration|CCC=C(C)C
+0|SN-n|I|Cc1ccc(S(=O)(=O)OCc2ccccc2)cc1|@NaOMe::methanol|COCc1ccccc1
+0|SN-p|I|CC(C)C[C@H](OS(C)(=O)=O)C|sulfonate to nitrile|CC(C)C[C@@H](C#N)C
+0|SN-q|I|CC(C)[C@@H](C)[C@H](Br)C|@NaSH::DMSO|CC(C)[C@@H](C)[C@@H](S)C
+0|SN-u|I|C[C@H]1CCCC[C@H]1Cl|@NaOEt::ethanol|CC1=CCCCC1
+0|SN-w|S|CC1CCC(Br)CC1|@NaOAc::DMF|CC1CCC(OC(C)=O)CC1
+0|SN-x|S|COCCCOS(=O)(=O)c1ccc(C)cc1|@NaN3::MeCN|COCCCN=[N+]=[N-]
+0|SN-y-cis|I|O[C@H]1CCCC[C@H]1Br|!halohydrin closure|C1CCC2OC2C1
+0|SN-z-trans|I|O[C@H]1CCCC[C@@H]1Br|halohydrin closure|C1CCC2OC2C1
+0|Grignard-a|I|CCC(C)=O|@Grignard+CC(C)[Mg]Br|CCC(O)(C)C(C)C
+0|Grignard-b|I|O=Cc1ccccc1|@Grignard+CC[Mg]Cl|CCC(O)c1ccccc1
+0|Grignard-c|I|CCOC(=O)C1CCCC1|ester Grignard acyl substitution+Br[Mg]c1ccccc1;Grignard addition+Br[Mg]c1ccccc1|OC(C1CCCC1)(c1ccccc1)c1ccccc1
+0|Grignard-d|I|Br[Mg]c1ccccc1|Grignard carboxylation|O=C(O)c1ccccc1
+0|Grignard-e|I|CC(C)(C)C[Mg]Br|Grignard epoxide opening+C1CO1|CC(C)(C)CCCO
+0|Grignard-f|I|N#Cc1ccccc1|@Grignard+CC[Mg]Br|CCC(=O)c1ccccc1
+0|DA-a|I|C1=CC=CC1|Diels-Alder+C=CC=O|O=CC1CC2C=CC1C2
+0|DA-b|I|C1=CC=CCC1|Diels-Alder+N#C/C=C\C#N|N#CC1C(C#N)C2C=CC1CC2
+0|DA-c|I|c1ccoc1|Diels-Alder+COC(=O)/C=C/C(=O)OC|COC(=O)C1C(C(=O)OC)C2C=CC1O2
+0|DA-d|I|C1=CC=CC1|Diels-Alder+FC(F)(F)/C=C\C(F)(F)F|FC(F)(F)C1C(C(F)(F)F)C2C=CC1C2
+0|DA-e|I|COC1=CCCC=C1|Diels-Alder+N#CC#CC#N|COC1=CC2CCC1C(C#N)=C2C#N
+0|alkene-6|D|CC(Br)C1CCCC1|dehydrohalogenation;alkene hydration;alcohol dehydration;anti-Markovnikov HBr addition|CCC1CCCC1Br
+0|alkene-7|D|CCC(O)C(C)CC|alcohol dehydration;alkene hydrohalogenation;dehydrohalogenation;terminal alkene hydroboration|CCCC(CO)CC
+0|alkene-8|D|OCC1CCCCC1CC|alcohol to bromide;dehydrohalogenation;alkene hydrohalogenation;dehydrohalogenation;reductive ozonolysis|CC(=O)CCCCC(=O)CC
+0|hydrolysis-a|I|CC(C)N=C1CCCC1|@H3O+|O=C1CCCC1
+0|hydrolysis-d|I|CCN(CC)C1=CCCCC1|@H3O+|O=C1CCCCC1
+0|hydrolysis-e|I|C1CCC2(CC1)OCCO2|cyclic ketal deprotection|O=C1CCCCC1
+0|hydrolysis-f|I|CCOC1(c2ccccc2)CCCCO1|cyclic ketal deprotection|OCCCCC(=O)c1ccccc1
+0|hydrolysis-g|I|C1CC2(OC1)CCCO2|cyclic ketal deprotection|OCCCC(=O)CCCO
+0|enolate-a|D|CC1CCCCC12OCCO2|cyclic ketal deprotection;ketone alpha ethylation|CC1CCCC(CC)C1=O
+0|enolate-b|D|O=C1C=CCCC1|conjugate methyl addition;ketone alpha ethylation|O=C1C(CC)C(C)CCC1
+0|enolate-c|D|CC(C)CC=O|Michael addition+C=CC(C)=O|O=CC(C(C)C)CCC(C)=O
+0|enolate-d|D|CCC(=O)CC|Michael addition+CC=CC(C)=O|CCC(=O)C(C)C(C)CC(C)=O
+0|enolate-x|D|BrCCc1ccccc1|halide to nitrile;nitrile hydrolysis|O=C(O)CCc1ccccc1
+0|benzene-a|D|c1ccccc1|?5|Nc1cccc(Br)c1
+0|benzene-b|D|c1ccccc1|?5|CCCc1ccc(Cl)cc1
+0|benzene-c|D|c1ccccc1|?5|CC=C(C)c1ccc(S(=O)(=O)O)cc1
+0|benzene-d|D|c1ccccc1|?5|Nc1ccc(Cl)cc1
+0|benzene-e|D|c1ccccc1|?5|CCCc1ccc(N)cc1
+0|benzene-f|D|c1ccccc1|?5|CCCc1cccc(Cl)c1
+0|benzene-g|D|c1ccccc1|?5|Clc1cccc(C(Br)(Br)Br)c1
+0|benzene-h|D|c1ccccc1|?5|OCCc1ccc(Cl)cc1
+0|benzene-i|D|c1ccccc1|?5|O=C(O)c1ccc(Br)cc1
+0|arene-a|D|CC(C)c1ccccc1|?6|CC(C)c1cc(Br)cc(Br)c1
+0|arene-b|D|c1ccccc1|?6|Cc1ccc(O)cc1
+0|arene-c|D|Clc1ccccc1|?6|Fc1ccccc1
+0|arene-d|D|c1ccccc1|?6|N#Cc1cccc(Cl)c1
+0|arene-e|D|c1ccccc1|?6|Fc1ccc(Br)cc1
+0|arene-f|D|Nc1ccccc1,CCN|?6|CCNC(=O)c1ccccc1
+0|arene-g|D|c1ccccc1|?6|Cc1c(Cl)cc(O)cc1
+0|arene-h|D|c1ccccc1|?6|Oc1cccc(O)c1
+0|arene-i|D|c1ccccc1|?6|N#Cc1cccc(CC(C)C)c1
+0|arene-j|D|c1ccccc1|?6|Cc1ccc(F)cc1
+0|arene-k|D|c1ccccc1|?6|O=C(O)c1cccc(Cl)c1
+0|arene-l|D|c1ccccc1|?6|O=C(O)c1ccc(O)cc1
+0|derivatives-a|I|CC(C)CC(=O)O|amide formation+CCCN;LiAlH4 amide reduction|CC(C)CCNCCC
+0|derivatives-b|S|O=C(O)C1CCCC1|esterification+CCC[C@@H](O)C|CCC[C@@H](OC(=O)C1CCCC1)C
+0|derivatives-c|S|Clc1ccccc1|Grignard formation;Grignard carboxylation;esterification+CC(C)O|CC(C)OC(=O)c1ccccc1
+0|derivatives-d|I|CCc1ccccc1|benzylic oxidation;carboxylic acid reduction|OCc1ccccc1
+0|derivatives-e-prefix|I|BrCc1ccccc1|halide to nitrile;nitrile hydrolysis;acid chloride formation|O=C(Cl)Cc1ccccc1
+0|derivatives-f|S|CCCO|Jones primary alcohol oxidation;ethyl ester formation|CCC(=O)OCC
+0|derivatives-g|I|CC(C)C(=O)Cl|acid chloride to amide;LiAlH4 amide reduction|CC(C)CN
+0|derivatives-h|I|O=C(O)c1ccccc1|acid chloride formation;acid chloride to amide;amide dehydration|N#Cc1ccccc1
+0|derivatives-i-prefix|I|CCOC(=O)c1ccccc1|ester hydrolysis;acid chloride formation|O=C(Cl)c1ccccc1
+0|derivatives-j-prefix|I|ClC1CCCCC1|Grignard formation;Grignard formaldehyde addition|OCC1CCCCC1
+0|derivatives-k|I|CCCBr|halide to nitrile;Grignard addition+Br[Mg]c1ccccc1|CCCC(=O)c1ccccc1
+0|derivatives-l-prefix|I|CC(C)c1ccccc1|aromatic nitration;aromatic nitro reduction|CC(C)c1ccc(N)cc1
+0|puzzle-C-E|D|CCC=C|bromination;double dehydrohalogenation|CCC#C
+0|puzzle-G|I|CCC#C|terminal alkyne hydration|CCC(C)=O
+0|puzzle-K|I|CCC(C)=O|~selective alpha bromination then elimination|C=CC(=O)C
+0|puzzle-P-K|D|C=CC=C|Diels-Alder+C=CC(C)=O|CC(=O)C1CC=CCC1
+0|puzzle-U|I|CC(=O)C1(Br)CCCCC1|dehydrohalogenation|CC(=O)C1=CCCCC1
+0|puzzle-U-K|D|CC(=O)C1=CCCCC1|Michael addition+C=CC(C)=O|CC(=O)CCCC(=O)C1=CCCCC1
+0|puzzle-X|I|O=C1C=C(C2=CCCCC2)CCC1|Luche reduction|OC1C=C(C2=CCCCC2)CCC1
+0|puzzle-Z-K|D|COC1C=C(C2=CCCCC2)CCC1|Diels-Alder+C=CC(C)=O|CC(=O)C1CC2CCCCC2=C2CCCC(OC)C12
+1|acyl-a|I|CCCC(=O)O|esterification+CC(C)O|CCCC(=O)OC(C)C
+1|acyl-b|I|CCCC(=O)O|acid chloride formation|CCCC(=O)Cl
+1|acyl-c|I|CCCC(=O)O|~acid amine salt without activation|CCCC(=O)[O-].CC[NH3+]
+1|acyl-d|I|CCC(=O)O|amide formation+CC(C)CN|CCC(=O)NCC(C)C
+1|acyl-e|I|CCCC(=O)O|amide formation+CCN|CCCC(=O)NCC
+1|acyl-f|I|CCCC(=O)O|carboxylic acid to anhydride|CCCC(=O)OC(=O)CCC
+1|acyl-g|I|CCOC(=O)c1ccccc1|~isopropyl transesterification|CC(C)OC(=O)c1ccccc1
+1|acyl-h|I|CCOC(=O)CCC|~ester aminolysis with ethylamine|CCCC(=O)NCC
+1|acyl-i|I|CCCC(=O)OC|ester Grignard acyl substitution+CC[Mg]Br;Grignard addition+CC[Mg]Br|CCCC(O)(CC)CC
+1|acyl-j|I|CCCC(=O)OC|ester hydrolysis|CCCC(=O)O.CO
+1|acyl-k|I|O=C(Cl)C1CCCCC1|~acid chloride aminolysis with propylamine|CCCNC(=O)C1CCCCC1
+1|acyl-l|I|O=C(Cl)c1ccccc1|@LiAlH4|OCc1ccccc1
+1|acyl-m|I|CCCC(=O)Cl|~Gilman acylation with diethylcuprate|CCCC(=O)CC
+1|acyl-n|I|O=C(Cl)C1CCCC1|~mixed anhydride formation|CCC(=O)OC(=O)C1CCCC1
+1|acyl-o|I|O=C(Cl)C1CCCCC1|@Grignard+CC[Mg]Br|CCC(O)(CC)C1CCCCC1
+1|acyl-p|I|CCC(=O)OC(=O)CC|@Grignard+Br[Mg]c1ccccc1|CCC(O)(c1ccccc1)c1ccccc1
+1|acyl-q|I|CCC(=O)OC(=O)CC|~anhydride acylation with dimethylcuprate|CCC(C)=O
+1|acyl-r|I|CCCC(N)=O|@LiAlH4|CCCCN
+1|acyl-s|I|CCCC(N)=O|amide hydrolysis;acid chloride formation|CCCC(=O)Cl
+1|acyl-t|I|CCCC(N)=O|amide dehydration|CCCC#N
+1|acyl-u-v|I|CCCC#N|nitrile hydrolysis|CCCC(=O)O
+1|acyl-w|I|CCCC#N|@DIBAL-H:-78|CCCC=O
+1|acyl-x|I|CC(C)CBr|halide to nitrile;LiAlH4 nitrile reduction|CC(C)CCN
+1|acyl-y|I|CCCC#N|@Grignard+CC[Mg]Br|CCCC(=O)CC
+1|acyl-z|I|CCCC#N|@RLi+CCCC[Li]|CCCC(=O)CCCC
+1|reagents-a|D|CCCC(C)=O|>1|CCCC(C)O
+1|reagents-b|D|CCOC(=O)c1ccccc1|>1|O=Cc1ccccc1
+1|reagents-c|D|CC(C)C(=O)O|>1|CC(C)CO
+1|reagents-d|D|CCC(=O)c1ccccc1|>1|CCCc1ccccc1
+1|reagents-e|D|O=C(Cl)c1ccccc1|>1|OCc1ccccc1
+1|reagents-f|D|O=C(Cl)c1ccccc1|>1|O=Cc1ccccc1
+1|reagents-g|D|CCCC(N)=O|>1|CCCCN
+2|worked-aldehyde|D|CCOC(=O)CC=O|cyclic acetal protection;LiAlH4 ester reduction;cyclic acetal deprotection|OCCC=O
+2|worked-automatic|D|CCOC(=O)CC=O|?3|OCCC=O
+2|worked-ketal|D|CCOC(=O)C1CCCC1=O|cyclic ketal protection|CCOC(=O)C1CCCC12OCCO2
+2|worked-Grignard-incompatibility|I|CC(=O)CCCCCBr|!Grignard formation|CC(=O)CCCCC[Mg]Br
+2|practice-a|D|O=CC1CC(Br)CC1|cyclic acetal protection;Grignard formation;Grignard carboxylation;cyclic acetal deprotection|O=CC1CC(C(=O)O)CC1
+2|practice-b|D|CC(=O)CCO,CC(C)[Mg]Br|?3|CC(O)(CCO)C(C)C
+2|practice-c|D|CCOC(=O)CCCC=O|cyclic acetal protection;LiAlH4 ester reduction;cyclic acetal deprotection|OCCCCC=O
+2|practice-d|D|CC(=O)CC#C|cyclic ketal protection;acetylide alkylation+CCCBr;cyclic ketal deprotection|CC(=O)CC#CCCC
+3|1-1|D|CC[C@@H](OS(=O)(=O)C)C|sulfonate to nitrile|CC[C@H](C#N)C
+3|1-3|D|CCC(O)C|>1|CCC(I)C
+3|1-4|D|CC1(Br)CCCCC1|@water|CC1(O)CCCCC1
+3|1-5|S|CC#C|acetylide alkylation+CCC(Br)C|CCC(C)C#CC
+3|1-6|S|CC(OS(=O)(=O)c1ccc(C)cc1)C1CCCC1|@NaSH|CC(S)C1CCCC1
+3|1-7|D|NCCN|amine alkylation+BrCC1CCCC1;amine alkylation+BrCC1CCCC1|C1CCCC1CNCCNCC1CCCC1
+3|2-a|S|CC(C)C(Br)C|@NaCN|CC(C)C(C#N)C
+3|2-b|D|CCO,CCCBr|?1|CCOCCC
+3|2-c|S|CCC(Br)C|@NaOAc|CCC(OC(C)=O)C
+3|2-g|S|CC1CC(Br)CCC1|@NaCN|CC1CC(C#N)CCC1
+3|2-h|D|CC#C,CCCBr|?1|CC#CCCC
+3|2-i|S|CC(Br)C1CCCC1|@NaN3|CC(N=[N+]=[N-])C1CCCC1
+3|2-j|S|OC1CCCCC1Br|halohydrin closure|C1CCC2OC2C1
+4|wheel-hydration|D|CC1=CCCCC1|@H3O+|CC1(O)CCCCC1
+4|wheel-Markovnikov|D|CC1=CCCCC1|@HBr|CC1(Br)CCCCC1
+4|wheel-peroxide|D|CC1=CCCCC1|@HBr/ROOR|CC1C(Br)CCCC1
+4|wheel-hydrogenation|D|CC1=CCCCC1|@H2/Pd-C|CC1CCCCC1
+4|wheel-cleavage|D|CC1=CCCCC1|reductive ozonolysis|CC(=O)CCCCC=O
+4|wheel-anti-bromination|D|CC1=CCCCC1|@Br2|C[C@]1(Br)CCCC[C@@H]1Br
+4|wheel-bromohydrin|D|CC1=CCCCC1|@Br2::water|C[C@]1(O)CCCC[C@@H]1Br
+4|wheel-syn-diol|D|CC1=CCCCC1|@OsO4|C[C@]1(O)CCCC[C@H]1O
+4|wheel-anti-diol|D|CC1=CCCCC1|epoxidation;epoxide hydrolysis|C[C@]1(O)CCCC[C@@H]1O
+4|wheel-hydroboration|D|CC1=CCCCC1|@BH3|C[C@H]1CCCC[C@@H]1O
+4|wheel-ether|D|CC1=CCCCC1|~ethoxy addition|CC1(OCC)CCCCC1
+4|wheel-thioether|D|CC1=CCCCC1|~bromothiolation|CC1(SCC)C(Br)CCCC1
+4|second-wheel-c|S|CCC1=CC(C)CCC1|reductive ozonolysis|CCC(=O)CCCC(C)C=O
+5|worked-polar|D|CC(C)=CC|@HBr|CC(C)(Br)CC
+5|worked-radical|D|CC(C)=CC|@HBr/ROOR|CC(C)C(Br)C
+5|worked-bulky|D|CC(C)(Br)CC|@KOtBu|C=C(C)CC
+5|worked-small|D|CC(C)(Br)CC|@NaOEt|CC(C)=CC
+5|worked-shift|D|CC(C)=CC|anti-Markovnikov HBr addition;dehydrohalogenation|CC(C)C=C
+5|worked-auto|D|CC(C)=CC|>2|CC(C)C=C
+5|practice-a|D|CCC=C|>2|C/C=C/C
+6|worked-elimination|D|CC(C)C(C)CBr|@KOtBu|CC(C)C(C)=C
+6|worked-HCl|D|CC(C)C(C)=C|HCl addition|CC(C)C(C)(Cl)C
+6|worked-relocation|D|CC(C)C(C)CBr|dehydrohalogenation;alkene hydrohalogenation|CC(C)C(C)(Br)C
+6|worked-auto|D|CC(C)C(C)CBr|>2|CC(C)C(C)(Br)C
+7|sequence-a|I|CC=C(C)CC|HCl addition;dehydrohalogenation;reductive ozonolysis|CCC(=O)CC.C=O
+7|sequence-b|I|C=C1CCCC1|alkene hydrohalogenation;dehydrohalogenation;dihydroxylation|C[C@]1(O)CCC[C@H]1O
+7|sequence-c|I|CC=C(C)C1CCCC1|internal alkene hydroboration;alcohol tosylation;dehydrohalogenation|C=CC(C)C1CCCC1
+7|cyclopentane-A|I|CC1CCCC1Br|dehydrohalogenation|CC1=CCCC1
+7|cyclopentane-final|D|CC1CCCC1Br|dehydrohalogenation;alkene hydration;alcohol to bromide;dehydrohalogenation;anti-Markovnikov HBr addition|BrCC1CCCC1
+7|cyclohexane-final|D|CC1CCCCC1O|alcohol dehydration;alkene hydration;alcohol to bromide;dehydrohalogenation;alkene bromohydrin formation|BrCC1(O)CCCCC1
+8|wheel-A|I|CCC(C)(Br)CC|@NaOEt|CCC(C)=CC
+8|wheel-secondary|D|CCC(C)=CC|@HBr/ROOR|CCC(C)C(Br)C
+8|wheel-B|I|CCC(C)C(Br)C|@KOtBu|CCC(C)C=C
+8|wheel-dibromide|D|CCC(C)C=C|@Br2|CCC(C)C(Br)CBr
+8|wheel-alkyne|D|CCC(C)C(Br)CBr|double dehydrohalogenation|CCC(C)C#C
+8|wheel-ethyl|I|CCC(C)C#C|acetylide alkylation+CCI|CCC(C)C#CCC
+8|wheel-HCl|I|CCC(C)C#C|HCl addition|CCC(C)C(Cl)=C
+8|wheel-ketone|I|CCC(C)C#C|terminal alkyne hydration|CCC(C)C(C)=O
+8|wheel-aldehyde|I|CCC(C)C#C|terminal alkyne hydroboration|CCC(C)CC=O
+8|wheel-cleavage|I|CCC(C)C#C|~oxidative alkyne cleavage|CCC(C)C(=O)O.O=C=O
+8|2-a|D|CCC=C|bromination;double dehydrohalogenation;acetylide alkylation+CCCBr|CCC#CCCC
+8|2-b|D|CCC#C|acetylide alkylation+CCI;dissolving metal reduction|CC/C=C/CC
+8|2-c|D|CC(C)C#C|acetylide alkylation+CCCBr;dissolving metal reduction;bromination|CC(C)[C@H](Br)[C@H](Br)CCC
+8|2-d|D|CC(C)C#C|acetylide alkylation+CCCBr;Lindlar reduction;bromination|CC(C)[C@H](Br)[C@@H](Br)CCC
+8|3-a|D|C#C|acetylide alkylation+CCI;terminal alkyne hydroboration|CCCC=O
+8|3-a-auto|D|C#C,CCI|>2|CCCC=O
+8|4-tertiary|I|C#Cc1ccccc1|!acetylide alkylation+CC(C)(C)Br|CC(C)(C)C#Cc1ccccc1
+8|5-f|D|CC(C)C#C|terminal alkyne hydration;carbonyl reduction|CC(C)C(O)C
+9|6-tertiary|D|CCC(C)CC|radical bromination|CCC(C)(Br)CC
+9|7-Hofmann|D|CCC(C)(Br)CC|@KOtBu|CCC(=C)CC
+9|9-Zaitsev|D|CCC(C)(Br)CC|@NaOEt::ethanol|CCC(C)=CC
+9|9-anti|D|CC/C(C)=C/C|bromination|CC[C@@](C)(Br)[C@H](C)Br
+9|9-full|D|CCC(C)CC|radical bromination;dehydrohalogenation;bromination|CCC(C)(Br)C(Br)C
+9|11-cleavage|D|CCC(C)=CC|reductive ozonolysis|CCC(C)=O.CC=O
+9|11-full|D|CCC(C)CC|radical bromination;dehydrohalogenation;reductive ozonolysis|CCC(C)=O.CC=O
+9|12-syn|D|CC/C(C)=C/C|dihydroxylation|CC[C@@](C)(O)[C@@H](C)O
+9|13-solvolysis|D|CCC(C)(Br)CC|@water|CCC(C)(O)CC
+9|19-chlorination|D|CCC(C)C=C|alkene chlorination|CCC(C)C(Cl)CCl
+9|19-elimination|D|CCC(C)C(Cl)CCl|double dehydrohalogenation|CCC(C)C#C
+9|25-Z|D|CCC(C)C#CCC|Lindlar reduction|CCC(C)/C=C\CC
+10|0-aldehyde|D|CC(C)CC=O|@Grignard+CC[Mg]Br|CC(C)CC(O)CC
+10|0-ketone|D|CC(C)CC(C)=O|@Grignard+CC[Mg]Br|CC(C)CC(C)(O)CC
+10|0-ester|D|CC(C)CC(=O)OCC|@Grignard+CC[Mg]Br|CC(C)CC(CC)(O)CC
+10|0-ester-guided|D|CC(C)CC(=O)OCC|ester Grignard acyl substitution+CC[Mg]Br;Grignard addition+CC[Mg]Br|CC(C)CC(CC)(O)CC
+10|2-hydration|D|CCCC#C|terminal alkyne hydration|CCCC(C)=O
+10|2-oxidation|D|CCCC=O|Grignard addition+C[Mg]Br;PCC secondary alcohol oxidation|CCCC(C)=O
+10|4-alkylation|D|CC(C)C#C|acetylide alkylation+CCI|CC(C)C#CCC
+10|4-mixture-a|S|CC(C)C#CCC|internal alkyne hydration|CC(C)C(=O)CCC
+10|4-mixture-b|S|CC(C)C#CCC|internal alkyne hydration|CC(C)CC(=O)CC
+10|5-full|D|CC(C)C#C|terminal alkyne hydroboration;Grignard addition+CC[Mg]Br;PCC secondary alcohol oxidation|CC(C)CC(=O)CC
+10|5-auto|D|CC(C)C#C,CC[Mg]Br|>3|CC(C)CC(=O)CC
+10|6-a|D|CC(C)CC=O,C[Mg]Br|?1|CC(C)CC(O)C
+10|6-b|D|CC(=O)c1ccccc1,C[Mg]Br|?1|CC(C)(O)c1ccccc1
+10|6-c|D|CCCC(=O)CC,CC[Mg]Br|?1|CCCC(O)(CC)CC
+10|6-d|D|O=CC1CCCC1,CC[Mg]Br|?1|CCC(O)C1CCCC1
+10|6-e|D|C=O,Br[Mg]C1CCCCC1|?1|OCC1CCCCC1
+10|6-f|D|CC(C)CC=O,CCC[Mg]Br|?2|CCCC(=O)CC(C)C
+11|9-phenol-ortho|D|Oc1ccccc1|aromatic nitration|Oc1ccccc1[N+](=O)[O-]
+11|9-phenol-para|D|Oc1ccccc1|aromatic nitration|Oc1ccc([N+](=O)[O-])cc1
+11|9-anisole-para|D|COc1ccccc1|aromatic nitration|COc1ccc([N+](=O)[O-])cc1
+11|9-anisole-ortho|D|COc1ccccc1|aromatic nitration|COc1ccccc1[N+](=O)[O-]
+11|13-protection|D|Nc1ccccc1|aniline acetylation|CC(=O)Nc1ccccc1
+11|13-nitration|D|CC(=O)Nc1ccccc1|aromatic nitration|CC(=O)Nc1ccc([N+](=O)[O-])cc1
+11|13-full|D|Nc1ccccc1|aniline acetylation;aromatic nitration;amide hydrolysis|Nc1ccc([N+](=O)[O-])cc1
+11|15-meta|D|O=[N+]([O-])c1ccccc1|aromatic nitration|O=[N+]([O-])c1cccc([N+](=O)[O-])c1
+11|15-para|D|O=[N+]([O-])c1ccccc1|aromatic nitration|O=[N+]([O-])c1ccc([N+](=O)[O-])cc1
+11|15-ortho|D|O=[N+]([O-])c1ccccc1|aromatic nitration|O=[N+]([O-])c1ccccc1[N+](=O)[O-]
+11|19-c|I|O=[N+]([O-])c1ccccc1|aromatic bromination|O=[N+]([O-])c1cccc(Br)c1
+11|19-d|I|O=S(=O)(O)c1ccccc1|aromatic chlorination|O=S(=O)(O)c1cccc(Cl)c1
+11|19-f|I|CC(=O)Oc1ccccc1|Friedel-Crafts ethylation|CC(=O)Oc1ccc(CC)cc1
+11|19-h|I|CCC(=O)c1ccccc1|aromatic sulfonation|CCC(=O)c1cccc(S(=O)(=O)O)c1
+11|19-i|I|Clc1ccccc1|aromatic nitration|Clc1ccc([N+](=O)[O-])cc1
+12|0-para|D|CC(=O)Nc1cc(C#N)ccc1|aromatic chlorination|CC(=O)Nc1cc(C#N)c(Cl)cc1
+12|0-ortho|D|CC(=O)Nc1cc(C#N)ccc1|aromatic chlorination|CC(=O)Nc1cc(C#N)ccc1Cl
+12|0-crowded|D|CC(=O)Nc1cc(C#N)ccc1|aromatic chlorination|CC(=O)Nc1c(Cl)c(C#N)ccc1
+12|1-a|I|COc1ccccc1[N+](=O)[O-]|aromatic bromination|COc1ccc(Br)cc1[N+](=O)[O-]
+12|1-b|I|Cc1ccc(C(=O)O)cc1|aromatic chlorination|Cc1c(Cl)cc(C(=O)O)cc1
+12|1-f|I|O=Cc1c(CC)cccc1|aromatic chlorination|O=Cc1c(CC)ccc(Cl)c1
+12|1-g|I|Oc1ccc([N+](=O)[O-])cc1|aromatic nitration|Oc1c([N+](=O)[O-])cc([N+](=O)[O-])cc1
+12|1-h|I|CN(C)c1ccc(CC)cc1|aromatic bromination|CN(C)c1c(Br)cc(CC)cc1
+12|3-a|D|c1ccccc1|?5|CCCc1ccc([N+](=O)[O-])c(Cl)c1
+12|3-b|D|c1ccccc1|?5|O=C(O)c1c([N+](=O)[O-])cc(Br)cc1
+12|3-c|D|c1ccccc1|?5|CCCc1c(Cl)cc(S(=O)(=O)O)cc1
+12|3-d|D|c1ccccc1|?5|C1=C(CCC1)c1c([N+](=O)[O-])cc(Br)cc1

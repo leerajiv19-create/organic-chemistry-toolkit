@@ -2,4 +2,5 @@ include CHANGELOG.md
 include RELEASING.md
 include tools/build_guide.py
 include examples/Toolkit_Starter.ipynb
+recursive-include benchmarks/chemistry_steps *.py *.txt *.csv *.md
 recursive-include tests *.py

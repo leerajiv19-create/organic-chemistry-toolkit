@@ -147,7 +147,7 @@ synthesis_library.update(
         "alcohol mesylation": "[CX4:1][OH:2]>>[C:1][O:2]S(=O)(=O)C",
         "sulfonate to bromide": "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]Br",
         "sulfonate to nitrile": "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]C#N",
-        "epoxide hydrolysis": "[C:1]1[C:2][O:3]1>>[C:1](O)[C:2][OH:3]",
+        "epoxide hydrolysis": "[O:3]1[C@:1][C:2]1>>[C@@:1](O)[C:2][OH:3]",
         "epoxide methanol opening": "[C:1]1[C:2][O:3]1>>[C:1](OC)[C:2][OH:3]",
         # Keep O then C in the attacked atom's neighbor order; @ -> @@
         # inverts as the new Br replaces the broken C–O bond.
@@ -445,6 +445,155 @@ def _extend_transformations():
         reaction_stereochemistry[name] = "Backside displacement inverts a defined tetrahedral center."
         reaction_selectivity_notes[name] = (
             "Methyl and primary sites are most accessible; secondary sites can compete with elimination."
+        )
+        sulfonate = "sulfonate to " + group
+        add(sulfonate, "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]" + fragment, conditions)
+        reaction_stereochemistry[sulfonate] = reaction_stereochemistry[name]
+        reaction_selectivity_notes[sulfonate] = reaction_selectivity_notes[name]
+    add("sulfonate to alcohol", "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]O", "Hydroxide, carbon attack")
+    add("sulfonate elimination", "[CX4;!H0:1][CX4:2]OS(=O)(=O)[#6]>>[C:1]=[C:2]", "Base, E2")
+    add("TMS deprotection", "[CX4:1][O:2][Si]([CH3])([CH3])[CH3]>>[C:1][OH:2]", "Fluoride then workup")
+    add(
+        "six-membered acetal protection",
+        "[CH;$(C([#6])=O):1]=O>>[CH:1]1OCCCO1",
+        "1,3-Propanediol, catalytic acid",
+    )
+    add("six-membered acetal deprotection", "[CH:1]1O[CH2][CH2][CH2]O1>>[CH:1]=O", "Aqueous acid")
+    add(
+        "six-membered ketal deprotection",
+        "[CX4;$(C([#6])[#6]):1]1O[CH2][CH2][CH2]O1>>[C:1]=O",
+        "Aqueous acid",
+    )
+    add(
+        "imine hydrolysis",
+        "[CX3;!$(C-[!#6]):1]=!@[NX2:2][#6:3]>>[C:1]=O.[NH2:2][#6:3]",
+        "Aqueous acid; neutral workup",
+    )
+    add(
+        "enamine hydrolysis",
+        "[CX3:1]=[CX3:2]!@[NX3;!$(NC=O):3]([#6:4])[#6:5]>>[C:1][C:2]=O.[NH:3]([#6:4])[#6:5]",
+        "Aqueous acid; neutral workup",
+    )
+    add(
+        "tertiary alcohol bromination",
+        "[C@;X4;H0;$(C([#6])([#6])([#6])O):1][OH]>>[C:1]Br",
+        "HBr; unrearranged substitution branch",
+    )
+    reaction_stereochemistry["tertiary alcohol bromination"] = (
+        "Planar carbocation; capture face unspecified."
+    )
+    add(
+        "terminal alkyne hydrochlorination",
+        "[CH:1]#[C:2][#6:3]>>[CH2:1]=[C:2](Cl)[#6:3]",
+        "One equivalent HCl; Markovnikov model",
+    )
+    add(
+        "terminal alkyne oxidative cleavage",
+        "[CH:1]#[C:2][#6:3]>>O=[CH0:1]=O.O=[C:2](O)[#6:3]",
+        "Oxidative cleavage then acidic workup",
+    )
+    add(
+        "alkene ethoxy addition",
+        "[CX3:1]=[CX3:2]>>[C:1](OCC)[C:2]",
+        "Ethanol, catalytic acid; rearrangements unresolved",
+    )
+    add(
+        "alkene bromothiolation",
+        "[CX3:1]=[CX3:2]>>[C:1](SCC)[C:2]Br",
+        "Bromonium opening by ethanethiol; anti addition",
+    )
+    reaction_stereochemistry["alkene bromothiolation"] = "Anti addition across a defined alkene."
+    add(
+        "mixed anhydride formation",
+        "[#6:1][C:2](=[O:3])Cl.[O-:4][C:5](=[O:6])[#6:7]>>[#6:1][C:2](=[O:3])[O+0:4][C:5](=[O:6])[#6:7]",
+        "Acid chloride and carboxylate",
+    )
+    add(
+        "anhydride condensation",
+        "[#6:1][C:2](=[O:3])[OH].[OH:4][C:5](=[O:6])[#6:7]>>[#6:1][C:2](=[O:3])[O:4][C:5](=[O:6])[#6:7]",
+        "Formal dehydration; supply the same acid twice for a symmetric anhydride",
+    )
+    add(
+        "transesterification",
+        "[#6:1][C:2](=[O:3])!@O[CX4].[OH:4][CX4:5]>>[#6:1][C:2](=[O:3])[O:4][C:5]",
+        "Excess alcohol, catalytic acid; equilibrium unresolved",
+    )
+    add(
+        "ammonium carboxylate formation",
+        "[C:1](=[O:5])[OH:2].[NH2;!$(NC=O):3][CX4:4]>>[C:1](=[O:5])[OH0-:2].[NH3+:3][C:4]",
+        "Carboxylic acid and primary alkylamine without an activating agent",
+    )
+    add(
+        "beta methoxy elimination",
+        "[C:4](=[O:5])[CX4;!H0:1][CX4:2]O[CH3]>>[C:4](=[O:5])[C:1]=[C:2]",
+        "Formal E1cb elimination to a conjugated carbonyl; E/Z unresolved",
+    )
+    add(
+        "intramolecular alkene hydroarylation",
+        "[cH:1]:[c:2][CH2:3][CH2:4][CH2:5][CH:6]=[CH2:7]>>[c:1]1:[c:2][CH2:3][CH2:4][CH2:5][CH:6]1[CH3:7]",
+        "Acid-promoted six-membered ring closure; rearrangements unresolved",
+    )
+    add(
+        "Friedel-Crafts acylation",
+        "[cH:1].[#6:2][C:3](=[O:4])Cl>>[c:1][C:3](=[O:4])[#6:2]",
+        "Acyl chloride and Lewis acid; check ring activation",
+    )
+    for group, fragment in (("isopropyl", "C(C)C"), ("sec-butyl", "C(C)CC")):
+        add(
+            f"Friedel-Crafts {group}ation",
+            "[cH:1]>>[c:1]" + fragment,
+            "Secondary alkyl halide, Lewis acid; polyalkylation possible",
+        )
+    for name in (
+        "Friedel-Crafts isopropylation",
+        "Friedel-Crafts sec-butylation",
+        "Friedel-Crafts acylation",
+    ):
+        reaction_restrictions[name] = _FRIEDEL_CRAFTS_BLOCKS.copy()
+    add(
+        "mixed cyclic ketal hydrolysis",
+        "[CX4;$(C([#6])[#6]):1](!@[OX2][CX4])@[OX2:3]>>([C:1]=O.[OH:3])",
+        "Aqueous acid; ring opening",
+    )
+    add(
+        "spiroketal hydrolysis",
+        "[OX2:1]@[CX4;R2;$(C([#6])[#6]);!$(C1O~*~*~O1);!$(C1O~*~*~*~O1):2]@[OX2:3]>>([OH:1].[C:2]=O.[OH:3])",
+        "Aqueous acid; open both rings",
+    )
+    reaction_stereochemistry["epoxide hydrolysis"] = (
+        "Backside opening: inversion at attack, retention at the other carbon."
+    )
+    reaction_stereochemistry["halohydrin closure"] = (
+        "Backside displacement; defined cis pairs on small rings cannot close."
+    )
+    for metal, reagent in (("Grignard", "[Mg][Br,Cl,I]"), ("organolithium", "[Li]")):
+        name = metal + " nitrile addition"
+        add(
+            name,
+            "[#6:1][C:2]#N.[#6:3]" + reagent + ">>[#6:1][C:2](=O)[#6:3]",
+            "Addition to nitrile, then hydrolysis of the imine salt to a ketone",
+        )
+        reaction_restrictions[name] = _PROTIC_GROUPS.copy()
+    for group, leaving in (("acid chloride", "Cl"), ("anhydride", "O[C](=O)[#6]")):
+        name = group + " Grignard acyl substitution"
+        add(
+            name,
+            "[#6:1][C:2](=[O:3])!@" + leaving + ".[#6:4][Mg][Br,Cl,I]>>[#6:1][C:2](=[O:3])[#6:4]",
+            "Formal intermediate only; excess Grignard adds again",
+        )
+        reaction_restrictions[name] = _PROTIC_GROUPS.copy()
+        name = group + " Gilman acylation"
+        add(
+            name,
+            "[#6:1][C:2](=[O:3])!@" + leaving + ".[#6:4][Cu-][#6]>>[#6:1][C:2](=[O:3])[#6:4]",
+            "Diorganocuprate acyl substitution; use a symmetric cuprate",
+        )
+        reaction_restrictions[name] = _PROTIC_GROUPS.copy()
+    for group, leaving in (("acid chloride", "Cl"), ("ester", "O[CX4]")):
+        add(
+            group + " aminolysis",
+            "[C:1](=[O:2])!@" + leaving + ".[NX3;+0;H1,H2;!$(NC=O):3]>>[C:1](=[O:2])[N:3]",
+            "Primary or secondary amine; neutral workup",
         )
     add(
         "azide reduction",
@@ -820,13 +969,13 @@ def _course_templates():
         "radical bromination",
         "[CX4;!H0;!$(C-[!#6]):1]>>[C:1]Br",
         "Radical chain substitution; hydrocarbon sites only",
-        "Compare resonance and substitution. Use radical_sites for statistical weights.",
+        "Simple alkanes: equivalent hydrogens × illustrative Br rates (1:82:1600). No resonance ranking.",
     )
     add(
         "radical chlorination",
         "[CX4;!H0;!$(C-[!#6]):1]>>[C:1]Cl",
         "Radical chain substitution; hydrocarbon sites only",
-        "Usually less selective than bromination.",
+        "Simple alkanes: equivalent hydrogens × illustrative Cl rates (1:3.8:5). No resonance ranking.",
     )
     add(
         "Fmoc amine protection",

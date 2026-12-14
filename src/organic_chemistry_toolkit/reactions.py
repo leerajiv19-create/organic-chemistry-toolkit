@@ -729,6 +729,16 @@ def _eas_site_scores(mol):
     if not rings:
         return scores, directors
 
+    # In conflicting systems a donating group can outweigh a deactivator's
+    # meta preference. Penalize sites crowded between two ipso positions.
+    donating = {
+        ring
+        for group, smarts, direction, effect, strength in _EAS_DIRECTORS
+        if effect == "activating" and strength >= 2
+        for match in mol.GetSubstructMatches(Chem.MolFromSmarts(smarts))
+        for ring in rings
+        if match[0] in ring
+    }
     for group, smarts, direction, effect, strength in _EAS_DIRECTORS:
         for match in mol.GetSubstructMatches(Chem.MolFromSmarts(smarts)):
             ipso = match[0]
@@ -756,8 +766,16 @@ def _eas_site_scores(mol):
                     }
                 for offset, delta in delta_map.items():
                     idx = ring[(start + offset) % 6]
+                    if direction == "meta" and ring in donating:
+                        delta *= 0.4
                     if mol.GetAtomWithIdx(idx).GetTotalNumHs() > 0:
                         scores[idx] = scores.get(idx, 0.0) + delta
+    for ring in donating:
+        for i, idx in enumerate(ring):
+            if idx not in scores:
+                continue
+            if all(not mol.GetAtomWithIdx(n).GetTotalNumHs() for n in (ring[i - 1], ring[(i + 1) % 6])):
+                scores[idx] -= 1.5
     return scores, directors
 
 

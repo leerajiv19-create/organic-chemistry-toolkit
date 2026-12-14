@@ -94,10 +94,11 @@ def frontier_phases(centers=4, excited=False):
 def _ring_face(m, ring, i, x):
     """Sign for a substituent against a common traversal of a ring."""
     a = m.GetAtomWithIdx(i)
-    if a.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED or a.GetDegree() != 3:
+    if a.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED or a.GetDegree() not in (3, 4):
         return None
     k = ring.index(i)
     order = [ring[k - 1], ring[(k + 1) % len(ring)], x]
+    order.extend(n.GetIdx() for n in a.GetNeighbors() if n.GetIdx() not in order)
     inds = [order.index(n.GetIdx()) for n in a.GetNeighbors()]
     parity = sum(v > u for j, v in enumerate(inds) for u in inds[j + 1 :])
     return (-1) ** parity * (1 if a.GetChiralTag() == Chem.ChiralType.CHI_TETRAHEDRAL_CW else -1)
@@ -164,13 +165,16 @@ def diels_alder(diene, dienophile, show=True):
     )
 
 
+_RADICAL_RATES = {"Br": (1, 82, 1600), "Cl": (1, 3.8, 5)}
+
+
 def radical_sites(name, halogen="Br", rates=None):
     """Group equivalent C–H sites. For simple alkanes use illustrative primary:secondary:tertiary rates or supply three positive rates. Do not extrapolate percentages to resonance-stabilized sites."""
     _choice(halogen, ["Br", "Cl"])
     m = molecule(name)
     if any(a.GetAtomicNum() not in (1, 6) for a in m.GetAtoms()):
         raise ValueError("This site model covers hydrocarbons only.")
-    weights = {"Br": [1, 82, 1600], "Cl": [1, 3.8, 5]}[halogen] if rates is None else rates
+    weights = _RADICAL_RATES[halogen] if rates is None else rates
     if len(weights) != 3:
         raise ValueError("Supply three relative rates.")
     weights = list(map(_positive, weights))

@@ -41,6 +41,30 @@ SMILES work offline. PubChem names and CIDs require a connection.
 Try `octk.course_checks()` for practice checks or open the
 [starter notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/examples/Toolkit_Starter.ipynb).
 
+## Compare carbon donors (1.5.0+)
+
+In **Predict reaction**, select **Gilman** or **Grignard** first. This loads an
+editable example. Set `substrate` to `CCC(=O)Cl` and `second` to the corresponding
+partner below. Run each example to see why the products differ.
+
+```python
+import organic_chemistry_toolkit as octk
+
+for reagent, partner in [("Gilman", "C[Cu-]C"), ("Grignard", "C[Mg]Br")]:
+    result = octk.predict_reaction("CCC(=O)Cl", reagent, second=partner)
+    print(reagent, result["candidates"][["products", "mechanism"]])
+```
+
+The cuprate gives a ketone. The Grignard profile assumes excess reagent:
+the ketone reacts again, giving a tertiary alcohol after workup. Its `changes`
+field includes the intermediate and two separate bond-change records.
+With a nitrile, the ketone appears only during hydrolysis, after the reagent is quenched.
+
+Try `Br2/hv` and `Cl2/hv` on `CC(C)C` to compare radical selectivity. The
+model weighs the number of equivalent hydrogens against their reactivity.
+These scores apply to simple alkanes and do not predict experimental yields.
+See the [Chemistry Steps comparison](benchmarks/chemistry_steps/README.md).
+
 ## Plan a synthesis from a target (1.4.0+)
 
 The four buttons above the tabs open **Plan routes**, **Predict reaction**,
@@ -108,8 +132,10 @@ print(fit["assignments"])
 ```
 
 Each path is an alternative. Follow the numbered arrows within one path.
-The generator covers selected alkyl-halide substitutions and eliminations,
-polar HBr addition and acid hydration. It checks atoms, charge, electrons
+The generator covers selected halide and sulfonate substitutions and eliminations,
+polar HBr addition, tertiary alcohol substitution with HBr, acid hydration and
+imine/enamine hydrolysis. Try `octk.generate_mechanism("CC=NC", "H3O+")`.
+It checks atoms, charge, electrons
 and the predicted product. These checks cannot establish a reaction rate.
 Use `show=False` for tables alone.
 
@@ -140,7 +166,7 @@ print(octk.combustion_analysis(0.46069, 0.8802, 0.54045, 46.07))
 print(octk.balance_reaction(["CCO", "O=O"], ["O=C=O", "O"]))
 ```
 
-Each row is one modeled event. `favored` is `None` for unresolved cases and ties;
+Each row is a candidate pathway. `favored` is `None` for unresolved cases and ties;
 inspect `favored_groups`, `notes` and the candidate table. Conditions apply to
 specific profiles only. A graph match doesn't establish yield or an exclusive product.
 `balance_reaction` expects a complete list of species, including byproducts.
@@ -160,7 +186,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.4.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.4.0_Guide.pdf)
+📖 [V1.5.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.5.0_Guide.pdf)
 
 The package guide includes:
 - All 186 functions with examples
