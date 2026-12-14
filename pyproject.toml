@@ -38,6 +38,7 @@ line-length = 105
 
 [project.urls]
 Homepage = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
-Documentation = "https://leerajiv19-create.github.io/organic-chemistry-toolkit/"
+Documentation = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.0.0_Guide.pdf"
 Repository = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
 Issues = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/issues"
+

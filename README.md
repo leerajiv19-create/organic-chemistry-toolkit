@@ -48,3 +48,15 @@ Install a newer wheel with `python -m pip install --upgrade "path/to/new.whl[das
 
 The exercise checks reference [Chemistry Online synthesis problems](https://www.chemistry-online.com/organic-chemistry/problems/organic-synthesis-list-of-solved-problems/).
 These are guided structure checks, not a prediction of exam performance.
+
+## Documentation
+
+📖 [Complete User Guide (PDF)](Organic_Chemistry_Toolkit_V1.0.0_Guide.pdf)
+
+The 53-page guide includes:
+- All 174 functions with working examples
+- Reaction prediction and retrosynthesis
+- Spectroscopy and laboratory calculations
+- Interactive dashboard tutorials
+- CHMC42 study tools
+- Complete reaction reference
