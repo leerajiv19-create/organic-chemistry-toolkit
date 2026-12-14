@@ -1,0 +1,1761 @@
+from rdkit import Chem
+from rdkit.Chem import Draw
+from pathlib import Path
+from . import __version__
+from IPython.display import display
+import inspect
+import networkx as nx
+import pandas as pd
+import matplotlib.pyplot as plt
+from rdkit.Chem import rdMolDescriptors
+from .practice import (
+    _Catalogue,
+    _tool_examples,
+    functional_group_quiz,
+    mechanism_quiz,
+    reaction_class,
+    spectroscopy_quiz,
+    stereochemistry_quiz,
+    synthesis_quiz,
+    tool_index,
+)
+from .chmc42 import _course_pairs, _course_topics, course_quiz
+from .registry import (
+    _exercise_checks,
+    _exercise_routes,
+    build_registry,
+    compare_reactions,
+    compatibility_report,
+    possible_reactions,
+    reaction_registry,
+    validate_chemistry,
+)
+from .core import (
+    _require_module,
+    aromaticity,
+    carbon_nmr,
+    carbon_types,
+    chirality,
+    functional_groups,
+    hybridization,
+    hydrogen_nmr,
+    mirror_image,
+    molecule,
+    organic,
+    partial_charges,
+    properties,
+    resonance,
+    stereoisomers,
+    tautomers,
+    unsaturation,
+    view3D,
+)
+from .planning import (
+    _syn_explain,
+    _syn_image,
+    _syn_report_limits,
+    _syn_size,
+    all_synthesis_paths,
+    coupling,
+    explain_product,
+    find_synthesis,
+    multistep_synthesis,
+    plan_synthesis,
+    reaction_network,
+    synthesis_route_table,
+)
+from .routes import _weights, retrosynthesis_tree
+from .reactions import (
+    alpha_beta_carbons,
+    aromatic_directing,
+    coupling_library,
+    elimination_products,
+    enolate_sites,
+    reaction_products,
+    reactive_sites,
+    retrosynthesis,
+)
+from .stereochemistry import (
+    assign_ez,
+    assign_rs,
+    axial_equatorial,
+    chair_analysis,
+    conformer_population,
+    meso_check,
+    steric_interactions,
+)
+from .analysis import (
+    atom_indices,
+    chemical_reactivity,
+    conformations,
+    conjugation,
+    dipole_moment,
+    fukui,
+    halogen_pattern,
+    huckel,
+    mass_spec,
+    orbital_diagram,
+    organic_quiz,
+    rotatable_bonds,
+    solvent_energy,
+    vibrational_frequencies,
+)
+from .visualization import chair_flip, ir_spectrum
+from .lookup import compound_data, list_reactions, reaction_allowed, reaction_info, validate_reactions
+from .spectroscopy import cosy, dept_spectrum, hmbc, hsqc, isotope_pattern, predict_c_nmr, predict_h_nmr
+from .laboratory import (
+    dilution,
+    overall_yield,
+    purity_correction,
+    reaction_table,
+    recovery,
+    solution_calculator,
+)
+from .networks import draw_reaction_network, network_compounds
+from .quantum import electrostatic_surface, molecular_orbitals
+from .mechanisms import mechanism, mechanism_library, validate_mechanisms
+
+_chain_extension_templates = (
+    "Grignard formation",
+    "Grignard ethylene oxide addition",
+    "alcohol to bromide",
+    "Grignard acetaldehyde addition",
+    "terminal alkene hydroboration",
+)
+
+_quiz_topics = {
+    "course_quiz": "CHMC42",
+    "organic_quiz": "Organic chemistry",
+    "synthesis_quiz": "Products",
+    "spectroscopy_quiz": "Spectroscopy",
+    "functional_group_quiz": "Functional groups",
+    "mechanism_quiz": "Mechanisms",
+    "stereochemistry_quiz": "Stereochemistry",
+}
+
+
+def _tool_defaults(name, function):
+    """Extract editable examples from the catalogue, never execute example code."""
+    import ast
+
+    tree = ast.parse(_tool_examples[name][1])
+    call = next(
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
+    )
+    params = inspect.signature(function)
+
+    def literal(node):
+        if isinstance(node, ast.Name):
+            return {
+                "rx": [
+                    "primary alcohol to aldehyde",
+                    "aldehyde to carboxylic acid",
+                    "Jones primary alcohol oxidation",
+                ],
+                "G": "@demo_graph",
+                "path": "@demo_path",
+            }[node.id]
+        if name == "pubchem_section" and isinstance(node, ast.Subscript):
+            return "Ethanol"
+        if name == "uncertainty" and isinstance(node, ast.Lambda):
+            return "ratio"
+        return ast.literal_eval(node)
+
+    args = params.bind(
+        *[literal(node) for node in call.args], **{kw.arg: literal(kw.value) for kw in call.keywords}
+    )
+    args.apply_defaults()
+    values = dict(args.arguments)
+    if name in _quiz_topics:
+        values["interactive"] = True
+    if name == "reaction_network":
+        values["show"] = True
+    return values
+
+
+def _tool_input(key, raw, shared, default):
+    """Decode literals or explicit object references; no arbitrary expression execution."""
+    import ast, operator
+
+    if not isinstance(raw, str):
+        return raw
+    raw = raw.strip()
+    if not raw:
+        if default is inspect.Parameter.empty:
+            raise ValueError(f"Enter a value for {key}.")
+        return default
+    if raw.startswith("@"):
+        ref = raw[1:]
+        if ref in ("demo_graph", "demo_path"):
+            if "demo_graph" not in shared:
+                g = reaction_network(
+                    "CCO",
+                    depth=2,
+                    reactions=[
+                        "primary alcohol to aldehyde",
+                        "aldehyde to carboxylic acid",
+                        "Jones primary alcohol oxidation",
+                    ],
+                    show=False,
+                )
+                shared.update(demo_graph=g, demo_path=nx.shortest_path(g, "CCO", "CC(=O)O"))
+            return shared[ref]
+        if ref in ("graph", "path", "result"):
+            if shared.get(ref) is None:
+                raise ValueError(f"No saved {ref} yet. Run the relevant tool first.")
+            return shared[ref]
+        from IPython import get_ipython
+        import __main__
+
+        namespace = getattr(get_ipython(), "user_ns", vars(__main__))
+        if not ref.isidentifier() or ref.startswith("_") or ref not in namespace:
+            raise ValueError(f"No notebook variable named {ref}.")
+        return namespace[ref]
+    if key == "function":
+        choices = {
+            "ratio": operator.truediv,
+            "product": operator.mul,
+            "sum": operator.add,
+            "difference": operator.sub,
+        }
+        if raw not in choices:
+            raise ValueError("Enter ratio, product, sum, difference or @your_function.")
+        return choices[raw]
+    if raw == "None":
+        return None
+    if raw[0] in ("'", '"'):
+        return ast.literal_eval(raw)
+    if key in ("G", "graph"):
+        raise ValueError("Use @demo_graph, @graph or a notebook variable such as @G.")
+    if key in (
+        "name",
+        "name1",
+        "name2",
+        "second",
+        "starting",
+        "target",
+        "reference",
+        "proposed",
+        "first",
+        "product",
+        "smiles",
+    ):
+        return int(raw) if raw.isdecimal() and key != "smiles" else raw
+    if isinstance(default, str) or key in (
+        "reaction",
+        "heading",
+        "title",
+        "filename",
+        "output",
+        "search",
+        "category",
+        "assignment",
+        "solvent",
+        "tab",
+    ):
+        return raw
+    try:
+        return ast.literal_eval(raw)
+    except (ValueError, SyntaxError):
+        if raw[0] in "[{(":
+            raise ValueError(f"Check the {key} list, quotes and brackets.") from None
+        return raw
+
+
+def _show_tool_value(name, value):
+    """Render results, keeping paired structures, tabular data and graph metadata usable."""
+    if value is None:
+        return
+    if isinstance(value, Chem.Mol):
+        print(Chem.MolToSmiles(value))
+        display(Draw.MolToImage(value, size=(440, 300)))
+    elif isinstance(value, nx.Graph):
+        print(f"{value.number_of_nodes()} compounds · {value.number_of_edges()} connections")
+        if name == "plan_synthesis" and value.graph.get("routes"):
+            display(_Catalogue(value.graph["routes"]))
+        elif name == "retrosynthesis_tree":
+            display(_Catalogue([dict(molecule=n, **d) for n, d in value.nodes(data=True)]))
+        elif name == "reaction_network":
+            display(
+                _Catalogue(
+                    [
+                        {"Molecule": f"M{i}", "SMILES": s, "Depth": d["level"]}
+                        for i, (s, d) in enumerate(value.nodes(data=True), 1)
+                    ]
+                )
+            )
+    elif isinstance(value, pd.DataFrame):
+        display(
+            _Catalogue(value) if len(value) > 40 and isinstance(value.index, pd.RangeIndex) else value
+        )
+    elif isinstance(value, tuple):
+        for item in value:
+            if isinstance(item, plt.Figure):
+                continue
+            _show_tool_value(name, item)
+    elif isinstance(value, dict) and name == "build_registry":
+        display(
+            _Catalogue(
+                pd.DataFrame.from_dict(value, orient="index").rename_axis("reaction").reset_index()
+            )
+        )
+    elif isinstance(value, dict) and any(isinstance(x, pd.DataFrame) for x in value.values()):
+        for key, part in value.items():
+            print(key)
+            _show_tool_value(name, part)
+    elif isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+        display(_Catalogue(value))
+    else:
+        display(value)
+
+
+def _dashboard_report(title, captured):
+    """Create a standalone, static snapshot of the last calculation, without widget scripts."""
+    from html import escape
+    from tempfile import NamedTemporaryFile
+    from base64 import b64encode
+    from IPython.display import FileLink
+
+    parts = [
+        '<!doctype html><meta charset="utf-8"><title>Organic Chemistry Toolkit</title>',
+        "<style>body{max-width:1050px;margin:3em auto;font:16px system-ui;color:#17324a}"
+        "h1{color:#006f68}pre,td{white-space:pre-wrap;overflow-wrap:anywhere}"
+        "table{border-collapse:collapse}td,th{padding:.5em;border:1px solid #ccc}"
+        "img,svg{max-width:100%;height:auto}</style>",
+        f"<small>ORGANIC CHEMISTRY TOOLKIT · {__version__}</small>",
+        f"<h1>{escape(title)}</h1>",
+        f"<pre>{escape(captured.stdout + captured.stderr)}</pre>",
+    ]
+    for output in captured.outputs:
+        data = output.data
+        if "image/png" in data:
+            image = data["image/png"]
+            if isinstance(image, bytes):
+                image = b64encode(image).decode("ascii")
+            parts.append(f'<img src="data:image/png;base64,{image}">')
+        elif "image/svg+xml" in data:
+            parts.append(data["image/svg+xml"])
+        elif "text/html" in data and "<script" not in data["text/html"].lower():
+            parts.append(data["text/html"])
+        else:
+            parts.append(
+                "<pre>" + escape(data.get("text/plain", "Interactive view omitted.")) + "</pre>"
+            )
+    with NamedTemporaryFile(
+        mode="w", encoding="utf-8", prefix="toolkit-", suffix=".html", dir=".", delete=False
+    ) as f:
+        f.write("\n".join(parts))
+    return FileLink(Path(f.name).name)
+
+
+def dashboard(tab="Molecules"):
+    """Open a tab or jump to the prefilled network with dashboard('Reaction network'). Click Run synthesis to draw it."""
+    from html import escape
+    from IPython.utils.capture import capture_output
+    from IPython.display import clear_output
+
+    shared = {"graph": None, "path": None}
+    w = _require_module("ipywidgets", "%pip install ipywidgets>=8")
+
+    def line(*items):
+        return w.Box(items, layout=w.Layout(display="flex", flex_flow="row wrap", align_items="center"))
+
+    def field(cls, label, **kw):
+        return cls(
+            description=label,
+            style={"description_width": "initial"},
+            layout=w.Layout(width="440px", max_width="100%"),
+            **kw,
+        )
+
+    def text(label, value=""):
+        return field(w.Text, label, value=value)
+
+    def select(label, options, value=None):
+        return field(w.Dropdown, label, options=options, **({} if value is None else {"value": value}))
+
+    def check(label, value=False):
+        return w.Checkbox(description=label, value=value, indent=False, layout=w.Layout(width="auto"))
+
+    def button(label, icon, primary=False):
+        b = w.Button(description=label, icon=icon, layout=w.Layout(width="auto", min_width="100px"))
+        if primary:
+            b.style.button_color = "#006f68"
+            b.style.text_color = "white"
+        return b
+
+    def note(msg):
+        return w.HTML(f'<div style="padding:5px 2px;line-height:1.5">{msg}</div>')
+
+    def listen(control, func):
+        control.observe(lambda change: func(), names="value")
+
+    def visible(control, yes):
+        control.layout.display = "" if yes else "none"
+
+    def compound(control):
+        s = control.value.strip()
+        if not s:
+            raise ValueError(f"Enter {control.description.lower()}.")
+        return int(s) if s.isdecimal() else s
+
+    def route_message(graph):
+        return {
+            "found": "Route found",
+            "found_partial": "Route found · search limited",
+            "limit_reached": "Search limit reached · no route found",
+            "not_found": "No route found within the selected steps and templates",
+        }[graph.graph["status"]]
+
+    def panel(title, hint, controls, calculate, label="Run"):
+        run = button(label, "play", True)
+        reset = button("Reset", "undo")
+        save = button("Export HTML", "download")
+        save.disabled = True
+        status = w.HTML()
+        result = w.Output(layout=w.Layout(width="100%", overflow="auto"))
+        link = w.Output()
+        last = None
+
+        def execute(_):
+            nonlocal last
+            run.disabled = True
+            save.disabled = True
+            status.value = "<i>Calculating…</i>"
+            result.clear_output()
+            link.clear_output()
+            last = None
+            try:
+                with capture_output() as report:
+                    message = calculate()
+                with result:
+                    report.show()
+                last = report
+                save.disabled = False
+                status.value = (
+                    "<b>" + escape(message if isinstance(message, str) else "Complete") + "</b>"
+                )
+            except Exception as exc:
+                status.value = f"<b>Check inputs:</b> {escape(str(exc))}"
+            finally:
+                run.disabled = False
+
+        def export(_):
+            if last is not None:
+                try:
+                    with link:
+                        clear_output(wait=True)
+                        display(_dashboard_report(title, last))
+                except OSError as exc:
+                    status.value = "Export failed: " + escape(str(exc))
+
+        def restore(_):
+            # Rebuild just this panel so dependent dropdowns return to their initial states.
+            tabs.children[names.index(title)].children = (factories[title](),)
+
+        def clear_previous():
+            nonlocal last
+            last = None
+            save.disabled = True
+            status.value = ""
+            result.clear_output()
+            link.clear_output()
+
+        for control in controls:
+            if getattr(control, "description", None) in (
+                "Workflow",
+                "Reverse search",
+                "Check",
+                "Course topic",
+                "Function",
+            ):
+                listen(control, clear_previous)
+        for control in controls:
+            for child in (control, *getattr(control, "children", ())):
+                if isinstance(child, w.Button) and child.description in (
+                    "Load exercise",
+                    "Load diol example",
+                ):
+                    child.on_click(lambda _: clear_previous())
+        run.on_click(execute)
+        reset.on_click(restore)
+        save.on_click(export)
+        frame = w.VBox([note(hint), *controls, line(run, reset, save), status, link, result])
+        return frame
+
+    def analysis(title, hint, default, actions):
+        mol = text("Molecule", default)
+        action = select("Analysis", list(actions))
+
+        def calculate():
+            name = compound(mol)
+            print(f"{action.value}  ·  {name}")
+            value = actions[action.value](name)
+            if value is not None:
+                display(value)
+
+        return panel(title, hint, [mol, action], calculate)
+
+    def molecules():
+        return analysis(
+            "Molecules",
+            "Inspect a structure or its properties.",
+            "CCOC(C)=O",
+            {
+                "Properties & structure": properties,
+                "Functional groups": functional_groups,
+                "Atom numbers": atom_indices,
+                "Hybridization": hybridization,
+                "Aromaticity": aromaticity,
+                "Partial charges": partial_charges,
+                "Unsaturation": unsaturation,
+                "Resonance": resonance,
+                "Tautomers": tautomers,
+                "3D viewer · py3Dmol": view3D,
+                "Carbon types": carbon_types,
+                "Conjugation": conjugation,
+                "Rotatable bonds": rotatable_bonds,
+                "Reactive sites": reactive_sites,
+                "Combined report": organic,
+            },
+        )
+
+    def synth():
+        workflows = [
+            "Single reaction",
+            "Coupling",
+            "Find matching reactions",
+            "Reaction network",
+            "Plan a route",
+            "Multistep synthesis",
+            "Compare reactions",
+            "Compatibility & classification",
+            "Reactive sites & elimination",
+            "Reaction library",
+            "Validation",
+        ]
+        mode = select(
+            "Workflow",
+            workflows,
+            "Reaction network" if tab.casefold() in ("network", "reaction network") else None,
+        )
+        first = text("Starting material", "CC(O)CC")
+        second = text("Second reactant", "CCO")
+        goal = text("Target", "CCC(C)=O")
+        category = select(
+            "Category", ["All"] + sorted({d["category"] for d in reaction_registry.values()})
+        )
+        rx = select("Reaction", ["secondary alcohol to ketone"])
+        search = text("Filter reactions")
+        detail = note("")
+        major = check("Major only")
+        draw = check("Show structures", True)
+        explain = check("Explain products", True)
+        strategy = select("Rank by", list(_weights))
+        steps = field(w.IntSlider, "Maximum steps", min=1, max=12, value=2)
+        diol_example = button("Load diol example", "flask")
+
+        def load_diol(_):
+            first.value = "C=CCBr"
+            goal.value = "CC(O)CCCCCO"
+            steps.value = 6
+            limit.value = 500
+            strategy.value = "shortest"
+            top.value = 1
+            reagents.value = ""
+            major.value = extras.value = False
+            draw.value = True
+            shortlist.value = "\n".join(_chain_extension_templates)
+            subset.value = True
+            hint.value = "Allyl bromide → heptane-1,6-diol. Six-step limit, five allowed templates (one is reused). Click Run synthesis. Structural model only."
+
+        diol_example.on_click(load_diol)
+        exercises = _exercise_routes()
+        exercise = select(
+            "Chemistry Online",
+            [
+                (f"{part} · {d['max_steps']} steps · {d['target']}", part)
+                for part, d in exercises.items()
+            ],
+            "36",
+        )
+        load = button("Load exercise", "book")
+        exercise_row = line(exercise, load)
+
+        def load_exercise(_):
+            d = exercises[exercise.value]
+            first.value, goal.value = d["starting"], d["target"]
+            steps.value, limit.value = d["max_steps"], d["max_nodes"]
+            strategy.value = "shortest"
+            top.value = 1
+            reagents.value = "; ".join(d["reagents"])
+            major.value = extras.value = False
+            draw.value = True
+            shortlist.value = "\n".join(d["reactions"])
+            subset.value = True
+            hint.value = f"Exercise {escape(exercise.value)} · Click Run synthesis. The suggested templates and partners narrow the search. The planner chooses their order and can find a different route. Use Validation to check the specified sequence."
+
+        load.on_click(load_exercise)
+        limit = field(w.IntSlider, "Node limit", min=10, max=3000, value=100, step=10)
+        top = field(w.IntSlider, "Routes to compare", min=1, max=10, value=3)
+        reagents = text("Available partners")
+        extras = check("Expand small co-products")
+        search_help = note(
+            "For couplings, enter available partners as SMILES separated by semicolons. Leave blank for single-input reactions."
+        )
+        # A network is local to this dashboard. Changing any search input invalidates the graph.
+        start = text("Network start", "CCO")
+        depth = field(w.IntSlider, "Depth", min=1, max=5, value=2)
+        cap = field(w.IntSlider, "Max compounds", min=2, max=50, value=20)
+        forward = check("Draw forward arrows only", False)
+        view = select(
+            "Network view",
+            ["Draw network", "Compound list", "Shortest route", "All routes", "Route table"],
+        )
+        destination = select("Destination", [])
+        path_limit = field(w.IntSlider, "Max routes", min=1, max=20, value=5)
+        route_length = field(w.IntSlider, "Max route steps", min=1, max=12, value=5)
+        graph_note = note("")
+        graph = None
+        picker = select("Add template", sorted(reaction_registry, key=str.casefold))
+        add = button("Add", "plus")
+        clear = button("Clear list", "trash")
+        default_rx = (
+            "primary alcohol to aldehyde\naldehyde to carboxylic acid\nJones primary alcohol oxidation"
+        )
+        shortlist = field(w.Textarea, "Templates", value=default_rx, rows=4)
+        sequence = field(
+            w.Textarea, "Steps", value="secondary alcohol to ketone\nNaBH4 ketone reduction", rows=4
+        )
+        compare = field(
+            w.Textarea, "Compare", value="secondary alcohol to ketone\nalcohol dehydration", rows=3
+        )
+        choices = text("Choose intermediates")
+        automatic = check("Follow a unique major product", True)
+        subset = check("Restrict to listed templates")
+        picker_row = line(picker, add, clear)
+
+        def active_list():
+            return {"Multistep synthesis": sequence, "Compare reactions": compare}.get(
+                mode.value, shortlist
+            )
+
+        def append_template(_):
+            area = active_list()
+            name = picker.value
+            if area is sequence and name in coupling_library:
+                name += " | " + second.value.strip()
+            area.value = (area.value.rstrip() + "\n" + name).lstrip()
+
+        add.on_click(append_template)
+        clear.on_click(lambda _: setattr(active_list(), "value", ""))
+
+        def templates():
+            items = [s.strip() for s in active_list().value.splitlines() if s.strip()]
+            if not items:
+                raise ValueError("Add a template or type one reaction name per line.")
+            return items
+
+        def partners():
+            return [s.strip() for s in reagents.value.split(";") if s.strip()]
+
+        def invalidate():
+            nonlocal graph
+            graph = None
+            destination.options = []
+            view.value = "Draw network"
+            view.disabled = True
+            graph_note.value = (
+                "Run synthesis to build the network. Then choose a Network view and run again."
+            )
+
+        for item in (start, depth, cap, shortlist, reagents, major, extras):
+            listen(item, invalidate)
+        invalidate()
+
+        def network():
+            nonlocal graph
+            if graph is None:
+                names_used = templates()
+                if not partners() and any(n in coupling_library for n in names_used):
+                    raise ValueError("A coupling needs at least one available partner, e.g. CCO.")
+                graph = reaction_network(
+                    compound(start),
+                    depth=depth.value,
+                    max_nodes=cap.value,
+                    reactions=names_used,
+                    show=False,
+                    major_only=major.value,
+                    expand_byproducts=extras.value,
+                    reagents=partners(),
+                )
+                labels = [
+                    (f"M{i} · {s}", s) for i, s in enumerate(graph, 1) if s != graph.graph["start"]
+                ]
+                destination.options = labels
+                if labels:
+                    destination.value = labels[-1][1]
+                view.disabled = False
+                graph_note.value = f"<b>{len(graph)} compounds · {graph.number_of_edges()} connections.</b> Change Network view, then click Run synthesis again. Editing the search settings rebuilds the graph."
+            else:
+                _syn_report_limits(graph)
+            shared["graph"] = graph
+            shared["path"] = None
+            origin = graph.graph["start"]
+            print("Network start:", origin, "· depth", depth.value, "·", view.value)
+            print("Templates:", "; ".join(templates()))
+            if view.value == "Draw network":
+                draw_reaction_network(graph, forward_only=forward.value)
+                display(
+                    _Catalogue(
+                        [
+                            {
+                                "Label": f"M{i}",
+                                "SMILES": s,
+                                "Formula": rdMolDescriptors.CalcMolFormula(d["mol"]),
+                                "Depth": d["level"],
+                            }
+                            for i, (s, d) in enumerate(graph.nodes(data=True), 1)
+                        ]
+                    )
+                )
+                if len(graph) == 1:
+                    print("No new compounds. Check the starting structure, templates and partner list.")
+            elif view.value == "Compound list":
+                network_compounds(graph)
+            elif not destination.value:
+                print("There is no second compound to route to. Edit the network inputs.")
+            elif view.value == "All routes":
+                all_synthesis_paths(
+                    graph,
+                    origin,
+                    destination.value,
+                    max_steps=route_length.value,
+                    max_paths=path_limit.value,
+                )
+            else:
+                path = find_synthesis(
+                    graph, origin, destination.value, show=view.value == "Shortest route"
+                )
+                shared["path"] = path
+                if path and view.value == "Route table":
+                    display(synthesis_route_table(graph, path))
+
+        site = select(
+            "Analysis",
+            [
+                "Reactive sites",
+                "Alpha and beta carbons",
+                "Enolate sites",
+                "Aromatic directors",
+                "Elimination products",
+            ],
+        )
+        leaving = select("Leaving group", ["all", "halide", "alcohol", "tosylate", "mesylate"])
+        bulky = check("Bulky base")
+        library = select(
+            "Show", ["Template details", "All reaction names", "Registry", "Mechanism illustration"]
+        )
+        mech = select("Mechanism", sorted(mechanism_library))
+        audit = select(
+            "Check",
+            [
+                "Template syntax",
+                "Chemistry examples",
+                "Mechanism drawings",
+                "Chemistry Online · 48 exercises",
+            ],
+        )
+        hint = note("")
+
+        def info():
+            d = reaction_registry.get(rx.value)
+            detail.value = (
+                f'<b>Model:</b> {escape(d["conditions"] or "No conditions listed")} · {d["reactants"]} input(s)'
+                if d
+                else "No matching reaction names."
+            )
+            visible(
+                second,
+                mode.value in ("Coupling", "Multistep synthesis")
+                or (
+                    mode.value == "Compatibility & classification"
+                    and d is not None
+                    and d["reactants"] == 2
+                ),
+            )
+
+        def update_names():
+            size = {"Single reaction": 1, "Coupling": 2}.get(mode.value)
+            options = sorted(
+                [
+                    n
+                    for n, d in reaction_registry.items()
+                    if (not size or d["reactants"] == size)
+                    and category.value in ("All", d["category"])
+                    and search.value.strip().casefold() in n.casefold()
+                ],
+                key=str.casefold,
+            )
+            old = rx.value
+            rx.options = options
+            preferred = "esterification" if size == 2 else "secondary alcohol to ketone"
+            if options:
+                rx.value = old if old in options else preferred if preferred in options else options[0]
+            info()
+
+        controls = [
+            diol_example,
+            exercise_row,
+            first,
+            start,
+            second,
+            goal,
+            category,
+            search,
+            rx,
+            detail,
+            library,
+            mech,
+            site,
+            leaving,
+            bulky,
+            audit,
+            strategy,
+            steps,
+            limit,
+            top,
+            subset,
+            picker_row,
+            shortlist,
+            sequence,
+            compare,
+            choices,
+            automatic,
+            search_help,
+            reagents,
+            depth,
+            cap,
+            extras,
+            major,
+            draw,
+            explain,
+            graph_note,
+            view,
+            forward,
+            destination,
+            route_length,
+            path_limit,
+        ]
+
+        def arrange():
+            m = mode.value
+            show = []
+            if m == "Reaction network":
+                hint.value = "Start here: leave the example filled in and click <b>Run synthesis</b>. M1 is the start; arrow numbers refer to the reaction legend. Use Add or edit one template per line."
+                show = [
+                    start,
+                    picker_row,
+                    shortlist,
+                    search_help,
+                    reagents,
+                    depth,
+                    cap,
+                    extras,
+                    major,
+                    graph_note,
+                    view,
+                ]
+                if view.value == "Draw network":
+                    show.append(forward)
+                if view.value in ("Shortest route", "All routes", "Route table"):
+                    show.append(destination)
+                if view.value == "All routes":
+                    show.extend([route_length, path_limit])
+            elif m == "Plan a route":
+                hint.value = "Search from a starting molecule to a known target. Restrict the templates for a faster, focused search."
+                show = [
+                    diol_example,
+                    exercise_row,
+                    first,
+                    goal,
+                    strategy,
+                    steps,
+                    limit,
+                    top,
+                    subset,
+                    search_help,
+                    reagents,
+                    extras,
+                    major,
+                    draw,
+                ]
+                if subset.value:
+                    show.extend([picker_row, shortlist])
+            elif m == "Multistep synthesis":
+                hint.value = "One step per line. Use <b>reaction | second SMILES</b> for a coupling. To choose a product, enter <b>1=CCCCO</b> (step 1); separate multiple choices with semicolons."
+                show = [first, picker_row, sequence, choices, automatic, major, draw]
+            elif m == "Compare reactions":
+                hint.value = "Enter one single-input reaction per line. Run to compare products, bond changes and selectivity."
+                show = [first, picker_row, compare, draw]
+            elif m == "Reactive sites & elimination":
+                hint.value = "For elimination try CC(Br)CC. For aromatic directors try Oc1ccccc1."
+                show = [first, site]
+                if site.value == "Elimination products":
+                    show.extend([leaving, bulky])
+            elif m == "Reaction library":
+                hint.value = "Inspect template rules, browse names or display a teaching mechanism."
+                show = [library]
+                if library.value == "Template details":
+                    show.extend([category, search, rx, detail])
+                elif library.value == "All reaction names":
+                    show.append(search)
+                elif library.value == "Mechanism illustration":
+                    show.append(mech)
+            elif m == "Validation":
+                hint.value = "Select Chemistry Online to replay the textbook checks. For multistep searches, choose Plan a route → Load exercise."
+                show = [audit]
+            elif m == "Find matching reactions":
+                hint.value = "List matching single-input reactions. Choose All to search every category."
+                show = [first, category]
+            else:
+                hint.value = "Select a template. A coupling needs two inputs in the order specified by the template."
+                show = [first, category, search, rx, detail]
+                if m != "Compatibility & classification":
+                    show.extend([major, draw, explain])
+            for item in controls:
+                visible(item, item in show)
+            info()
+
+        def switch():
+            category.value = "All"
+            search.value = ""
+            update_names()
+            arrange()
+
+        listen(rx, info)
+        listen(mode, switch)
+        for item in (category, search):
+            listen(item, update_names)
+        for item in (site, library, view, subset):
+            listen(item, arrange)
+        switch()
+
+        def calculate():
+            m = mode.value
+            if m == "Reaction network":
+                return network()
+            if m == "Reaction library":
+                if library.value == "All reaction names":
+                    list_reactions(search.value.strip() or None)
+                elif library.value == "Registry":
+                    display(
+                        _Catalogue.from_dict(build_registry(), orient="index")
+                        .rename_axis("reaction")
+                        .reset_index()[["reaction", "category", "reactants", "conditions"]]
+                        .pipe(_Catalogue)
+                    )
+                elif library.value == "Mechanism illustration":
+                    mechanism(mech.value)
+                elif rx.value:
+                    reaction_info(rx.value)
+                else:
+                    raise ValueError("Clear the filter or choose another category.")
+                return
+            if m == "Validation":
+                if audit.value.startswith("Chemistry Online"):
+                    checks = _exercise_checks()
+                    passed = checks.Result.eq("Pass")
+                    print(
+                        f"{passed.sum()} / {len(checks)} checks passed. Rows test specified steps, not automatic discovery."
+                    )
+                    print(
+                        "Connectivity ignores stereochemistry. Stereo requires isomeric identity. & joins co-products; | introduces a partner; ^ swaps inputs."
+                    )
+                    display(_Catalogue(checks))
+                    return "Checks passed" if passed.all() else "Review failed checks"
+                if audit.value == "Template syntax":
+                    validate_reactions()
+                elif audit.value == "Mechanism drawings":
+                    validate_mechanisms()
+                else:
+                    display(validate_chemistry()["checks"])
+                return
+            a = compound(first)
+            print(m, "·", a)
+            if m == "Plan a route":
+                target = compound(goal)
+                print("Target:", target, "·", strategy.value)
+                g = plan_synthesis(
+                    a,
+                    target,
+                    max_steps=steps.value,
+                    max_nodes=limit.value,
+                    strategy=strategy.value,
+                    top_n=top.value,
+                    major_only=major.value,
+                    show=draw.value,
+                    reactions=templates() if subset.value else None,
+                    reagents=partners(),
+                    expand_byproducts=extras.value,
+                )
+                if not draw.value and g.graph["routes"]:
+                    display(pd.DataFrame(g.graph["routes"]))
+                shared["graph"] = g
+                shared["path"] = g.graph["path"]
+                return route_message(g)
+            if m == "Multistep synthesis":
+                items = []
+                for s in templates():
+                    parts = [p.strip() for p in s.split("|", 1)]
+                    items.append(parts[0] if len(parts) == 1 else tuple(parts))
+                selected = {}
+                for item in choices.value.split(";"):
+                    if not item.strip():
+                        continue
+                    key, sep, val = item.partition("=")
+                    if (
+                        not sep
+                        or not key.strip().isdigit()
+                        or not 1 <= int(key) <= len(items)
+                        or not val.strip()
+                    ):
+                        raise ValueError("Choose a valid step and product, e.g. 1=CCCCO")
+                    selected[int(key)] = val.strip()
+                r = multistep_synthesis(
+                    a,
+                    items,
+                    select=selected,
+                    auto_major=automatic.value,
+                    major_only=major.value,
+                    return_details=True,
+                )
+                print("Status:", r["status"], "· last molecule:", r["final_smiles"])
+                display(
+                    pd.DataFrame(r["steps"])[
+                        ["step", "reactant", "reaction", "second", "candidates", "selected"]
+                    ]
+                )
+                if r["status"] == "select_product":
+                    print(
+                        "Choose intermediates: enter the step number, = and a candidate SMILES, then rerun."
+                    )
+                if draw.value:
+                    structures = [molecule(a)] + [
+                        molecule(step["selected"]) for step in r["steps"] if step["selected"]
+                    ]
+                    display(
+                        Draw.MolsToGridImage(
+                            structures,
+                            legends=["Start"] + [f"Step {i}" for i in range(1, len(structures))],
+                        )
+                    )
+                return
+            if m == "Compare reactions":
+                if any(n in coupling_library for n in templates()):
+                    raise ValueError("Use single-input templates here. For two inputs choose Coupling.")
+                display(_Catalogue(compare_reactions(a, templates(), show=draw.value)))
+                return
+            if m == "Reactive sites & elimination":
+                if site.value == "Elimination products":
+                    value = elimination_products(a, leaving_group=leaving.value, bulky_base=bulky.value)
+                else:
+                    value = {
+                        "Reactive sites": reactive_sites,
+                        "Alpha and beta carbons": alpha_beta_carbons,
+                        "Enolate sites": enolate_sites,
+                        "Aromatic directors": aromatic_directing,
+                    }[site.value](a)
+                if value is not None:
+                    display(value)
+                return
+            if m == "Find matching reactions":
+                matches = possible_reactions(a, None if category.value == "All" else category.value)
+                if matches.empty:
+                    print("No matching templates in this category.")
+                else:
+                    display(_Catalogue(matches))
+                return
+            if not rx.value:
+                raise ValueError("Clear the filter or choose another category.")
+            b = compound(second) if reaction_registry[rx.value]["reactants"] == 2 else None
+            if b is not None:
+                print("Second reactant:", b)
+            print(rx.value, "·", reaction_registry[rx.value]["conditions"])
+            if m == "Compatibility & classification":
+                r = compatibility_report(a, rx.value, b)
+                print(
+                    r["scope"],
+                    "· allowed by listed restrictions:",
+                    all(reaction_allowed(molecule(x), rx.value) for x in [a, b] if x is not None),
+                )
+                for msg in r["protection_review"]:
+                    print(msg)
+                display(pd.DataFrame(r["sites"]), reaction_class(a, rx.value, b))
+                return
+            if explain.value:
+                explain_product(a, rx.value, b, major_only=major.value, show=draw.value, max_display=12)
+            else:
+                r = (
+                    reaction_products(a, rx.value, major_only=major.value, return_details=True)
+                    if b is None
+                    else coupling(a, b, rx.value, major_only=major.value, return_details=True)
+                )
+                inputs = [molecule(a)] + ([molecule(b)] if b is not None else [])
+                _syn_explain(inputs, r)
+                if r["outcomes"]:
+                    display(_Catalogue(r["ranked_outcomes"]))
+                    if draw.value:
+                        display(
+                            _syn_image(
+                                inputs,
+                                r["outcomes"][:12],
+                                labels=[x["label"] for x in r["ranked_outcomes"][:12]],
+                            )
+                        )
+                else:
+                    print("No products. Check the substrate and reactant order.")
+
+        return panel(
+            "Synthesis",
+            "Choose a workflow. For a map of possible products, select <b>Reaction network</b>.",
+            [mode, hint, *controls],
+            calculate,
+            "Run synthesis",
+        )
+
+    def retro():
+        target = text("Target", "CCOC(C)=O")
+        kind = select("Reverse search", ["Precursor tree", "One step"])
+        depth = field(w.IntSlider, "Depth", min=1, max=4, value=2)
+        limit = field(w.IntSlider, "Node limit", min=5, max=100, value=30, step=5)
+        stock = text("In stock · separate with ;", "CCO")
+        verify = check("Check forward reactions", True)
+
+        def calculate():
+            name = compound(target)
+            print("Target:", name)
+            display(Draw.MolToImage(molecule(name), size=(300, 180)))
+            if kind.value == "One step":
+                options = retrosynthesis(name, check_forward=verify.value, return_details=True)
+                if options:
+                    display(_Catalogue(options))
+                else:
+                    print("No matching disconnections.")
+                return
+            tree = retrosynthesis_tree(
+                name,
+                depth=depth.value,
+                max_nodes=limit.value,
+                inventory=[v.strip() for v in stock.value.split(";") if v.strip()],
+                check_forward=verify.value,
+            )
+            options = tree.nodes[tree.graph["root"]]["options"]
+            print(len(tree), "structures ·", len(options), "first-step options")
+            if options:
+                display(
+                    _Catalogue(options)[["forward_reaction", "precursors", "forward_status", "warnings"]]
+                )
+
+        def show_settings():
+            for control in (stock, depth, limit):
+                visible(control, kind.value == "Precursor tree")
+
+        listen(kind, show_settings)
+        return panel(
+            "Retrosynthesis",
+            "Expand each triangle to explore alternatives. Each option requires all listed precursors.",
+            [kind, target, stock, depth, limit, verify],
+            calculate,
+            "Build tree",
+        )
+
+    def spectra():
+        def nmr_view(s, hydrogen):
+            display(hydrogen_nmr(s) if hydrogen else carbon_nmr(s))
+            return predict_h_nmr(s) if hydrogen else predict_c_nmr(s)
+
+        return analysis(
+            "Spectroscopy",
+            "Illustrative shifts and correlations, not measured spectra.",
+            "CCOC(C)=O",
+            {
+                "¹H NMR · drawing + shifts": lambda s: nmr_view(s, True),
+                "¹H environments · drawing": hydrogen_nmr,
+                "¹H predicted shifts": predict_h_nmr,
+                "¹³C NMR · drawing + shifts": lambda s: nmr_view(s, False),
+                "¹³C environments · drawing": carbon_nmr,
+                "¹³C predicted shifts": predict_c_nmr,
+                "Halogen isotope pattern": halogen_pattern,
+                "DEPT-45": lambda s: dept_spectrum(s, 45),
+                "DEPT-90": lambda s: dept_spectrum(s, 90),
+                "DEPT-135": dept_spectrum,
+                "COSY": cosy,
+                "HSQC": hsqc,
+                "HMBC": hmbc,
+                "IR spectrum": ir_spectrum,
+                "Mass spectrum · common ions": mass_spec,
+                "Isotope pattern": isotope_pattern,
+            },
+        )
+
+    def stereo():
+        def rs(s):
+            data = assign_rs(s)
+            if not data:
+                print("No tetrahedral stereocentres detected.")
+            for i, r in data.items():
+                print(f"Atom {i} · {r['configuration']} · {r['sense']}")
+                display(r["ligands"])
+
+        return analysis(
+            "Stereochemistry",
+            "Use isomeric SMILES for R/S or E/Z. Try CC1CCCCC1 for chair analysis.",
+            "C[C@H](O)CC",
+            {
+                "Chirality": chirality,
+                "R/S priorities": rs,
+                "E/Z assignment": assign_ez,
+                "Stereoisomers": stereoisomers,
+                "Mirror image": mirror_image,
+                "Meso check": meso_check,
+                "Chair flip · py3Dmol": chair_flip,
+                "Conformer energies": conformations,
+                "Chair analysis": chair_analysis,
+                "Axial / equatorial": axial_equatorial,
+                "Conformer populations": conformer_population,
+                "Steric contacts": steric_interactions,
+            },
+        )
+
+    def quantum():
+        return analysis(
+            "Quantum chemistry",
+            "Hückel and partial charges run offline. Ab initio calculations can take several minutes.",
+            "c1ccccc1",
+            {
+                "Hückel diagram": huckel,
+                "Partial charges": partial_charges,
+                "Dipole moment · D": dipole_moment,
+                "Orbital diagram · PySCF": orbital_diagram,
+                "Molecular orbitals · PySCF + py3Dmol": molecular_orbitals,
+                "Electrostatic surface · py3Dmol": electrostatic_surface,
+                "Fukui indices · PySCF": fukui,
+                "Reactivity · PySCF": chemical_reactivity,
+                "Solvent energies · PySCF": solvent_energy,
+                "Vibrations · PySCF": vibrational_frequencies,
+            },
+        )
+
+    def lab():
+        # Each calculator owns its fields; changing workflows preserves unfinished entries.
+        kind = select(
+            "Calculation",
+            ["Reaction yield", "Overall yield", "Solution", "Dilution", "Recovery", "Purity correction"],
+        )
+        entries = w.VBox()
+        rows = field(w.Textarea, "Reactants", value="CCO, 4.6, 1\nCC(=O)O, 9, 1")
+        prod = text("Product", "CCOC(C)=O")
+        actual = text("Actual mass · g (optional)", "6.2")
+        coeff = field(w.FloatText, "Product coefficient", value=1.0)
+        yields = text("Step yields · %", "85, 92, 76, 88")
+        solute = text("Solute", "CCO")
+        mass = text("Mass · g")
+        vol = text("Volume · mL", "100")
+        conc = text("Concentration · mol/L", "0.1")
+        fields = {
+            "Reaction yield": [
+                note("One reactant per line: SMILES, mass in grams, coefficient."),
+                rows,
+                prod,
+                coeff,
+                actual,
+            ],
+            "Overall yield": [yields],
+            "Solution": [note("Leave the unknown quantity blank."), solute, mass, vol, conc],
+        }
+        for k, values in {
+            "Dilution": [("Stock · M", 1), ("Final · M", 0.1), ("Final volume · mL", 100)],
+            "Recovery": [("Initial · g", 5), ("Recovered · g", 4.2)],
+            "Purity correction": [("Pure mass · g", 5), ("Purity · %", 95)],
+        }.items():
+            fields[k] = [field(w.FloatText, label, value=v) for label, v in values]
+
+        def update():
+            entries.children = tuple(fields[kind.value])
+
+        listen(kind, update)
+        update()
+
+        def number(x):
+            return float(x.value) if x.value.strip() else None
+
+        def calculate():
+            k = kind.value
+            print(k)
+            if k == "Reaction yield":
+                inputs = []
+                for row in rows.value.splitlines():
+                    if not row.strip():
+                        continue
+                    parts = row.rsplit(",", 2)
+                    if len(parts) != 3:
+                        raise ValueError("Use three comma-separated fields per reactant.")
+                    inputs.append((parts[0].strip(), float(parts[1]), float(parts[2])))
+                t, r = reaction_table(inputs, compound(prod), coeff.value, number(actual))
+                print("Product:", prod.value)
+                display(t, pd.DataFrame([r]).drop(columns="moles"))
+            elif k == "Overall yield":
+                print(f"Overall: {overall_yield([float(s) for s in yields.value.split(',')]):.2f}%")
+            elif k == "Solution":
+                print(solute.value)
+                display(
+                    pd.DataFrame(
+                        [
+                            solution_calculator(
+                                compound(solute),
+                                mass_g=number(mass),
+                                volume_mL=number(vol),
+                                molarity=number(conc),
+                            )
+                        ]
+                    )
+                )
+            else:
+                values = [v.value for v in fields[k]]
+                if k == "Dilution":
+                    display(pd.DataFrame([dilution(*values)]))
+                elif k == "Recovery":
+                    print(f"Recovered: {recovery(*values):.2f}%")
+                else:
+                    print(f"Sample required: {purity_correction(*values):.4g} g")
+
+        return panel(
+            "Laboratory",
+            "Enter measured quantities in the indicated units.",
+            [kind, entries],
+            calculate,
+            "Calculate",
+        )
+
+    def practice(initial="Products", count=3, seed=None):
+        from io import BytesIO
+
+        quizzes = {
+            "Products": synthesis_quiz,
+            "CHMC42": course_quiz,
+            "Organic chemistry": organic_quiz,
+            "Spectroscopy": spectroscopy_quiz,
+            "Stereochemistry": stereochemistry_quiz,
+            "Mechanisms": mechanism_quiz,
+            "Functional groups": functional_group_quiz,
+        }
+        topic = select("Topic", list(quizzes), initial)
+        picture = w.Image(format="png", layout=w.Layout(width="350px", max_width="100%"))
+        total = field(w.BoundedIntText, "Questions", min=1, max=max(100, count), value=count)
+        prompt = w.HTML()
+        choices = w.RadioButtons(layout=w.Layout(width="100%"))
+        feedback = w.HTML()
+        submit = button("Check answer", "check", True)
+        next_q = button("Next question", "arrow-right")
+        reset = button("Restart", "undo")
+
+        def show_question():
+            card = deck.iloc[index]
+            visible(picture, topic.value in ("Organic chemistry", "Functional groups"))
+            if topic.value in ("Organic chemistry", "Functional groups"):
+                organic_card = topic.value == "Organic chemistry"
+                mol = molecule(card.structure if organic_card else card.question.split(" · ")[0])
+                sites = (
+                    []
+                    if organic_card
+                    else list(mol.GetSubstructMatch(Chem.MolFromSmarts(card.explanation)))
+                )
+                image = BytesIO()
+                Draw.MolToImage(mol, size=(350, 220), highlightAtoms=sites).save(image, "PNG")
+                picture.value = image.getvalue()
+            prompt.value = f"<b>{index+1} / {len(deck)}</b> &nbsp; {escape(card.question)}"
+            choices.options = card.choices
+            choices.index = None
+            choices.disabled = False
+            submit.disabled = False
+            next_q.disabled = True
+            feedback.value = f"Score: {score} / {index}"
+
+        def restart(*_):
+            nonlocal deck, index, score
+            deck = quizzes[topic.value](total.value, interactive=False, seed=seed)
+            index = score = 0
+            show_question()
+
+        def grade(_):
+            nonlocal score
+            if submit.disabled:
+                return
+            if choices.value is None:
+                feedback.value = "Select an answer first."
+                return
+            card = deck.iloc[index]
+            ok = choices.value == card.answer
+            score += int(ok)
+            verdict = "Correct!" if ok else "Answer: " + escape(card.answer)
+            feedback.value = f"<b>{verdict}</b> {escape(card.explanation)}<br>Score: {score} / {index+1}"
+            choices.disabled = submit.disabled = True
+            next_q.disabled = index + 1 >= len(deck)
+            if next_q.disabled:
+                feedback.value += " · Round complete. Restart for another round."
+
+        def advance(_):
+            nonlocal index
+            if not next_q.disabled:
+                index += 1
+                show_question()
+
+        deck = None
+        index = score = 0
+        submit.on_click(grade)
+        next_q.on_click(advance)
+        reset.on_click(restart)
+        listen(topic, restart)
+        listen(total, restart)
+        restart()
+        return w.VBox([topic, total, prompt, picture, choices, line(submit, next_q, reset), feedback])
+
+    def directory(course_mode=False):
+        chapter = select("Course topic", list(_course_topics))
+        options = {
+            ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
+            ("pericyclic_rules", "mode"): ["thermal", "photochemical"],
+            ("chair_reduction", "hydride"): ["small", "bulky"],
+            ("radical_sites", "halogen"): ["Br", "Cl"],
+            ("acyclic_addition", "model"): ["Felkin-Anh", "Cram", "chelation"],
+            ("aldol_geometry", "enolate"): ["E", "Z"],
+            ("aldol_geometry", "transition"): ["chair", "open"],
+            ("protection_review", "trigger"): ["acid", "base", "fluoride", "hydrogenolysis"],
+            ("metal_cycle", "cycle"): ["Suzuki", "Heck", "Negishi", "Kumada", "Sonogashira", "Stille"],
+            ("lab_review", "topic"): [
+                "all",
+                "reflux",
+                "distillation",
+                "recrystallization",
+                "extraction",
+                "TLC",
+                "literature",
+                "notebook",
+                "written",
+                "oral",
+            ],
+            ("mechanism", "reaction"): list(mechanism_library),
+        }
+        flow_examples = {
+            "SN2": "CCBr.[OH-]",
+            "carbonyl addition": "CC=O.[C-]#N",
+            "Diels-Alder": "C=CC=C.C=C",
+            "Claisen": "C=COCC=C",
+            "Cope": "C=CCCC=C",
+            "radical initiation": "BrBr",
+            "radical abstraction": "CC[H].[Br]",
+        }
+        options["mechanism_arrows", "process"] = list(flow_examples)
+        if course_mode:
+            options["course_reaction", "reaction"] = list(_course_pairs)
+
+        search = text("Search")
+        topic = select("Category", ["All"] + sorted(set(tool_index()["category"])))
+        examples = check("Show examples", True)
+        clear = button("Clear", "undo")
+        table = w.HTML()
+        tool = select("Function", [])
+        fields = w.VBox()
+        description = w.HTML()
+        example = w.HTML()
+        reload = button("Restore example", "refresh")
+        editors = {}
+        import organic_chemistry_toolkit as api
+
+        functions = {n: getattr(api, n) for n in _tool_examples}
+
+        def populate(*_):
+            editors.clear()
+            name = tool.value
+            fields.children = ()
+            description.value = example.value = ""
+            if not name:
+                return
+            fn = functions[name]
+            values = _tool_defaults(name, fn)
+            if course_mode and name == "course_reaction" and chapter.value.startswith("34"):
+                values["reaction"] = "thermal 4pi closure"
+            signature = inspect.signature(fn)
+            help_text = escape(inspect.getdoc(fn) or "").replace("\n", "<br>")
+            example.value = (
+                '<details><summary>Python example</summary><pre style="white-space:pre-wrap">'
+                + escape(_tool_examples[name][1])
+                + "</pre></details>"
+            )
+            hints = []
+            if "G" in values or "graph" in values:
+                hints.append(
+                    "Use @demo_graph for the sample, @graph for the last forward network, or @G for your own notebook variable. Use @path for the saved route."
+                )
+                if shared["graph"] is not None:
+                    g = shared["graph"]
+                    values["G" if "G" in values else "graph"] = "@graph"
+                    if "starting" in values:
+                        values["starting"] = g.graph["start"]
+                        values["target"] = (
+                            g.graph.get("target") if g.graph.get("target") in g else list(g)[-1]
+                        )
+                    if "path" in values:
+                        if shared["path"]:
+                            values["path"] = "@path"
+                        else:
+                            values["graph"] = "@demo_graph"
+            if name == "uncertainty":
+                hints.append(
+                    "Function: ratio, sum, difference, product or @your_function for a callable defined in the notebook."
+                )
+            if name == "pubchem_section":
+                hints.append("Data: enter a compound name, a PubChem record dictionary, or @your_data.")
+            if name == "export_selected_cells":
+                hints.append(
+                    "Save the notebook first. Use either tags or cells; set the other to None. The output is written to the indicated HTML file."
+                )
+            if name in _quiz_topics:
+                hints.append("Interactive starts a widget quiz. Uncheck it for an answer table.")
+            if name in ("reaction_network", "plan_synthesis"):
+                hints.append("This run stores @graph. The planner also stores @path when successful.")
+            if name == "find_synthesis":
+                hints.append("A successful run saves @path for synthesis_route_table.")
+            if name in ("hydrogen_nmr", "carbon_nmr"):
+                hints.append("For the drawing together with a shift table, use the Spectra tab.")
+            if name in (
+                "quantum_molecule",
+                "molecular_orbitals",
+                "vibrational_frequencies",
+                "fukui",
+                "chemical_reactivity",
+                "solvent_energy",
+                "orbital_diagram",
+            ):
+                hints.append("Requires PySCF. Some calculations may take several minutes.")
+            if any(isinstance(x, (list, tuple, dict)) for x in values.values()):
+                hints.append(
+                    "Use the brackets and quotes shown in the editable examples. A blank optional field uses the function default."
+                )
+            description.value = (
+                "<div style='line-height:1.5'><b>"
+                + escape(name)
+                + "</b> · "
+                + help_text
+                + "".join("<br><i>" + escape(h) + "</i>" for h in hints)
+                + "</div>"
+            )
+            for key, value in values.items():
+                if (name, key) in options and (value in options[name, key] or value is None):
+                    control = select(key, options[name, key], value)
+                elif isinstance(value, bool):
+                    control = check(key, value)
+                elif isinstance(value, (list, tuple, dict)):
+                    control = field(w.Textarea, key, value=repr(value), rows=2)
+                else:
+                    control = text(key, "" if value is None else str(value))
+                    if value is None:
+                        control.placeholder = "Optional · None"
+                control.tooltip = (
+                    key
+                    + " · "
+                    + (
+                        "required"
+                        if signature.parameters[key].default is inspect.Parameter.empty
+                        else "default: " + repr(signature.parameters[key].default)
+                    )
+                )
+                editors[key] = control
+            if name == "mechanism_arrows":
+
+                def set_flow():
+                    editors["smiles"].value = flow_examples[editors["process"].value]
+                    editors["site"].value = "1"
+
+                listen(editors["process"], set_flow)
+            if name == "course_reaction" and course_mode:
+
+                def set_pair():
+                    a, b = _course_pairs[editors["reaction"].value]
+                    editors["name"].value = a
+                    editors["second"].value = b or ""
+
+                listen(editors["reaction"], set_pair)
+                set_pair()
+            fields.children = tuple(editors.values()) or (note("No inputs required."),)
+
+        def refresh():
+            if course_mode:
+                tool.options = _course_topics[chapter.value]
+                tool.index = 0
+                populate()
+                return
+            rows = tool_index(
+                search.value,
+                category=None if topic.value == "All" else topic.value,
+                examples=examples.value,
+            )
+            table.value = rows._repr_html_()
+            names_here = rows["function"].tolist()
+            selected = tool.value or requested or "hydrogen_nmr"
+            tool.options = names_here
+            if names_here:
+                tool.value = selected if selected in names_here else names_here[0]
+            if not names_here:
+                populate()
+
+        def reset(_):
+            search.value = ""
+            topic.value = "All"
+            examples.value = True
+
+        def execute():
+            name = tool.value
+            if not name:
+                raise ValueError("Clear the search and choose a function.")
+            fn = functions[name]
+            params = inspect.signature(fn).parameters
+            args = {
+                key: _tool_input(
+                    "range" if name == "melting_range" else key,
+                    control.value,
+                    shared,
+                    params[key].default,
+                )
+                for key, control in editors.items()
+            }
+            if name == "pubchem_section" and isinstance(args["data"], str):
+                args["data"] = compound_data(args["data"])[1]
+            print(name)
+            if name in _quiz_topics and args["interactive"]:
+                value = practice(_quiz_topics[name], _syn_size(args["n"], "n", 1), args["seed"])
+            else:
+                value = fn(**args)
+            shared["result"] = ui.last_result = value
+            if name in ("plan_synthesis", "reaction_network"):
+                shared["graph"] = value
+                shared["path"] = value.graph.get("path")
+            if name == "find_synthesis":
+                shared["graph"] = args["G"]
+                shared["path"] = value
+            _show_tool_value(name, value)
+            if name == "course_checks":
+                return f"{value.passed.sum()} / {len(value)} checks passed · practice only"
+            if name == "plan_synthesis":
+                return route_message(value)
+
+        listen(chapter, refresh)
+        listen(tool, populate)
+        for item in (search, topic, examples):
+            listen(item, refresh)
+        clear.on_click(reset)
+        reload.on_click(populate)
+        refresh()
+        if course_mode:
+            return panel(
+                "CHMC42",
+                "Choose a course topic, then a function. Run the example first, then change one input. Molecule fields accept plain SMILES. Use Practice → CHMC42 for a scored quiz.",
+                [chapter, tool, reload, description, fields, example],
+                execute,
+                "Run tool",
+            )
+        form = panel(
+            "Tool index",
+            "Search or choose a function. Edit its inputs, then click <b>Run tool</b>. Enter a SMILES or molecule name without quotes. Use @variable for existing notebook objects.",
+            [line(search, topic), line(tool, reload), description, fields, example],
+            execute,
+            "Run tool",
+        )
+        return w.VBox([form, line(examples, clear), table])
+
+    factories = {
+        "Molecules": molecules,
+        "Synthesis": synth,
+        "Retrosynthesis": retro,
+        "Spectroscopy": spectra,
+        "Stereochemistry": stereo,
+        "Quantum chemistry": quantum,
+        "Laboratory": lab,
+        "Practice": practice,
+        "Tool index": directory,
+        "CHMC42": lambda: directory(True),
+    }
+    names = list(factories)
+    short = [
+        "Molecules",
+        "Synthesis",
+        "Retro",
+        "Spectra",
+        "Stereo",
+        "Quantum",
+        "Lab",
+        "Practice",
+        "Index",
+        "CHMC42",
+    ]
+    aliases = {label.casefold(): i for labels in (names, short) for i, label in enumerate(labels)}
+    aliases.update({"network": 1, "reaction network": 1, "tools": 8, "all tools": 8})
+    requested = (
+        None
+        if tab.casefold() in aliases
+        else next((n for n in _tool_examples if n.casefold() == tab.casefold()), None)
+    )
+    if requested:
+        aliases[tab.casefold()] = 8
+    if tab.casefold() not in aliases:
+        raise ValueError("Choose a tab: " + ", ".join(names))
+    tabs = w.Tab(children=[w.VBox() for _ in names], layout=w.Layout(width="100%"))
+    for i, label in enumerate(short):
+        tabs.set_title(i, label)
+    tabs.selected_index = aliases[tab.casefold()]
+    title = w.HTML()
+
+    def open_tab():
+        i = tabs.selected_index
+        if i is None:
+            return
+        name = names[i]
+        title.value = f'<div style="background:#12364a;color:white;padding:13px 16px;border-left:5px solid #29b69e"><small>ORGANIC CHEMISTRY TOOLKIT &nbsp; / &nbsp; {__version__}</small><div style="font-size:19px;font-weight:600">{escape(name)}</div></div>'
+        host = tabs.children[i]
+        if not host.children:
+            host.children = (factories[name](),)
+
+    tabs.observe(lambda change: open_tab(), names="selected_index")
+    ui = w.VBox(
+        [
+            title,
+            tabs,
+            note(
+                "Index → Function → Run tool opens every toolkit function. Use SMILES offline. Names and numeric PubChem CIDs need internet access. Export saves the last run in the kernel folder."
+            ),
+        ]
+    )
+
+    ui.last_result = None
+    open_tab()
+    return ui
+
+
+# Index entries include their prerequisites, so each example can run independently.
+_network_setup = (
+    'rx = ["primary alcohol to aldehyde", "aldehyde to carboxylic acid", "Jones primary alcohol oxidation"]\n'
+    'G = reaction_network("CCO", depth=2, reactions=rx, show=False)\n'
+)
+for _function, _code in {
+    "reaction_network": "draw_reaction_network(G)",
+    "draw_reaction_network": "draw_reaction_network(G, forward_only=False)",
+    "network_compounds": "network_compounds(G)",
+    "find_synthesis": 'path = find_synthesis(G, "CCO", "CC(=O)O")',
+    "all_synthesis_paths": 'all_synthesis_paths(G, "CCO", "CC(=O)O")',
+    "synthesis_route_table": 'path = find_synthesis(G, "CCO", "CC(=O)O", show=False)\nif path is not None:\n    display(synthesis_route_table(G, path))',
+}.items():
+    _tool_examples[_function] = ("Synthesis", _network_setup + _code)
+_tool_examples["dashboard"] = ("Utilities", 'dashboard("Reaction network")')

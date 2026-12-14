@@ -1,0 +1,782 @@
+from rdkit.Chem import AllChem
+from rdkit import Chem
+from rdkit.Chem import Descriptors
+from rdkit.Chem import Draw
+from numbers import Integral
+from scipy.interpolate import PchipInterpolator
+from math import comb
+from IPython.display import display
+import numpy as np
+import matplotlib.pyplot as plt
+import random
+from rdkit.Chem import rdFMCS
+from rdkit.Chem import rdMolDescriptors
+from rdkit.Chem import rdMolTransforms
+from .core import (
+    _embed_3d,
+    _mol_label,
+    _require_module,
+    _safe_gasteiger,
+    _validate_dihedral_atoms,
+    molecule,
+)
+from .quantum import quantum_molecule
+
+
+def vibrational_frequencies(name, basis="sto-3g", optimize=False):
+    """Compute harmonic vibrational frequencies (cm⁻¹) at RHF level using PySCF."""
+    scf = _require_module("pyscf.scf", "%pip install pyscf")
+    thermo = _require_module("pyscf.hessian.thermo", "%pip install pyscf")
+
+    mol, qm = quantum_molecule(name, basis)
+    mf = scf.RHF(qm).run()
+    if not mf.converged:
+        raise ValueError("SCF did not converge.")
+
+    if optimize:
+        try:
+            from pyscf.geomopt.geometric_solver import optimize as geom_optimize
+
+            qm = geom_optimize(mf)
+            mf = scf.RHF(qm).run()
+            if not mf.converged:
+                raise ValueError("SCF did not converge after geometry optimization.")
+        except ImportError:
+            print("Note: geomeTRIC not installed; computing Hessian at MMFF94 geometry.")
+    else:
+        print("Note: frequencies computed at MMFF94 geometry (pass optimize=True for QM optimization).")
+
+    hessian = mf.Hessian().kernel()
+    result = thermo.harmonic_analysis(qm, hessian)
+    frequencies = result["freq_wavenumber"]
+
+    print("Vibrational frequencies (cm^-1):")
+    for i, frequency in enumerate(frequencies, 1):
+        print(f"Mode {i}: {frequency:.2f}")
+
+    return frequencies
+
+
+def organic_quiz(n=10, *, interactive=True, seed=None):
+    """Run an interactive offline organic chemistry quiz."""
+    if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+        raise ValueError("Number of questions n must be an integer >= 1.")
+
+    compounds = [
+        ("Ethanol", "CCO"),
+        ("Acetone", "CC(=O)C"),
+        ("Benzene", "c1ccccc1"),
+        ("Toluene", "Cc1ccccc1"),
+        ("Cyclohexane", "C1CCCCC1"),
+        ("Acetic acid", "CC(=O)O"),
+        ("Aspirin", "CC(=O)Oc1ccccc1C(=O)O"),
+        ("Caffeine", "Cn1cnc2c1c(=O)n(C)c(=O)n2C"),
+        ("L-Alanine", "C[C@H](N)C(=O)O"),
+        ("Phenol", "Oc1ccccc1"),
+        ("Naphthalene", "c1ccc2ccccc2c1"),
+        ("Acetophenone", "CC(=O)c1ccccc1"),
+        ("Ethyl acetate", "CCOC(=O)C"),
+    ]
+
+    score = 0
+    records = []
+    rng = random.Random(seed)
+    for i in range(n):
+        name, smiles = rng.choice(compounds)
+        mol = molecule(smiles)
+
+        ranks = Chem.CanonicalRankAtoms(mol, breakTies=False)
+        carbon_classes = {ranks[a.GetIdx()] for a in mol.GetAtoms() if a.GetSymbol() == "C"}
+
+        questions = [
+            ("How many aromatic rings?", rdMolDescriptors.CalcNumAromaticRings(mol)),
+            ("How many hydrogen bond donors?", Descriptors.NumHDonors(mol)),
+            ("How many hydrogen bond acceptors?", Descriptors.NumHAcceptors(mol)),
+            (
+                "How many sp3 carbon atoms?",
+                sum(
+                    a.GetSymbol() == "C" and a.GetHybridization() == Chem.HybridizationType.SP3
+                    for a in mol.GetAtoms()
+                ),
+            ),
+            (
+                "How many potential tetrahedral stereocentres?",
+                len(Chem.FindMolChiralCenters(mol, includeUnassigned=True)),
+            ),
+            ("How many carbon symmetry environments?", len(carbon_classes)),
+        ]
+
+        question, answer = rng.choice(questions)
+        if not interactive:
+            possible = list(range(max(0, answer - 3), answer + 4))
+            possible.remove(answer)
+            choices = [str(v) for v in [answer] + rng.sample(possible, 3)]
+            rng.shuffle(choices)
+            records.append(
+                dict(
+                    question=question,
+                    choices=choices,
+                    answer=str(answer),
+                    explanation=name,
+                    structure=smiles,
+                )
+            )
+            continue
+        print(f"\nQuestion {i + 1}/{n}")
+        display(Draw.MolToImage(mol, size=(350, 250)))
+        print(question)
+
+        response = input("Your answer: ").strip()
+        if response == str(answer):
+            print("Correct!")
+            score += 1
+        else:
+            print("Incorrect. Correct answer:", answer)
+        print("Compound:", name)
+
+    if not interactive:
+        import pandas as pd
+
+        return pd.DataFrame(records)
+    print(f"\nFinal score: {score}/{n} ({100 * score / n:.1f}%)")
+
+
+def arrhenius(Ea, A=1e13, Tmin=250, Tmax=500):
+    """Plot rate constant k vs temperature using the Arrhenius equation (Ea in kJ/mol)."""
+    if not (np.isfinite(Ea) and np.isfinite(A) and np.isfinite(Tmin) and np.isfinite(Tmax)):
+        raise ValueError("All parameters must be finite numbers.")
+    if A <= 0 or Tmin <= 0 or Tmax <= Tmin:
+        raise ValueError("Require A > 0 and 0 < Tmin < Tmax.")
+
+    R = 8.314
+    T = np.linspace(Tmin, Tmax, 200)
+    k = A * np.exp(-(Ea * 1000) / (R * T))
+
+    plt.semilogy(T, k)
+    plt.xlabel("Temperature (K)")
+    plt.ylabel("Rate constant")
+    plt.title("Arrhenius equation")
+    plt.grid()
+    plt.show()
+
+
+def reaction_enthalpy(broken, formed):
+    """Estimate reaction enthalpy (kJ/mol) from lists of broken and formed bond energies."""
+    H = sum(broken) - sum(formed)
+    print("Reaction enthalpy:", H, "kJ/mol")
+    if H < 0:
+        print("Exothermic")
+    elif H > 0:
+        print("Endothermic")
+    else:
+        print("Thermoneutral")
+    return H
+
+
+def common_structure(name1, name2):
+    """Find and highlight the maximum common substructure (MCS) of two molecules."""
+    mol1 = molecule(name1)
+    mol2 = molecule(name2)
+
+    result = rdFMCS.FindMCS(
+        [mol1, mol2],
+        ringMatchesRingOnly=True,
+        completeRingsOnly=True,
+        timeout=10,
+    )
+
+    print("Common atoms:", result.numAtoms)
+    print("Common bonds:", result.numBonds)
+
+    if result.numAtoms == 0 or not result.smartsString:
+        print("No common substructure found.")
+        return Draw.MolsToGridImage(
+            [mol1, mol2],
+            legends=[_mol_label(name1), _mol_label(name2)],
+            subImgSize=(300, 300),
+        )
+
+    pattern = Chem.MolFromSmarts(result.smartsString)
+    match1 = mol1.GetSubstructMatch(pattern)
+    match2 = mol2.GetSubstructMatch(pattern)
+
+    return Draw.MolsToGridImage(
+        [mol1, mol2],
+        highlightAtomLists=[match1, match2],
+        legends=[_mol_label(name1), _mol_label(name2)],
+        subImgSize=(300, 300),
+    )
+
+
+def rotatable_bonds(name):
+    """Identify and highlight rotatable single bonds."""
+    mol = molecule(name)
+    pattern = Chem.MolFromSmarts("[!$(*#*)&!D1]-!@[!$(*#*)&!D1]")
+    matches = mol.GetSubstructMatches(pattern)
+    bonds = [mol.GetBondBetweenAtoms(a, b).GetIdx() for a, b in matches]
+
+    print("Potential rotatable bonds:", len(bonds))
+    return Draw.MolToImage(mol, highlightBonds=bonds, size=(500, 400))
+
+
+def dipole_moment(name):
+    """Estimate molecular dipole moment (Debye) from Gasteiger charges on a 3D conformer."""
+    mol = _embed_3d(name, optimize=True, add_hs=True)
+    charges = _safe_gasteiger(mol)
+    positions = mol.GetConformer().GetPositions()
+
+    net_charge = Chem.GetFormalCharge(mol)
+    if net_charge != 0:
+        positions = positions - positions.mean(axis=0)
+        print("Note: dipole moment of a charged species depends on coordinate origin (centered here).")
+
+    dipole = np.sum(charges[:, None] * positions, axis=0)
+    magnitude = np.linalg.norm(dipole) * 4.8032  # electron-angstrom to Debye
+    print("Estimated dipole moment:", round(magnitude, 3), "D")
+    return float(magnitude)
+
+
+def boltzmann(energies, T=298.15):
+    """Calculate and plot Boltzmann conformer populations (%) from energies in kcal/mol."""
+    R = 0.001987  # kcal/mol/K
+    energies = np.array(energies, dtype=float)
+    if not np.isfinite(T) or T <= 0:
+        raise ValueError("T must be a positive temperature in kelvin.")
+    if energies.ndim != 1 or not energies.size or not np.all(np.isfinite(energies)):
+        raise ValueError("Supply a nonempty list of finite energies in kcal/mol.")
+
+    energies -= np.min(energies)
+    weights = np.exp(-energies / (R * T))
+    populations = weights / np.sum(weights) * 100
+
+    for i, population in enumerate(populations, 1):
+        print(f"Conformer {i}: {population:.2f}%")
+
+    plt.bar(range(1, len(energies) + 1), populations)
+    plt.xlabel("Conformer")
+    plt.ylabel("Population (%)")
+    plt.show()
+
+
+def halogen_pattern(name):
+    """Plot the theoretical Cl/Br M, M+2, M+4... isotope envelope."""
+    mol = molecule(name)
+    n_cl = sum(a.GetSymbol() == "Cl" for a in mol.GetAtoms())
+    n_br = sum(a.GetSymbol() == "Br" for a in mol.GetAtoms())
+    M = Descriptors.ExactMolWt(mol)
+
+    chlorine = [comb(n_cl, i) * 0.7576 ** (n_cl - i) * 0.2424**i for i in range(n_cl + 1)]
+    bromine = [comb(n_br, i) * 0.5069 ** (n_br - i) * 0.4931**i for i in range(n_br + 1)]
+
+    intensity = np.convolve(chlorine, bromine)
+    intensity = intensity / max(intensity) * 100
+    masses = M + 2 * np.arange(len(intensity))
+
+    plt.stem(masses, intensity)
+    plt.xlabel("Approximate m/z")
+    plt.ylabel("Relative intensity (%)")
+    plt.title(_mol_label(name))
+    plt.ylim(0, 110)
+    plt.show()
+
+
+def mass_spec(name):
+    """Display neutral exact mass and common MS adduct/ion m/z values."""
+    mol = molecule(name)
+    M = Descriptors.ExactMolWt(mol)
+    print("Neutral exact mass:", round(M, 5))
+    if Chem.GetFormalCharge(mol) != 0:
+        print("Note: input species has nonzero formal charge.")
+
+    ions = {
+        "[M]+•": M - 0.00054858,
+        "[M+H]+": M + 1.007276,
+        "[M-H]-": M - 1.007276,
+        "[M+Na]+": M + 22.989221,
+        "[M+K]+": M + 38.963158,
+        "[M+NH4]+": M + 18.033826,
+    }
+    for ion, mass in ions.items():
+        print(f"{ion}: {mass:.5f}")
+
+
+def conjugation(name):
+    """Highlight conjugated bonds and atoms in a molecule."""
+    mol = molecule(name)
+    bonds = []
+    atoms = set()
+
+    for bond in mol.GetBonds():
+        if bond.GetIsConjugated():
+            bonds.append(bond.GetIdx())
+            atoms.add(bond.GetBeginAtomIdx())
+            atoms.add(bond.GetEndAtomIdx())
+
+    print("Conjugated bonds:", len(bonds))
+    return Draw.MolToImage(mol, highlightAtoms=list(atoms), highlightBonds=bonds, size=(500, 400))
+
+
+def atom_indices(name):
+    """Display RDKit atom indices on the 2D structure."""
+    mol = molecule(name)
+    for atom in mol.GetAtoms():
+        atom.SetProp("atomNote", str(atom.GetIdx()))
+    return Draw.MolToImage(mol, size=(500, 400))
+
+
+def torsional_energy(name, a, b, c, d):
+    """Compute a rigid dihedral energy scan (0–360°) around bond b-c."""
+    mol = _embed_3d(name, optimize=True, add_hs=True)
+    a, b, c, d = _validate_dihedral_atoms(mol, a, b, c, d)
+
+    conf = mol.GetConformer()
+    use_mmff = AllChem.MMFFHasAllMoleculeParams(mol)
+    props = AllChem.MMFFGetMoleculeProperties(mol) if use_mmff else None
+
+    angles = np.arange(0, 361, 5)
+    energies = []
+
+    for angle in angles:
+        rdMolTransforms.SetDihedralDeg(conf, a, b, c, d, float(angle))
+        ff = (
+            AllChem.MMFFGetMoleculeForceField(mol, props)
+            if use_mmff
+            else AllChem.UFFGetMoleculeForceField(mol)
+        )
+        energies.append(ff.CalcEnergy())
+
+    energies = np.array(energies)
+    energies -= np.min(energies)
+
+    plt.plot(angles, energies)
+    plt.xlabel("Dihedral angle (degrees)")
+    plt.ylabel("Relative energy (kcal/mol)")
+    plt.title(f"{_mol_label(name)} (rigid scan {a}-{b}-{c}-{d})")
+    plt.xticks(np.arange(0, 361, 60))
+    plt.grid()
+    plt.show()
+
+
+def conformations(name, n=50):
+    """Generate conformers and plot their relative force-field energies."""
+    if isinstance(n, bool) or not isinstance(n, Integral) or n < 1:
+        raise ValueError("Number of conformers n must be an integer >= 1.")
+
+    mol = Chem.AddHs(molecule(name))
+    etkdg = getattr(AllChem, "ETKDGv3", AllChem.ETKDG)
+    params = etkdg()
+    params.randomSeed = 42
+    ids = AllChem.EmbedMultipleConfs(mol, numConfs=int(n), params=params)
+    if not ids:
+        raise ValueError(f"Could not embed conformers for {_mol_label(name)!r}.")
+
+    if AllChem.MMFFHasAllMoleculeParams(mol):
+        results = AllChem.MMFFOptimizeMoleculeConfs(mol, maxIters=500)
+    else:
+        results = AllChem.UFFOptimizeMoleculeConfs(mol, maxIters=500)
+
+    energies = np.array([energy for status, energy in results if status == 0])
+    if len(energies) == 0:
+        raise ValueError("No converged conformations.")
+
+    print("Minimum energy:", min(energies), "kcal/mol")
+    print("Maximum energy:", max(energies), "kcal/mol")
+    print("Energy difference:", np.ptp(energies), "kcal/mol")
+
+    energies -= np.min(energies)
+    plt.plot(sorted(energies), "o")
+    plt.xlabel("Conformation")
+    plt.ylabel("Relative energy (kcal/mol)")
+    plt.title(_mol_label(name))
+    plt.grid()
+    plt.show()
+
+
+def fukui(name, basis="6-31+g*"):
+    """Compute condensed Fukui indices (f+, f-) and dual descriptor using PySCF UHF."""
+    scf = _require_module("pyscf.scf", "%pip install pyscf")
+    mol, qm = quantum_molecule(name, basis)
+
+    charges = []
+    for change in [0, -1, 1]:
+        system = qm.copy()
+        system.charge = qm.charge + change
+        system.spin = (qm.nelectron - change) % 2
+        system.build()
+
+        mf = scf.UHF(system).run()
+        if not mf.converged:
+            raise ValueError(f"SCF failed to converge for charge {system.charge}.")
+        _, charge = mf.mulliken_pop(verbose=0)
+        charges.append(np.array(charge))
+
+    neutral, anion, cation = charges
+    f_plus = neutral - anion
+    f_minus = cation - neutral
+    dual = f_plus - f_minus
+
+    for atom in mol.GetAtoms():
+        i = atom.GetIdx()
+        atom.SetProp("atomNote", f"{dual[i]:+.3f}")
+
+    print("Atom | f+ | f- | Dual descriptor")
+    for i, atom in enumerate(mol.GetAtoms()):
+        print(f"{i:3d} {atom.GetSymbol():2s} | {f_plus[i]:+.3f} | {f_minus[i]:+.3f} | {dual[i]:+.3f}")
+
+    return Draw.MolToImage(mol, size=(650, 450))
+
+
+def chemical_reactivity(name, basis="6-31g"):
+    """Compute Koopmans-theorem conceptual DFT reactivity descriptors (RHF)."""
+    scf = _require_module("pyscf.scf", "%pip install pyscf")
+    mol, qm = quantum_molecule(name, basis)
+
+    mf = scf.RHF(qm).run()
+    if not mf.converged:
+        raise ValueError("SCF failed to converge.")
+
+    energies = mf.mo_energy * 27.2114
+    occ = np.where(mf.mo_occ > 0)[0]
+    unocc = np.where(mf.mo_occ == 0)[0]
+    if not len(occ) or not len(unocc):
+        raise ValueError("Both occupied and virtual orbitals are required.")
+
+    homo = energies[occ[-1]]
+    lumo = energies[unocc[0]]
+    I = -homo
+    A = -lumo
+
+    hardness = (I - A) / 2
+    chemical_potential = -(I + A) / 2
+
+    print("Compound:", _mol_label(name))
+    print("HOMO:", round(homo, 3), "eV")
+    print("LUMO:", round(lumo, 3), "eV")
+    print("Hardness:", round(hardness, 3), "eV")
+    if hardness > 1e-8:
+        softness = 1 / (2 * hardness)
+        electrophilicity = chemical_potential**2 / (2 * hardness)
+        print("Softness:", round(softness, 3), "eV^-1")
+        print("Electronegativity:", round(-chemical_potential, 3), "eV")
+        print("Electrophilicity:", round(electrophilicity, 3), "eV")
+    else:
+        print("Softness/Electrophilicity undefined (zero HOMO-LUMO gap).")
+
+
+def huckel(name, alpha=0, beta=-1):
+    """Solve and plot the Huckel pi-molecular orbital diagram for sp2 carbons."""
+    mol = molecule(name)
+    atoms = [
+        a.GetIdx()
+        for a in mol.GetAtoms()
+        if a.GetSymbol() == "C" and a.GetHybridization() == Chem.HybridizationType.SP2
+    ]
+    n = len(atoms)
+    if n == 0:
+        raise ValueError("No suitable sp2 carbon pi system found.")
+    if beta == 0:
+        raise ValueError("Resonance integral beta must be nonzero.")
+
+    H = np.eye(n, dtype=float) * alpha
+    for i in range(n):
+        for j in range(i + 1, n):
+            if mol.GetBondBetweenAtoms(atoms[i], atoms[j]) is not None:
+                H[i, j] = beta
+                H[j, i] = beta
+
+    energies, orbitals = np.linalg.eigh(H)
+
+    # Group degenerate orbital energies so side-by-side bars do not overlap,
+    # and assign electrons using Hund's rule.
+    groups = []
+    for energy in energies:
+        if groups and abs(energy - groups[-1][0]) < 1e-6:
+            groups[-1][1] += 1
+        else:
+            groups.append([energy, 1])
+
+    remaining = n
+    group_occupations = []
+    for _, deg in groups:
+        occ = [0] * deg
+        for k in range(deg):
+            if remaining > 0:
+                occ[k] += 1
+                remaining -= 1
+        for k in range(deg):
+            if remaining > 0:
+                occ[k] += 1
+                remaining -= 1
+        group_occupations.append(occ)
+
+    plt.figure(figsize=(5.5, 7))
+    for (energy, deg), occ in zip(groups, group_occupations):
+        span = 0.65
+        step = span / deg
+        bar_w = min(0.32, step * 0.72)
+        for k, count in enumerate(occ):
+            cx = 0.5 - span / 2 + (k + 0.5) * step
+            plt.hlines(energy, cx - bar_w / 2, cx + bar_w / 2, linewidth=2)
+            arrows = ["", "↑", "↑↓"][count]
+            plt.text(cx, energy, arrows, ha="center", va="bottom", fontsize=12)
+
+    plt.ylabel("Orbital energy")
+    plt.xticks([])
+    plt.title(f"{_mol_label(name)} - Huckel MO diagram")
+    plt.xlim(0, 1)
+    plt.margins(y=0.12)
+    plt.show()
+
+    return energies, orbitals
+
+
+def ring_strain(name, reference="Cyclohexane"):
+    """Estimate relative ring strain (kcal/mol) against a reference cycloalkane."""
+
+    def _energy(compound):
+        mol = _embed_3d(compound, optimize=True, add_hs=True)
+        if AllChem.MMFFHasAllMoleculeParams(mol):
+            props = AllChem.MMFFGetMoleculeProperties(mol)
+            ff = AllChem.MMFFGetMoleculeForceField(mol, props)
+        else:
+            ff = AllChem.UFFGetMoleculeForceField(mol)
+        carbons = sum(a.GetSymbol() == "C" for a in mol.GetAtoms())
+        return ff.CalcEnergy(), carbons
+
+    E, n = _energy(name)
+    Eref, nref = _energy(reference)
+    if not n or not nref:
+        raise ValueError("Both compounds must contain carbon for this relative estimate.")
+
+    strain = E - n * Eref / nref
+    print("Relative strain estimate:", round(strain, 3), "kcal/mol")
+    return strain
+
+
+def hydrogen_replacement(name, carbon_index):
+    """Test whether hydrogens on a given carbon are homotopic, enantiotopic, or diastereotopic."""
+    mol = _embed_3d(name, optimize=False, add_hs=True)
+    if (
+        isinstance(carbon_index, bool)
+        or not isinstance(carbon_index, Integral)
+        or not (0 <= int(carbon_index) < mol.GetNumAtoms())
+    ):
+        raise ValueError(f"Carbon index {carbon_index!r} is out of range.")
+
+    carbon = mol.GetAtomWithIdx(int(carbon_index))
+    if carbon.GetSymbol() != "C":
+        raise ValueError(f"Atom {carbon_index} is {carbon.GetSymbol()}, not carbon.")
+
+    hydrogens = [a.GetIdx() for a in carbon.GetNeighbors() if a.GetSymbol() == "H"]
+    if not hydrogens:
+        raise ValueError(f"Carbon {carbon_index} has no attached hydrogens.")
+
+    products = []
+    for h in hydrogens:
+        product = Chem.Mol(mol)
+        product.GetAtomWithIdx(h).SetIsotope(2)
+        Chem.AssignStereochemistryFrom3D(product)
+        product = Chem.RemoveHs(product)
+        products.append(product)
+
+    if len(products) == 2:
+        p1, p2 = products
+        mirror = Chem.Mol(p1)
+        for atom in mirror.GetAtoms():
+            atom.InvertChirality()
+        Chem.AssignStereochemistry(mirror, cleanIt=True, force=True)
+
+        if Chem.MolToSmiles(p1, isomericSmiles=True) == Chem.MolToSmiles(p2, isomericSmiles=True):
+            print("Homotopic hydrogens")
+        elif Chem.MolToSmiles(mirror, isomericSmiles=True) == Chem.MolToSmiles(p2, isomericSmiles=True):
+            print("Enantiotopic hydrogens")
+        else:
+            print("Diastereotopic hydrogens")
+
+    return Draw.MolsToGridImage(
+        products,
+        legends=[f"D at H{i}" for i in range(1, len(products) + 1)],
+        subImgSize=(300, 300),
+    )
+
+
+def competing_reactions(Ea1, Ea2, G1, G2, T=298.15):
+    """Compare kinetic vs thermodynamic control for two competing pathways (kJ/mol)."""
+    from scipy.special import expit
+
+    for val, label in [(Ea1, "Ea1"), (Ea2, "Ea2"), (G1, "G1"), (G2, "G2")]:
+        if not np.isfinite(val):
+            raise ValueError(f"{label} must be finite.")
+    if not np.isfinite(T) or T <= 0:
+        raise ValueError("T must be a positive temperature in kelvin.")
+
+    R = 0.008314  # kJ/mol/K
+    kinetic = expit((Ea2 - Ea1) / (R * T))
+    thermo = expit((G2 - G1) / (R * T))
+
+    x = [0, 1, 2]
+    xx = np.linspace(0, 2, 300)
+
+    plt.plot(xx, PchipInterpolator(x, [0, Ea1, G1])(xx), label="Product 1")
+    plt.plot(xx, PchipInterpolator(x, [0, Ea2, G2])(xx), label="Product 2")
+    plt.xlabel("Reaction coordinate")
+    plt.ylabel("Free energy (kJ/mol)")
+    plt.xticks([])
+    plt.legend()
+    plt.show()
+
+    print("Kinetic product distribution:")
+    print(f"Product 1: {kinetic * 100:.2f}%")
+    print(f"Product 2: {(1 - kinetic) * 100:.2f}%")
+
+    print("\nEquilibrium product distribution:")
+    print(f"Product 1: {thermo * 100:.2f}%")
+    print(f"Product 2: {(1 - thermo) * 100:.2f}%")
+
+
+def acid_base(pKa, pH=None):
+    """Plot Henderson-Hasselbalch protonation speciation vs pH."""
+    if not np.isfinite(pKa):
+        raise ValueError("pKa must be a finite number.")
+    if pH is not None and not np.isfinite(pH):
+        raise ValueError("pH must be a finite number.")
+
+    x = np.linspace(0, 14, 500)
+    protonated = 100 / (1 + 10 ** (x - pKa))
+    deprotonated = 100 - protonated
+
+    plt.plot(x, protonated, label="Protonated")
+    plt.plot(x, deprotonated, label="Deprotonated")
+    plt.axvline(pKa, linestyle="--", label="pKa")
+    plt.xlabel("pH")
+    plt.ylabel("Population (%)")
+    plt.legend()
+    plt.grid()
+    plt.show()
+
+    if pH is not None:
+        prot = 100 / (1 + 10 ** (pH - pKa))
+        print(f"Protonated: {prot:.2f}%")
+        print(f"Deprotonated: {100 - prot:.2f}%")
+
+
+def solvent_energy(name, basis="6-31g"):
+    """Compare RHF/ddCOSMO solvation energies across common organic solvents."""
+    scf = _require_module("pyscf.scf", "%pip install pyscf")
+    solvent = _require_module("pyscf.solvent", "%pip install pyscf")
+
+    mol, qm = quantum_molecule(name, basis)
+    solvents = {
+        "Vacuum": 1.0,
+        "Hexane": 1.89,
+        "Benzene": 2.27,
+        "Chloroform": 4.81,
+        "Acetone": 20.7,
+        "Ethanol": 24.55,
+        "Water": 78.4,
+    }
+
+    energies = {}
+    for medium, dielectric in solvents.items():
+        mf = scf.RHF(qm)
+        if medium != "Vacuum":
+            mf = solvent.ddCOSMO(mf)
+            mf.with_solvent.eps = dielectric
+        E = mf.kernel()
+        if mf.converged:
+            energies[medium] = E
+
+    if "Vacuum" not in energies:
+        raise ValueError("Vacuum calculation failed.")
+
+    vacuum = energies["Vacuum"]
+    relative = {s: (E - vacuum) * 627.509 for s, E in energies.items()}
+
+    plt.bar(relative.keys(), relative.values())
+    plt.xticks(rotation=45)
+    plt.ylabel("Relative electronic energy (kcal/mol)")
+    plt.title(_mol_label(name))
+    plt.show()
+
+    return relative
+
+
+def orbital_diagram(name, n=5, basis="6-31g"):
+    """Plot RHF frontier molecular orbital energy levels around the HOMO-LUMO gap."""
+    scf = _require_module("pyscf.scf", "%pip install pyscf")
+
+    mol, qm = quantum_molecule(name, basis)
+    mf = scf.RHF(qm).run()
+    if not mf.converged:
+        raise ValueError("SCF failed to converge.")
+
+    E = mf.mo_energy * 27.2114
+    homo = int(np.where(mf.mo_occ > 0)[0][-1])
+    start = max(0, homo - n + 1)
+    end = min(len(E), homo + n + 1)
+
+    plt.figure(figsize=(6, 8))
+    for i in range(start, end):
+        plt.hlines(E[i], 0.3, 0.7)
+        if i <= homo:
+            plt.text(0.5, E[i], "↑↓", ha="center", va="bottom")
+            label = "HOMO" if i == homo else f"HOMO-{homo - i}"
+        else:
+            label = "LUMO" if i == homo + 1 else f"LUMO+{i - homo - 1}"
+        plt.text(0.73, E[i], label)
+
+    plt.ylabel("Orbital energy (eV)")
+    plt.xticks([])
+    plt.xlim(0, 1.1)
+    plt.title(_mol_label(name))
+    plt.show()
+
+
+def similarity_matrix(names):
+    """Compute and plot a pairwise Morgan-fingerprint Tanimoto similarity matrix."""
+    from rdkit import DataStructs
+    from rdkit.Chem import rdFingerprintGenerator
+
+    names = list(names)
+    if not names:
+        raise ValueError("Supply at least one compound.")
+
+    labels = [_mol_label(name) for name in names]
+    generator = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+    fingerprints = [generator.GetFingerprint(molecule(name)) for name in names]
+
+    n = len(names)
+    matrix = np.zeros((n, n))
+    for i in range(n):
+        for j in range(n):
+            matrix[i, j] = DataStructs.TanimotoSimilarity(fingerprints[i], fingerprints[j])
+
+    plt.figure(figsize=(7, 6))
+    plt.imshow(matrix, vmin=0, vmax=1)
+    plt.colorbar(label="Tanimoto similarity")
+    plt.xticks(range(n), labels, rotation=45, ha="right")
+    plt.yticks(range(n), labels)
+
+    for i in range(n):
+        for j in range(n):
+            color = "white" if matrix[i, j] < 0.5 else "black"
+            plt.text(j, i, f"{matrix[i, j]:.2f}", ha="center", va="center", color=color)
+
+    plt.tight_layout()
+    plt.show()
+    return matrix
+
+
+def atom_economy(reactants, product, coefficient=1):
+    """Calculate percent atom economy from [(reactant, stoichiometry), ...] and product."""
+    if coefficient <= 0:
+        raise ValueError("Product coefficient must be positive.")
+
+    total_mass = sum(Descriptors.MolWt(molecule(name)) * n for name, n in reactants)
+    if total_mass <= 0:
+        raise ValueError("Total reactant mass must be positive.")
+
+    product_mass = Descriptors.MolWt(molecule(product)) * coefficient
+    economy = 100 * product_mass / total_mass
+    print("Atom economy:", round(economy, 2), "%")
+    return economy

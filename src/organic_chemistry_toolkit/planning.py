@@ -1,0 +1,1425 @@
+from rdkit import Chem
+from rdkit.Chem import Draw
+from numbers import Integral
+from collections.abc import Mapping
+from IPython.display import display
+from itertools import islice
+import pandas as pd
+from rdkit.Chem import rdChemReactions
+from .reactions import (
+    _SYNTHESIS_ALIASES,
+    _eas_site_scores,
+    _elimination_hydrogen,
+    coupling_library,
+    protection_library,
+    synthesis_library,
+)
+from .templates import (
+    _cleavage_products,
+    _cycle_variants,
+    reaction_conditions,
+    reaction_restrictions,
+    reaction_selectivity_notes,
+    reaction_stereochemistry,
+)
+from .core import _mol_label, _require_module, molecule
+from .networks import draw_reaction_network
+from .lookup import reaction_allowed
+
+_EAS_SELECTIVE_REACTIONS = {
+    "aromatic nitration",
+    "aromatic bromination",
+    "aromatic chlorination",
+    "aromatic sulfonation",
+    "Friedel-Crafts methylation",
+    "Friedel-Crafts ethylation",
+    "Friedel-Crafts acetylation",
+}
+_LESS_SUBSTITUTED = {"anti-Markovnikov HBr addition", "internal alkene hydroboration"}
+_MARKOVNIKOV_REACTIONS = {
+    "HCl addition",
+    "HI addition",
+    "alkene chlorohydrin formation",
+    "alkene chloromethoxylation",
+    "alkene hydration",
+    "alkene hydrohalogenation",
+}
+_ZAITSEV_REACTIONS = {"dehydrohalogenation", "alcohol dehydration"}
+_SIGNED_SELECTIVITY_REACTIONS = (
+    _EAS_SELECTIVE_REACTIONS
+    | _MARKOVNIKOV_REACTIONS
+    | _LESS_SUBSTITUTED
+    | {
+        "Baeyer-Villiger oxidation",
+        "epoxide bromide opening",
+        "epoxide methanol opening",
+        "epoxide reduction",
+    }
+)
+_ALKENE_STEREO_ADDITIONS = {
+    "bromination": (35, True),
+    "alkene chlorohydrin formation": ((8, 17), True),
+    "alkene chloromethoxylation": ((8, 17), True),
+    "internal alkene hydroboration": ((8, 1), False),
+    "alkene chlorination": (17, True),
+    "dihydroxylation": (8, False),
+    "epoxidation": (8, False),
+}
+
+
+def _syn_key(mol):
+    """Canonical isomeric SMILES, without drawing or atom-map labels."""
+    clean = Chem.Mol(mol)
+    for atom in clean.GetAtoms():
+        atom.SetAtomMapNum(0)
+    return Chem.MolToSmiles(clean, isomericSmiles=True)
+
+
+def _syn_reaction(name, library, arity):
+    name = _SYNTHESIS_ALIASES.get(name, name)
+    if name not in library:
+        raise ValueError(f"Unknown reaction {name!r}. Run list_reactions() for available names.")
+    try:
+        rxn = rdChemReactions.ReactionFromSmarts(library[name])
+    except (ValueError, RuntimeError) as exc:
+        raise ValueError(f"The template for {name!r} could not be read.") from exc
+    if rxn is None:
+        raise ValueError(f"The template for {name!r} could not be read.")
+    if rxn.GetNumReactantTemplates() != arity:
+        raise ValueError(
+            f"{name!r} needs {rxn.GetNumReactantTemplates()} reactant inputs; "
+            f"this function supplies {arity}. Use coupling() for supported pairs."
+        )
+    return rxn
+
+
+def _bv_migratory_rank(mol, idx):
+    """Approximate Baeyer-Villiger migratory aptitude rank for carbon atom idx."""
+    atom = mol.GetAtomWithIdx(idx)
+    if atom.GetIsAromatic():
+        return 3.0
+    c_substituents = sum(n.GetSymbol() == "C" for n in atom.GetNeighbors()) - 1
+    return {0: 1.0, 1: 2.0, 2: 3.0, 3: 5.0}.get(c_substituents, 2.0)
+
+
+def _alkene_substitution_score(product):
+    """Sum C=C double-bond carbon substitution degrees (Zaitsev metric)."""
+    score = 0.0
+    for bond in product.GetBonds():
+        if bond.GetBondType() == Chem.BondType.DOUBLE:
+            a = bond.GetBeginAtom()
+            b = bond.GetEndAtom()
+            if a.GetSymbol() == b.GetSymbol() == "C":
+                score += sum(n.GetSymbol() == "C" for n in a.GetNeighbors()) - 1
+                score += sum(n.GetSymbol() == "C" for n in b.GetNeighbors()) - 1
+    return score
+
+
+def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas_scores):
+    """Return a heuristic regioselectivity score for one matched product set."""
+    if reaction_name == "Grignard epoxide opening" and len(mols) == 2:
+        return float(
+            mols[1].GetAtomWithIdx(map_to_react_idx[3]).GetDegree()
+            - mols[1].GetAtomWithIdx(map_to_react_idx[2]).GetDegree()
+        )
+    if not reaction_name or len(mols) != 1:
+        return 0.0
+    mol = mols[0]
+
+    if reaction_name in _EAS_SELECTIVE_REACTIONS:
+        r_idx = map_to_react_idx.get(1)
+        return float(eas_scores.get(r_idx, 0.0)) if r_idx is not None else 0.0
+
+    if reaction_name in _MARKOVNIKOV_REACTIONS | _LESS_SUBSTITUTED:
+        i1 = map_to_react_idx.get(1)
+        i2 = map_to_react_idx.get(2)
+        if i1 is not None and i2 is not None:
+            deg1 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i1).GetNeighbors())
+            deg2 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i2).GetNeighbors())
+            return float(deg2 - deg1 if reaction_name in _LESS_SUBSTITUTED else deg1 - deg2)
+        return 0.0
+
+    if reaction_name in _ZAITSEV_REACTIONS:
+        return _alkene_substitution_score(products[0])
+
+    if reaction_name == "Baeyer-Villiger oxidation":
+        i1 = map_to_react_idx.get(1)
+        i4 = map_to_react_idx.get(4)
+        if i1 is not None and i4 is not None:
+            return float(_bv_migratory_rank(mol, i4) - _bv_migratory_rank(mol, i1))
+        return 0.0
+
+    if reaction_name == "ketone alpha bromination":
+        i1 = map_to_react_idx.get(1)
+        if i1 is not None:
+            return float(sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i1).GetNeighbors()))
+        return 0.0
+
+    if reaction_name in (
+        "epoxide methyl opening",
+        "epoxide bromide opening",
+        "epoxide methanol opening",
+        "epoxide reduction",
+    ):
+        i1 = map_to_react_idx.get(1)
+        i2 = map_to_react_idx.get(2)
+        if i1 is not None and i2 is not None:
+            deg1 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i1).GetNeighbors())
+            deg2 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i2).GetNeighbors())
+            return (
+                float(deg2 - deg1)
+                if reaction_name in ("epoxide reduction", "epoxide methyl opening")
+                else float(deg1 - deg2)
+            )
+        return 0.0
+
+    return 0.0
+
+
+def _stereospecific_alkene_addition(reactant, product, *, atomic_num, anti=True):
+    """Encode anti or syn addition stereochemistry on defined alkenes."""
+    Chem.SanitizeMol(product)
+    ends = {}
+    origin = {}
+    for atom in product.GetAtoms():
+        if atom.HasProp("react_atom_idx"):
+            origin[atom.GetIdx()] = atom.GetIntProp("react_atom_idx")
+            map_no = atom.GetIntProp("old_mapno") if atom.HasProp("old_mapno") else 0
+            if map_no in (1, 2):
+                ends[origin[atom.GetIdx()]] = atom.GetIdx()
+    if len(ends) != 2:
+        return (product,)
+    left, right = ends
+    bond = reactant.GetBondBetweenAtoms(left, right)
+    if bond is None or bond.GetBondType() != Chem.BondType.DOUBLE:
+        return (product,)
+    # Bond stereo references are ordered begin/end, not by SMARTS match order.
+    left, right = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
+    refs = tuple(bond.GetStereoAtoms())
+    stereo = bond.GetStereo()
+    if len(refs) == 2 and stereo in (Chem.BondStereo.STEREOZ, Chem.BondStereo.STEREOCIS):
+        right_side = 1
+    elif len(refs) == 2 and stereo in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOTRANS):
+        right_side = -1
+    else:
+        # A simple small ring encodes cis ring paths even without slash bonds.
+        rings = [ring for ring in reactant.GetRingInfo().AtomRings() if left in ring and right in ring]
+        ring_refs = []
+        if len(rings) == 1 and 3 <= len(rings[0]) <= 7:
+            ring = rings[0]
+            for i, j in ((left, right), (right, left)):
+                k = ring.index(i)
+                adjacent = (ring[(k - 1) % len(ring)], ring[(k + 1) % len(ring)])
+                if j in adjacent:
+                    ring_refs.append(next(a for a in adjacent if a != j))
+        if len(ring_refs) == 2:
+            refs, right_side = tuple(ring_refs), 1
+        else:
+            potential = {
+                info.centeredOn
+                for info in Chem.FindPotentialStereo(product)
+                if info.type == Chem.StereoType.Atom_Tetrahedral
+            } & set(ends.values())
+            # With two new stereocenters, don't invent a relative configuration
+            # when the starting alkene geometry is unknown.
+            if len(potential) != 1:
+                return (product,)
+            refs = tuple(
+                next(
+                    (a.GetIdx() for a in reactant.GetAtomWithIdx(i).GetNeighbors() if a.GetIdx() != j),
+                    None,
+                )
+                for i, j in ((left, right), (right, left))
+            )
+            right_side = 1  # only one stereocenter: both faces exhaust its possibilities
+
+    mode_sign = 1 if anti else -1
+    results = []
+    for face in (1, -1):
+        variant = Chem.Mol(product)
+        for i, j, ref, sign in (
+            (left, right, refs[0], face),
+            (right, left, refs[1], face * right_side * mode_sign),
+        ):
+            atom = variant.GetAtomWithIdx(ends[i])
+            neighbor_order = [a.GetIdx() for a in atom.GetNeighbors()]
+            across = ends[j]
+            element = (
+                atomic_num[atom.GetIntProp("old_mapno") - 1]
+                if isinstance(atomic_num, tuple)
+                else atomic_num
+            )
+            added = [
+                k
+                for k in neighbor_order
+                if k not in origin and variant.GetAtomWithIdx(k).GetAtomicNum() == element
+            ]
+            if element == 1 and atom.GetTotalNumHs() == 1:
+                neighbor_order.append(None)
+                added = [None]
+            if len(added) != 1:
+                continue
+            new_atom = added[0]
+            ligands = [k for k in neighbor_order if k not in (across, new_atom)]
+            first = next((k for k in ligands if origin.get(k) == ref), None)
+            if first is None or len(ligands) not in (1, 2):
+                continue
+            other = next((k for k in ligands if k != first), None)
+            if other is None:
+                neighbor_order.append(None)  # implicit H comes last in RDKit's ordering
+            # Reference order: across the old double bond, same-side reference,
+            # remaining ligand, added atom.
+            reference = [across, first, other, new_atom]
+            permutation = [reference.index(k) for k in neighbor_order]
+            parity = sum(a > b for k, a in enumerate(permutation) for b in permutation[k + 1 :])
+            atom.SetChiralTag(
+                Chem.ChiralType.CHI_TETRAHEDRAL_CCW
+                if sign * (-1) ** parity > 0
+                else Chem.ChiralType.CHI_TETRAHEDRAL_CW
+            )
+        Chem.AssignStereochemistry(variant, cleanIt=True, force=True)
+        results.append(variant)
+    return tuple(results)
+
+
+def _anti_bromination_products(reactant, product):
+    """Backward-compatible helper for anti bromination stereochemistry."""
+    return _stereospecific_alkene_addition(reactant, product, atomic_num=35, anti=True)
+
+
+def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, traces=None):
+    """Run template and return (groups, scores, invalid_count, hit_match_cap)."""
+    if reaction_name in ("Wittig methylenation", "Wittig reaction") and mols[0].HasSubstructMatch(
+        Chem.MolFromSmarts("[CH](=O)[#6]")
+    ):
+        # RDKit skips matches containing protected atoms. Mask only the ketone
+        # carbons on a copy so atom indices and the original input are preserved.
+        substrate = Chem.Mol(mols[0])
+        for _, idx, _, _ in substrate.GetSubstructMatches(Chem.MolFromSmarts("[#6][C](=O)[#6]")):
+            substrate.GetAtomWithIdx(idx).SetBoolProp("_protected", True)
+        mols = (substrate, *mols[1:])
+    raw = rxn.RunReactants(tuple(mols), maxProducts=max_outcomes + 1)
+    ring_reaction = {
+        "ester hydrolysis": "lactone hydrolysis",
+        "amide hydrolysis": "lactam hydrolysis",
+    }.get(reaction_name)
+    if ring_reaction and len(raw) <= max_outcomes:
+        raw += _syn_reaction(ring_reaction, synthesis_library, 1).RunReactants(
+            tuple(mols), maxProducts=max_outcomes + 1 - len(raw)
+        )
+    truncated = len(raw) > max_outcomes
+    raw = raw[:max_outcomes]
+    groups = {}
+    scores = {}
+    invalid = 0
+    eas_scores = (
+        _eas_site_scores(mols[0])[0]
+        if reaction_name in _EAS_SELECTIVE_REACTIONS and len(mols) == 1
+        else {}
+    )
+    stereo_spec = _ALKENE_STEREO_ADDITIONS.get(reaction_name)
+
+    def outcomes():
+        for outcome in raw:
+            if reaction_name in ("reductive ozonolysis", "oxidative alkene cleavage"):
+                yield _cleavage_products(
+                    outcome[0], mols[0], reaction_name == "oxidative alkene cleavage"
+                )
+            elif reaction_name == "Diels-Alder" or (reaction_name or "").endswith("pi closure"):
+                yield from _cycle_variants(reaction_name, mols, outcome[0])
+            elif stereo_spec is not None and len(outcome) == 1 and len(mols) == 1:
+                atomic_num, anti = stereo_spec
+                try:
+                    variants = _stereospecific_alkene_addition(
+                        mols[0], outcome[0], atomic_num=atomic_num, anti=anti
+                    )
+                except (ValueError, RuntimeError):
+                    variants = outcome
+                yield from ((product,) for product in variants)
+            else:
+                yield outcome
+
+    product_cap = False
+    for outcome in outcomes():
+        by_key = []
+        map_to_react_idx = {}
+        origins = [
+            (a.GetIntProp("react_idx"), a.GetIntProp("react_atom_idx"))
+            for p in outcome
+            for a in p.GetAtoms()
+            if a.HasProp("react_idx") and a.HasProp("react_atom_idx")
+        ]
+        if len(set(origins)) != len(origins):
+            invalid += 1
+            continue
+        for product in outcome:
+            if reaction_name in _ZAITSEV_REACTIONS | {"radical bromination", "radical chlorination"}:
+                _elimination_hydrogen(product)
+            try:
+                Chem.SanitizeMol(product)
+            except (ValueError, RuntimeError):
+                invalid += 1
+                break
+            for atom in product.GetAtoms():
+                map_num = atom.GetAtomMapNum() or (
+                    atom.GetIntProp("old_mapno") if atom.HasProp("old_mapno") else 0
+                )
+                if map_num and atom.HasProp("react_atom_idx"):
+                    map_to_react_idx[map_num] = atom.GetIntProp("react_atom_idx")
+                atom.SetAtomMapNum(0)
+            by_key.append((_syn_key(product), product))
+        else:
+            if not by_key:
+                continue
+            by_key.sort(key=lambda pair: pair[0])
+            key = tuple(smi for smi, _ in by_key)
+            prods = tuple(product for _, product in by_key)
+            score = _score_reaction_outcome(reaction_name, mols, prods, map_to_react_idx, eas_scores)
+            if key not in groups:
+                if len(groups) >= max_outcomes:
+                    product_cap = True
+                    break
+                groups[key] = prods
+                scores[key] = score
+                if traces is not None:
+                    traces[key] = _syn_outcome_trace(mols, prods)
+            elif score > scores[key]:
+                scores[key] = score
+                if traces is not None:
+                    traces[key] = _syn_outcome_trace(mols, prods)
+    return groups, scores, invalid, product_cap or truncated
+
+
+def _syn_groups(rxn, mols, max_outcomes=1000):
+    """Return unique complete outcomes; never combine products across matches."""
+    groups, _, invalid, capped = _syn_groups_scored(rxn, mols, max_outcomes=max_outcomes)
+    return groups, invalid, capped
+
+
+def _rank_outcomes(reaction_name, groups, scores, *, major_only=False):
+    """Rank outcome keys by selectivity score and return (keys, major_keys, labels, details)."""
+    keys = sorted(groups)
+    if not keys:
+        return [], [], {}, []
+
+    vals = [scores.get(k, 0.0) for k in keys]
+    max_score = max(vals)
+    min_score = min(vals)
+    has_preference = (max_score - min_score) > 1e-9
+
+    if not has_preference:
+        labels = {k: "unranked" for k in keys}
+        details = [{"products": k, "score": None, "label": "unranked"} for k in keys]
+        return keys, [], labels, details
+
+    ranked_keys = sorted(keys, key=lambda k: (-scores.get(k, 0.0), k))
+    if reaction_name in _SIGNED_SELECTIVITY_REACTIONS and max_score > 0:
+        is_major = lambda s: s > 0
+    else:
+        is_major = lambda s: s >= max_score - 1e-9
+
+    labels = {k: ("major" if is_major(scores.get(k, 0.0)) else "minor") for k in ranked_keys}
+    major_keys = [k for k in ranked_keys if labels[k] == "major"]
+    if major_only and major_keys:
+        ranked_keys = major_keys
+
+    details = [{"products": k, "score": scores.get(k, 0.0), "label": labels[k]} for k in ranked_keys]
+    return ranked_keys, major_keys, labels, details
+
+
+def _syn_size(value, label, minimum):
+    if isinstance(value, bool) or not isinstance(value, Integral) or value < minimum:
+        raise ValueError(f"{label} must be an integer at least {minimum}.")
+    return int(value)
+
+
+def reaction_outcomes(
+    name, reaction, second=None, *, max_outcomes=1000, major_only=False, explain=False
+):
+    """Show candidate product sets for one existing template, ranked by selectivity.
+
+    Each item in 'outcomes' is a tuple of products from the same match, in
+    canonical SMILES. With 'second', use a two-reactant coupling template.
+    Set major_only=True to keep only the predicted major regioisomer(s) when
+    the model distinguishes them. Otherwise all candidates remain unranked
+    and major_outcomes is empty.
+    Pass explain=True to attach the model's bond changes and reasoning to each returned outcome.
+    The output is a structural teaching model, not a prediction of yield.
+    """
+    limit = _syn_size(max_outcomes, "max_outcomes", 1)
+    reaction = _SYNTHESIS_ALIASES.get(reaction, reaction)
+    a = molecule(name)
+    mols = (a,) if second is None else (a, molecule(second))
+    if second is None and reaction not in synthesis_library and reaction in coupling_library:
+        raise ValueError(
+            f"{reaction!r} needs two reactant inputs; use coupling() "
+            "or give the second reactant to reaction_outcomes()."
+        )
+    library = synthesis_library if second is None else coupling_library
+    if second is None and reaction not in library and reaction in protection_library:
+        library = protection_library
+    rxn = _syn_reaction(reaction, library, len(mols))
+    traces = {} if explain else None
+    blocked = any(not reaction_allowed(m, reaction) for m in mols)
+    if blocked:
+        grouped, scores, invalid, capped = {}, {}, 0, False
+    else:
+        grouped, scores, invalid, capped = _syn_groups_scored(
+            rxn, mols, limit, reaction_name=reaction, traces=traces
+        )
+    original = tuple(sorted(_syn_key(m) for m in mols))
+    grouped.pop(original, None)
+    scores.pop(original, None)
+
+    ranked_keys, major_keys, _, ranked_details = _rank_outcomes(
+        reaction, grouped, scores, major_only=major_only
+    )
+    report = {
+        "reaction": reaction,
+        "outcomes": ranked_keys,
+        "major_outcomes": major_keys,
+        "ranked_outcomes": ranked_details,
+        "selectivity": reaction_selectivity_notes.get(reaction, ""),
+        "stereochemistry": reaction_stereochemistry.get(reaction, ""),
+        "blocked": blocked,
+        "invalid_outcomes": invalid,
+        "hit_match_cap": capped,
+    }
+    if explain:
+        report["candidate_count"] = len(grouped)
+        report["blocked_reasons"] = []
+        if blocked:
+            for i, mol in enumerate(mols, start=1):
+                for group, smarts in reaction_restrictions.get(reaction, {}).items():
+                    pattern = Chem.MolFromSmarts(smarts)
+                    if pattern is not None and mol.HasSubstructMatch(pattern):
+                        report["blocked_reasons"].append(f"Input {i} contains {group}.")
+        for row in ranked_details:
+            row["why"] = _syn_describe_candidate(
+                mols,
+                reaction,
+                row,
+                traces.get(row["products"], {"available": False}),
+                len(grouped),
+                capped,
+            )
+    return report
+
+
+def _syn_outcome_trace(mols, products):
+    """Compare input and output graphs through RDKit's atom provenance."""
+    labels, before, after, prior_atoms, product_atoms, template_sites = {}, {}, {}, {}, {}, {}
+
+    def atom_data(atom):
+        return atom.GetSymbol(), atom.GetFormalCharge(), atom.GetTotalNumHs(includeNeighbors=False)
+
+    for input_idx, mol in enumerate(mols):
+        for atom in mol.GetAtoms():
+            key = (0, input_idx, atom.GetIdx())
+            labels[key] = f"{atom.GetSymbol()}[{atom.GetIdx()}] in input {input_idx + 1}"
+            prior_atoms[key] = atom_data(atom)
+        for bond in mol.GetBonds():
+            ends = tuple(
+                sorted((0, input_idx, i) for i in (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()))
+            )
+            before[ends] = str(bond.GetBondType()).lower()
+
+    for product_idx, mol in enumerate(products):
+        refs = {}
+        for atom in mol.GetAtoms():
+            i = atom.GetIdx()
+            if atom.HasProp("react_atom_idx"):
+                if atom.HasProp("react_idx"):
+                    input_idx = atom.GetIntProp("react_idx")
+                elif len(mols) == 1:
+                    input_idx = 0
+                else:
+                    return {"available": False}
+                key = (0, input_idx, atom.GetIntProp("react_atom_idx"))
+                if key not in prior_atoms or key in product_atoms:
+                    return {"available": False}
+                if atom.HasProp("old_mapno"):
+                    template_sites[atom.GetIntProp("old_mapno")] = (input_idx, key[2])
+            else:
+                key = (1, product_idx, i)
+                labels[key] = f"new {atom.GetSymbol()} #{i + 1} in product {product_idx + 1}"
+            refs[i] = key
+            product_atoms[key] = atom_data(atom)
+        for bond in mol.GetBonds():
+            ends = tuple(sorted((refs[bond.GetBeginAtomIdx()], refs[bond.GetEndAtomIdx()])))
+            after[ends] = str(bond.GetBondType()).lower()
+
+    formed, broken, changed, atom_changes = [], [], [], []
+    highlights = [set() for _ in mols]
+
+    def flag(*refs):
+        for kind, slot, index in refs:
+            if kind == 0:
+                highlights[slot].add(index)
+
+    for bond in sorted(before.keys() | after.keys()):
+        old, new = before.get(bond), after.get(bond)
+        if old == new or (new is None and all(k not in product_atoms for k in bond)):
+            continue  # don't describe internal bonds of an omitted fragment as broken
+        row = {"atoms": tuple(labels[k] for k in bond), "before": old, "after": new}
+        (formed if old is None else broken if new is None else changed).append(row)
+        flag(*bond)
+    for key in sorted(prior_atoms.keys() & product_atoms.keys()):
+        old, new = prior_atoms[key], product_atoms[key]
+        for idx, prop in enumerate(("element", "formal charge", "attached H count")):
+            if old[idx] != new[idx]:
+                atom_changes.append(
+                    {"atom": labels[key], "property": prop, "before": old[idx], "after": new[idx]}
+                )
+                flag(key)
+    return {
+        "available": True,
+        "formed_bonds": formed,
+        "broken_bonds": broken,
+        "changed_bonds": changed,
+        "atom_changes": atom_changes,
+        "new_atoms": [labels[k] for k in sorted(product_atoms.keys() - prior_atoms.keys())],
+        "omitted_atoms": [labels[k] for k in sorted(prior_atoms.keys() - product_atoms.keys())],
+        "input_atom_highlights": [sorted(indices) for indices in highlights],
+        "template_sites": template_sites,
+    }
+
+
+def _syn_describe_candidate(mols, reaction, row, trace, number_of_candidates, capped):
+    """Explain a template match separately from its selectivity and stereo claims."""
+    if row["label"] == "unranked":
+        if capped:
+            ranking = "Not ranked among the returned matches; the match limit may hide other candidates."
+        elif number_of_candidates == 1:
+            ranking = "Only one changed product set was returned. That is a template match, not a prediction that it dominates."
+        else:
+            ranking = "The model does not distinguish a major product among these matches."
+    else:
+        ranking = f"Predicted {row['label']} among the returned matches (heuristic score {row['score']:g}, not yield or probability)."
+        if capped:
+            ranking += " The match limit may hide other candidates."
+    site_explanation = ""
+    if trace.get("available"):
+        sites = trace["template_sites"]
+        relevant = reaction in _MARKOVNIKOV_REACTIONS | _LESS_SUBSTITUTED | {
+            "epoxide methyl opening",
+            "epoxide bromide opening",
+            "epoxide methanol opening",
+            "epoxide reduction",
+            "alkene hydration",
+            "alkene hydrohalogenation",
+        }
+        if relevant and 1 in sites and 2 in sites:
+            i, j = sites[1][1], sites[2][1]
+            a, b = [
+                sum(n.GetAtomicNum() == 6 for n in mols[0].GetAtomWithIdx(k).GetNeighbors())
+                for k in (i, j)
+            ]
+            if reaction.startswith("epoxide "):
+                step = f"The template opens the epoxide at C[{i}] in input 1."
+            else:
+                step = f"The template attaches the new group to C[{i}] in input 1."
+            site_explanation = (
+                f"{step} That carbon has {a} carbon neighbor(s); the other site, C[{j}], has {b}."
+            )
+    stereo_outputs = []
+    for smiles in row["products"]:
+        product = Chem.MolFromSmiles(smiles)
+        stereo_names = {
+            Chem.BondStereo.STEREOE: "E",
+            Chem.BondStereo.STEREOZ: "Z",
+            Chem.BondStereo.STEREOCIS: "cis",
+            Chem.BondStereo.STEREOTRANS: "trans",
+        }
+        double_bonds = [
+            f"{stereo_names[b.GetStereo()]} at atoms {b.GetBeginAtomIdx()}–{b.GetEndAtomIdx()}"
+            for b in product.GetBonds()
+            if b.GetStereo() in stereo_names
+        ]
+        tetrahedral = Chem.FindMolChiralCenters(
+            product, includeUnassigned=True, useLegacyImplementation=False
+        )
+        if tetrahedral or double_bonds:
+            labels = [
+                f"{code} at atom {idx}" if code != "?" else f"unspecified at atom {idx}"
+                for idx, code in tetrahedral
+            ]
+            stereo_outputs.append(
+                {"product": smiles, "tetrahedral": labels, "double_bonds": double_bonds}
+            )
+    return {
+        "changes": trace,
+        "ranking": ranking,
+        "site_explanation": site_explanation,
+        "encoded_stereochemistry": stereo_outputs,
+    }
+
+
+def explain_product(
+    name,
+    reaction,
+    second=None,
+    *,
+    product=None,
+    major_only=False,
+    show=True,
+    max_display=3,
+    max_outcomes=1000,
+    return_details=False,
+):
+    """Show why a named template returns its products. Optionally select one by SMILES.
+
+    For a coupling, pass the other reactant as 'second' in template order.
+    Set return_details=True for the data without printing or drawing. Atom numbers
+    in the explanation are zero-based; input slots are one-based. This explains
+    the model, not a complete mechanism, experimental feasibility, or yield.
+    """
+    shown = _syn_size(max_display, "max_display", 1)
+    mols = (molecule(name),) if second is None else (molecule(name), molecule(second))
+    report = reaction_outcomes(
+        mols[0],
+        _SYNTHESIS_ALIASES.get(reaction, reaction),
+        second=mols[1] if len(mols) == 2 else None,
+        explain=True,
+        max_outcomes=max_outcomes,
+        major_only=major_only if product is None else False,
+    )
+    report["requested_reaction"] = reaction
+    report["requested_product"] = None if product is None else _syn_key(molecule(product))
+    if product is not None:
+        wanted = report["requested_product"]
+        report["ranked_outcomes"] = [
+            row for row in report["ranked_outcomes"] if wanted in row["products"]
+        ]
+        report["outcomes"] = [row["products"] for row in report["ranked_outcomes"]]
+        report["major_outcomes"] = [group for group in report["major_outcomes"] if wanted in group]
+    if return_details:
+        return report
+
+    print(report["reaction"])
+    if not report["ranked_outcomes"]:
+        if report["blocked_reasons"]:
+            for reason in report["blocked_reasons"]:
+                print("Blocked:", reason)
+        elif report["requested_product"] is not None and report["candidate_count"]:
+            print("The requested product is not among the returned matches (including stereochemistry).")
+        else:
+            print("No valid changed product matched this template. For couplings, check input order.")
+        if report["hit_match_cap"]:
+            print("The match limit was reached.")
+        return
+
+    for row in report["ranked_outcomes"][:shown]:
+        why, group = row["why"], row["products"]
+        trace = why["changes"]
+        print("\nProduct set:", " + ".join(group))
+        print(why["ranking"])
+        if report["selectivity"]:
+            print("Selectivity rule:", report["selectivity"])
+        if why["site_explanation"]:
+            print(why["site_explanation"])
+        if trace.get("available"):
+            for field, term in (
+                ("formed_bonds", "Formed"),
+                ("broken_bonds", "Removed from shown products"),
+                ("changed_bonds", "Changed bond order"),
+            ):
+                for change in trace[field]:
+                    print(
+                        f"  {term}: {' to '.join(change['atoms'])} ({change['before'] or 'no bond'} → {change['after'] or 'no bond'})"
+                    )
+            if trace["omitted_atoms"]:
+                print("  Input atoms not shown in the product set:", ", ".join(trace["omitted_atoms"]))
+            for change in trace["atom_changes"]:
+                print(f"  {change['atom']}: {change['property']} {change['before']} → {change['after']}")
+            if not any(
+                trace[k] for k in ("formed_bonds", "broken_bonds", "changed_bonds", "atom_changes")
+            ):
+                print(
+                    "  No tracked bond or charge/H count changes; inspect the product stereochemistry."
+                )
+        else:
+            print("  This match did not retain enough atom provenance to identify a specific site.")
+        if report["stereochemistry"]:
+            print("Stereochemistry note for the reaction:", report["stereochemistry"])
+        for stereo in why["encoded_stereochemistry"]:
+            if stereo["tetrahedral"]:
+                print("  Product stereocenters:", stereo["product"], ", ".join(stereo["tetrahedral"]))
+            if stereo["double_bonds"]:
+                print(
+                    "  Product double-bond geometry:",
+                    stereo["product"],
+                    ", ".join(stereo["double_bonds"]),
+                )
+        if show:
+            products = [Chem.MolFromSmiles(smiles) for smiles in group]
+            images = [Chem.Mol(mol) for mol in mols] + products
+            highlight = trace.get("input_atom_highlights", [[] for _ in mols]) + [[] for _ in products]
+            drawing = Draw.MolsToGridImage(
+                images,
+                legends=[f"Input {i+1}" for i in range(len(mols))] + list(group),
+                highlightAtomLists=highlight,
+                molsPerRow=3,
+                subImgSize=(260, 210),
+            )
+            display(drawing)
+    if len(report["ranked_outcomes"]) > shown:
+        print(
+            f"Showing {shown} of {len(report['ranked_outcomes'])} product sets; increase max_display to show more."
+        )
+    print("These are template results, not a full mechanism or a prediction of experimental yield.")
+
+
+def _syn_image(reactants, outcome_data, *, labels=None):
+    structures = list(reactants)
+    legends = [
+        "Reactant" if len(reactants) == 1 else f"Reactant {i}" for i in range(1, len(reactants) + 1)
+    ]
+    for i, group in enumerate(outcome_data, 1):
+        tag = f" ({labels[i - 1]})" if labels and labels[i - 1] else ""
+        for j, smiles in enumerate(group, 1):
+            structures.append(Chem.MolFromSmiles(smiles))
+            legends.append(f"Outcome {i}{tag}, product {j}" if len(group) > 1 else f"Outcome {i}{tag}")
+    return Draw.MolsToGridImage(structures, legends=legends, molsPerRow=3, subImgSize=(300, 270))
+
+
+def _syn_explain(reactants, report, *, show_limit=True):
+    if not isinstance(reactants, (list, tuple)):
+        reactants = [reactants]
+    if report["blocked"]:
+        for m in reactants:
+            reaction_allowed(molecule(m), report["reaction"], verbose=True)
+    elif not report["outcomes"]:
+        print("No valid changed products matched this template.")
+    if report["outcomes"] and report.get("ranked_outcomes") and not report["major_outcomes"]:
+        print("Products are unranked: no major product predicted.")
+    if report.get("selectivity") and report["outcomes"]:
+        print("Selectivity:", report["selectivity"])
+    if report.get("stereochemistry") and report["outcomes"]:
+        print("Stereochemistry:", report["stereochemistry"])
+    if report["invalid_outcomes"]:
+        print(f"Discarded {report['invalid_outcomes']} invalid product set(s).")
+    if show_limit and report["hit_match_cap"]:
+        print("Reached the match cap; additional outcomes may exist.")
+
+
+def synthesis(
+    name, reaction, *, return_details=False, max_outcomes=1000, max_display=12, major_only=False
+):
+    """Apply a single-reactant template; keep co-products grouped."""
+    shown = _syn_size(max_display, "max_display", 1)
+    reactant = molecule(name)
+    report = reaction_outcomes(reactant, reaction, max_outcomes=max_outcomes, major_only=major_only)
+    if return_details:
+        return report
+    _syn_explain([reactant], report)
+    outcomes = report["outcomes"]
+    if len(outcomes) > shown:
+        print(f"Showing {shown} of {len(outcomes)} outcomes. Use return_details=True for the list.")
+    if outcomes:
+        labels = [item["label"] for item in report["ranked_outcomes"][:shown]]
+        return _syn_image([reactant], outcomes[:shown], labels=labels)
+
+
+def coupling(
+    name1, name2, reaction, *, return_details=False, max_outcomes=1000, max_display=12, major_only=False
+):
+    """Apply a two-reactant template; preserve input order and product groups."""
+    shown = _syn_size(max_display, "max_display", 1)
+    first, second = molecule(name1), molecule(name2)
+    report = reaction_outcomes(
+        first, reaction, second=second, max_outcomes=max_outcomes, major_only=major_only
+    )
+    if return_details:
+        return report
+    _syn_explain([first, second], report)
+    outcomes = report["outcomes"]
+    if len(outcomes) > shown:
+        print(f"Showing {shown} of {len(outcomes)} outcomes. Use return_details=True for the list.")
+    if not outcomes:
+        if not report["blocked"]:
+            print("For an ordered template, check which reactant belongs in each slot.")
+    else:
+        labels = [item["label"] for item in report["ranked_outcomes"][:shown]]
+        return _syn_image([first, second], outcomes[:shown], labels=labels)
+
+
+def _parse_multistep_item(item):
+    """Normalize a multistep_synthesis step to (reaction_name, second_reactant_or_None)."""
+    if isinstance(item, str):
+        return item, None
+    if isinstance(item, Mapping):
+        if "reaction" not in item:
+            raise ValueError("Mapping step must include a 'reaction' key.")
+        return item["reaction"], item.get("second")
+    if isinstance(item, (tuple, list)) and len(item) == 2:
+        return item[0], item[1]
+    raise ValueError(
+        "Each step must be a reaction name string, a (reaction, second_reactant) pair, "
+        "or {'reaction': ..., 'second': ...}."
+    )
+
+
+def multistep_synthesis(
+    name,
+    reactions,
+    *,
+    select=None,
+    return_details=False,
+    major_only=False,
+    auto_major=False,
+    max_outcomes=1000,
+):
+    """Apply steps in order. Supports couplings via (reaction, second_reactant) pairs.
+
+    If a step branches, select a product explicitly with select={1: 'CCCCO'}, or pass
+    auto_major=True / major_only=True when a unique predicted major product exists.
+    """
+    selection = {} if select is None else select
+    if not isinstance(selection, Mapping):
+        raise ValueError("select must be a dict such as {1: 'CCCCO'}.")
+    if isinstance(reactions, str):
+        raise ValueError("Pass a list of reaction steps, not a single string.")
+    sequence = [_parse_multistep_item(item) for item in reactions]
+    for step in selection:
+        _syn_size(step, "Selection step", 1)
+        if step > len(sequence):
+            raise ValueError(f"Selection step {step} does not exist.")
+    current = molecule(name)
+    structures = [current]
+    labels = ["Starting material"]
+    steps = []
+    status = "complete"
+    for step, (reaction, second) in enumerate(sequence, 1):
+        second_mol = None if second is None else molecule(second)
+        if second_mol is None:
+            report = reaction_outcomes(
+                current, reaction, major_only=major_only, max_outcomes=max_outcomes
+            )
+            step_inputs = [current]
+        else:
+            report = reaction_outcomes(
+                current, reaction, second=second_mol, major_only=major_only, max_outcomes=max_outcomes
+            )
+            step_inputs = [current, second_mol]
+            if not report["outcomes"] and not report["blocked"]:
+                alt_report = reaction_outcomes(
+                    second_mol,
+                    reaction,
+                    second=current,
+                    major_only=major_only,
+                    max_outcomes=max_outcomes,
+                )
+                if alt_report["outcomes"] or alt_report["blocked"]:
+                    report = alt_report
+                    step_inputs = [second_mol, current]
+        _syn_explain(step_inputs, report)
+        previous = _syn_key(current)
+        excluded = {previous} | ({_syn_key(second_mol)} if second_mol is not None else set())
+        choices = sorted({smi for group in report["outcomes"] for smi in group if smi not in excluded})
+        if not choices:
+            choices = sorted({smi for group in report["outcomes"] for smi in group if smi != previous})
+        chosen = None
+        if report["blocked"]:
+            status = "blocked"
+        elif not choices:
+            status = "no_match"
+            print(f"Step {step} stopped: {reaction}.")
+        elif step in selection:
+            chosen = _syn_key(molecule(selection[step]))
+            if chosen not in choices:
+                raise ValueError(
+                    f"Step {step}: selected product {chosen!r} is not available. "
+                    f"Choose one of {choices}."
+                )
+        elif len(choices) == 1 and not report["hit_match_cap"]:
+            chosen = choices[0]
+        elif auto_major and len(report["major_outcomes"]) == 1 and not report["hit_match_cap"]:
+            major_group = [smi for smi in report["major_outcomes"][0] if smi not in excluded]
+            if len(major_group) == 1:
+                chosen = major_group[0]
+        if chosen is None and status == "complete":
+            status = "select_product"
+            choice_labels = {
+                smi: row["label"]
+                for row in report["ranked_outcomes"]
+                for smi in row["products"]
+                if smi in choices
+            }
+            formatted = [f"{smi} [{choice_labels.get(smi, 'unranked')}]" for smi in choices]
+            print(
+                f"Step {step} ({reaction}) has multiple or incomplete candidates: {', '.join(formatted)}."
+            )
+            print(f"Rerun with select={{{step}: 'product SMILES'}} to choose what to carry forward.")
+        step_label = reaction if second is None else f"{reaction} (+ {_mol_label(second)})"
+        steps.append(
+            {
+                "step": step,
+                "reactant": previous,
+                "second": None if second_mol is None else _syn_key(second_mol),
+                "candidates": choices,
+                "selected": chosen,
+                **report,
+            }
+        )
+        if chosen is None:
+            break
+        current = Chem.MolFromSmiles(chosen)
+        structures.append(current)
+        labels.append(f"Step {step}: {step_label}")
+    if return_details:
+        return {"status": status, "steps": steps, "final_smiles": _syn_key(current)}
+    return Draw.MolsToGridImage(structures, legends=labels, molsPerRow=3, subImgSize=(350, 280))
+
+
+def _syn_template_set(reactions, *, allow_couplings=False, exclude=None):
+    requested = reactions is not None
+    if not requested:
+        names = list(synthesis_library) + (list(coupling_library) if allow_couplings else [])
+    else:
+        raw_names = [reactions] if isinstance(reactions, str) else list(reactions)
+        names = [_SYNTHESIS_ALIASES.get(n, n) for n in raw_names]
+    excluded = set()
+    if exclude is not None:
+        raw_excl = [exclude] if isinstance(exclude, str) else list(exclude)
+        excluded = {_SYNTHESIS_ALIASES.get(n, n) for n in raw_excl}
+
+    single_templates = {}
+    coupling_templates = {}
+    skipped = []
+    for name in dict.fromkeys(names):
+        if name in excluded:
+            continue
+        if name in synthesis_library:
+            try:
+                single_templates[name] = _syn_reaction(name, synthesis_library, 1)
+            except ValueError:
+                if requested:
+                    raise
+                skipped.append(name)
+        elif name in coupling_library:
+            if allow_couplings:
+                try:
+                    coupling_templates[name] = _syn_reaction(name, coupling_library, 2)
+                except ValueError:
+                    if requested:
+                        raise
+                    skipped.append(name)
+            elif requested:
+                raise ValueError(
+                    f"{name!r} requires two reactant inputs; use coupling() or pass reagents=[...]."
+                )
+            else:
+                skipped.append(name)
+        else:
+            raise ValueError(f"Unknown reaction {name!r}. Run list_reactions() for available names.")
+    return single_templates, coupling_templates, skipped
+
+
+def _is_minor_byproduct(after, outcome, products, target):
+    """Return True if 'after' is a small cleaved leaving group alongside a larger fragment."""
+    if len(outcome) <= 1 or after == target:
+        return False
+    sizes = {smi: prod.GetNumHeavyAtoms() for smi, prod in zip(outcome, products)}
+    max_heavy = max(sizes.values())
+    return sizes[after] <= 3 and max_heavy >= 4 and sizes[after] < max_heavy
+
+
+def _syn_graph(
+    start,
+    *,
+    collect=False,
+    depth,
+    max_nodes,
+    reactions,
+    target=None,
+    max_matches=100,
+    major_only=False,
+    expand_byproducts=False,
+    reagents=None,
+    exclude=None,
+):
+    """Bounded breadth-first search over structural reaction templates."""
+    nx = _require_module("networkx", "%pip install networkx")
+
+    depth = _syn_size(depth, "Maximum depth", 0)
+    max_nodes = _syn_size(max_nodes, "max_nodes", 1)
+    max_matches = _syn_size(max_matches, "max_matches", 1)
+
+    reagent_mols = []
+    if reagents is not None:
+        if isinstance(reagents, str):
+            reagents = [reagents]
+        for r in reagents:
+            rmol = molecule(r)
+            reagent_mols.append((rmol, _syn_key(rmol)))
+
+    single_templates, coupling_templates, skipped = _syn_template_set(
+        reactions, allow_couplings=bool(reagent_mols), exclude=exclude
+    )
+    key_start = _syn_key(start)
+    graph = nx.DiGraph(
+        start=key_start,
+        target=target,
+        skipped_templates=skipped,
+        hit_node_cap=False,
+        capped_matches=0,
+        invalid_outcomes=0,
+    )
+    graph.add_node(key_start, mol=start, level=0)
+    if key_start == target:
+        return graph
+
+    # Target similarity ordering within each BFS depth level preserves shortest-path
+    # optimality while prioritizing promising intermediates when max_nodes is tight.
+    fp_gen = target_fp = None
+    if target is not None:
+        target_mol = Chem.MolFromSmiles(target)
+        if target_mol is not None:
+            from rdkit import DataStructs
+            from rdkit.Chem import rdFingerprintGenerator
+
+            fp_gen = rdFingerprintGenerator.GetMorganGenerator(radius=2, fpSize=2048)
+            target_fp = fp_gen.GetFingerprint(target_mol)
+
+    def _target_sim(mol):
+        if fp_gen is None or target_fp is None:
+            return 0.0
+        return DataStructs.TanimotoSimilarity(fp_gen.GetFingerprint(mol), target_fp)
+
+    # Never collapse stereoisomers into one graph node. A product may supply
+    # more configuration than the question, but never less or the opposite.
+    targets = set()
+    graph.graph["matched_targets"] = targets
+
+    def plain(mol):
+        copy = Chem.Mol(mol)
+        Chem.RemoveStereochemistry(copy)
+        return _syn_key(copy)
+
+    if target is not None:
+        target_plain = plain(target_mol)
+    from functools import lru_cache
+
+    @lru_cache(maxsize=8192)
+    def matches_goal(s):
+        if target is None:
+            return False
+        if s == target:
+            return True
+        if not any(mark in s for mark in ("@", "/", "\\")):
+            return False
+        candidate = Chem.MolFromSmiles(s)
+        return plain(candidate) == target_plain and candidate.HasSubstructMatch(
+            target_mol, useChirality=True
+        )
+
+    frontier = [key_start]
+
+    def _record_outcomes(before, data, name, label_name, grouped, scores, next_frontier):
+        ranked_keys, _, outcome_labels, _ = _rank_outcomes(name, grouped, scores, major_only=major_only)
+        ranked_keys.sort(key=lambda k: not any(matches_goal(s) for s in k))
+        for outcome in ranked_keys:
+            products = grouped[outcome]
+            for after in sorted(outcome, key=lambda x: not matches_goal(x)):
+                if after == before:
+                    continue
+                if (
+                    not expand_byproducts
+                    and not matches_goal(after)
+                    and _is_minor_byproduct(after, outcome, products, target)
+                ):
+                    continue
+                if after not in graph:
+                    if len(graph) >= max_nodes - int(
+                        target is not None and not targets and not matches_goal(after)
+                    ):
+                        graph.graph["hit_node_cap"] = True
+                        continue
+                    product = Chem.MolFromSmiles(after)
+                    if product is None:
+                        graph.graph["invalid_outcomes"] += 1
+                        continue
+                    graph.add_node(after, mol=product, level=data["level"] + 1)
+                    next_frontier.append(after)
+                if not graph.has_edge(before, after):
+                    graph.add_edge(before, after, reactions=[], outcomes=[])
+                edge = graph[before][after]
+                if label_name not in edge["reactions"]:
+                    edge["reactions"].append(label_name)
+                entry = (label_name, outcome)
+                if entry not in edge["outcomes"]:
+                    edge["outcomes"].append(entry)
+                edge.setdefault("options", {})[entry] = {
+                    "choices": len(grouped),
+                    "label": outcome_labels[outcome],
+                    "reaction": name,
+                }
+                if matches_goal(after):
+                    targets.add(after)
+                    if not collect:
+                        return True
+        return False
+
+    for _ in range(depth):
+        if not frontier:
+            break
+        if target_fp is not None and len(frontier) > 1:
+            frontier.sort(key=lambda smi: -_target_sim(graph.nodes[smi]["mol"]))
+        next_frontier = []
+        for before in frontier:
+            if before in targets:
+                continue
+            data = graph.nodes[before]
+            for name, template in single_templates.items():
+                if not reaction_allowed(data["mol"], name):
+                    continue
+                grouped, scores, invalid, capped = _syn_groups_scored(
+                    template, [data["mol"]], max_matches, reaction_name=name
+                )
+                graph.graph["invalid_outcomes"] += invalid
+                graph.graph["capped_matches"] += capped
+                if _record_outcomes(before, data, name, name, grouped, scores, next_frontier):
+                    return graph
+
+            for name, template in coupling_templates.items():
+                if not reaction_allowed(data["mol"], name):
+                    continue
+                for rmol, rkey in reagent_mols:
+                    if not reaction_allowed(rmol, name):
+                        continue
+                    for pair in ((data["mol"], rmol), (rmol, data["mol"])):
+                        grouped, scores, invalid, capped = _syn_groups_scored(
+                            template, list(pair), max_matches, reaction_name=name
+                        )
+                        graph.graph["invalid_outcomes"] += invalid
+                        graph.graph["capped_matches"] += capped
+                        if _record_outcomes(
+                            before, data, name, f"{name} (+ {rkey})", grouped, scores, next_frontier
+                        ):
+                            return graph
+        frontier = next_frontier
+
+    return graph
+
+
+def _syn_report_limits(graph):
+    if graph.graph["hit_node_cap"]:
+        print("Reached the node cap; additional routes may exist.")
+    if graph.graph["capped_matches"]:
+        print(f"Reached the per-template match cap {graph.graph['capped_matches']} time(s).")
+    if graph.graph["invalid_outcomes"]:
+        print(
+            f"Skipped {graph.graph['invalid_outcomes']} invalid product set(s) during structural checks (not failed routes)."
+        )
+    if graph.graph["skipped_templates"]:
+        print("Skipped unsupported templates:", ", ".join(graph.graph["skipped_templates"]))
+
+
+def reaction_network(
+    name,
+    depth=2,
+    max_nodes=30,
+    reactions=None,
+    *,
+    show=True,
+    max_matches=100,
+    major_only=False,
+    expand_byproducts=False,
+    reagents=None,
+    exclude=None,
+):
+    """Build a forward map. Assign the returned NetworkX graph with G = reaction_network(...).
+    Depth is the maximum number of steps from the start. max_nodes includes the start.
+    Pass reaction names in reactions, and available coupling partners in reagents.
+    show=False skips the drawing. The map represents template matches, not lab procedures."""
+    graph = _syn_graph(
+        molecule(name),
+        depth=depth,
+        max_nodes=max_nodes,
+        reactions=reactions,
+        max_matches=max_matches,
+        major_only=major_only,
+        expand_byproducts=expand_byproducts,
+        reagents=reagents,
+        exclude=exclude,
+    )
+    if show:
+        draw_reaction_network(graph)
+    print(f"Compounds: {graph.number_of_nodes()}; connections: {graph.number_of_edges()}.")
+    _syn_report_limits(graph)
+    return graph
+
+
+def synthesis_route_table(graph, path):
+    """Pass the graph G returned by reaction_network() and an ordered SMILES path from find_synthesis(). Each row is an option, not necessarily an extra step."""
+    pd = _require_module("pandas", "%pip install pandas")
+    cond_map = reaction_conditions
+
+    rows = []
+    for step, (before, after) in enumerate(zip(path, path[1:]), 1):
+        edge = graph[before][after]
+        options = edge.get("outcomes") or [(name, (after,)) for name in edge["reactions"]]
+        for name, outcome in options:
+            others = list(outcome)
+            if after in others:
+                others.remove(after)
+            base_name = name.split(" (+ ", 1)[0]
+            cond = cond_map.get(base_name, "")
+            rows.append((step, name, before, after, " + ".join(others), cond))
+    return pd.DataFrame(
+        rows,
+        columns=[
+            "Step",
+            "Reaction",
+            "Starting SMILES",
+            "Carried-forward SMILES",
+            "Other products (SMILES)",
+            "Conditions",
+        ],
+    )
+
+
+def find_synthesis(G, starting, target, *, show=True):
+    """Search G (the graph returned by reaction_network or plan_synthesis) for a shortest route. Return an ordered SMILES list, or None if the target is unreachable."""
+    nx = _require_module("networkx", "%pip install networkx")
+
+    start, goal = (_syn_key(molecule(x)) for x in (starting, target))
+    if goal == G.graph.get("target") and start in G and G.graph.get("matched_targets"):
+        distances = nx.single_source_shortest_path_length(G, start)
+        choices = G.graph["matched_targets"].intersection(distances)
+        if choices:
+            goal = min(choices, key=lambda s: (distances[s], s))
+    if start not in G or goal not in G or not nx.has_path(G, start, goal):
+        print("No synthesis path in this network.")
+        return None
+    route = nx.shortest_path(G, start, goal)
+    print(f"Number of reaction steps: {len(route) - 1}")
+    if show and len(route) > 1:
+        display(synthesis_route_table(G, route))
+    if show:
+        labels = ["Starting material"] + [
+            f"Step {i}: " + " / ".join(G[u][v]["reactions"])
+            for i, (u, v) in enumerate(zip(route, route[1:]), 1)
+        ]
+        display(
+            Draw.MolsToGridImage(
+                [G.nodes[smi]["mol"] for smi in route],
+                legends=labels,
+                molsPerRow=3,
+                subImgSize=(350, 250),
+            )
+        )
+    return route
+
+
+def all_synthesis_paths(G, starting, target, max_steps=5, max_paths=10):
+    """Search G (the graph returned by reaction_network or plan_synthesis) for distinct molecule paths. Limit their length with max_steps and number with max_paths."""
+    nx = _require_module("networkx", "%pip install networkx")
+
+    steps = _syn_size(max_steps, "max_steps", 0)
+    count = _syn_size(max_paths, "max_paths", 1)
+    start, end = (_syn_key(molecule(x)) for x in (starting, target))
+    goals = G.graph.get("matched_targets") if end == G.graph.get("target") else None
+    ends = sorted(z for z in (goals or {end}) if start in G and z in G and nx.has_path(G, start, z))
+    if not ends:
+        print("No synthesis path in this network.")
+        return []
+    paths = []
+    from heapq import merge
+
+    candidates = merge(*(nx.shortest_simple_paths(G, start, z) for z in ends), key=len)
+    for path in islice(candidates, count + 1):
+        if len(path) - 1 > steps:
+            break
+        paths.append(path)
+    print(f"Number of displayed pathways: {min(len(paths), count)}")
+    if len(paths) > count:
+        print("More paths exist within the step limit.")
+    for i, path in enumerate(paths[:count], 1):
+        print(f"Pathway {i}: {len(path) - 1} step(s)")
+        if len(path) > 1:
+            display(synthesis_route_table(G, path))
+    return paths[:count]
+
+
+def plan_synthesis(
+    starting,
+    target,
+    max_steps=6,
+    max_nodes=2000,
+    reactions=None,
+    *,
+    strategy="shortest",
+    top_n=1,
+    show=True,
+    max_matches=100,
+    major_only=False,
+    expand_byproducts=False,
+    reagents=None,
+    exclude=None,
+):
+    """Assign G = plan_synthesis(...) to store the goal-directed network. G.graph['path'] is its best route or None.
+    G.graph['routes'] lists up to top_n reaction-specific options. Choose shortest,
+    balanced, selective, stereospecific, no_protection or teaching. Each step costs
+    one plus the penalties in _weights. Ranking is heuristic, not a yield estimate."""
+    from .routes import _rank_routes, _weights
+
+    top_n = _syn_size(top_n, "top_n", 1)
+    if strategy not in _weights:
+        raise ValueError(list(_weights))
+    initial = molecule(starting)
+    goal = _syn_key(molecule(target))
+    graph = _syn_graph(
+        initial,
+        depth=max_steps,
+        collect=top_n > 1 or strategy != "shortest",
+        max_nodes=max_nodes,
+        reactions=reactions,
+        target=goal,
+        max_matches=max_matches,
+        major_only=major_only,
+        expand_byproducts=expand_byproducts,
+        reagents=reagents,
+        exclude=exclude,
+    )
+    routes = _rank_routes(graph, strategy, top_n, max_steps)
+    graph.graph.update(routes=routes, path=routes[0]["path"] if routes else None, strategy=strategy)
+    bounded = any(graph.graph[k] for k in ("hit_node_cap", "capped_matches", "route_cap"))
+    graph.graph["status"] = (
+        ("found_partial" if bounded else "found")
+        if routes
+        else ("limit_reached" if bounded else "not_found")
+    )
+    graph.graph["depth_reached"] = max(data["level"] for _, data in graph.nodes(data=True))
+    print(
+        f"Structures: {len(graph)} / {max_nodes} · deepest level: {graph.graph['depth_reached']} / {max_steps} · routes returned: {len(routes)}"
+    )
+    if routes and routes[0]["path"][-1] != goal:
+        print(
+            "The product specifies stereochemistry left open by the target. Inspect the isomer at the end of the path."
+        )
+    if show and routes:
+        display(pd.DataFrame(routes))
+        display(synthesis_route_table(graph, routes[0]["path"]))
+        display(
+            Draw.MolsToGridImage(
+                [graph.nodes[x]["mol"] for x in routes[0]["path"]],
+                legends=["Start"] + list(routes[0]["steps"]),
+                molsPerRow=3,
+            )
+        )
+    if not routes:
+        print("No route found in the explored graph.")
+        if graph.graph["hit_node_cap"]:
+            print(
+                "The node budget limited the search. Restrict the templates first or increase the node limit. More steps alone may not help."
+            )
+        if graph.graph["route_cap"]:
+            print("Reduce the number of templates or route length to finish ranking.")
+        if not graph.graph["hit_node_cap"] and not graph.graph["route_cap"]:
+            print(
+                "Check the target stereochemistry, chosen templates and available partners, or try a greater depth."
+            )
+    _syn_report_limits(graph)
+    return graph

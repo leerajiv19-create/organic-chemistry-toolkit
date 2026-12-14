@@ -1,0 +1,3 @@
+include CHANGELOG.md
+include examples/Toolkit_Starter.ipynb
+recursive-include tests *.py

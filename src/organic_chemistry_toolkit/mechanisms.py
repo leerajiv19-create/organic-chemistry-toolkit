@@ -1,0 +1,481 @@
+from rdkit import Chem
+from numbers import Integral
+import numpy as np
+import matplotlib.pyplot as plt
+
+
+def draw_mechanism(
+    smiles, arrows=None, numbering=False, title=None, figsize=(9, 5), *, single_electron=False
+):
+    """Draw a 2D mechanism panel with curved electron-pushing arrows."""
+    import io
+    from matplotlib.patches import FancyArrowPatch
+    from PIL import Image
+    from rdkit.Chem import rdDepictor
+    from rdkit.Chem.Draw import rdMolDraw2D
+
+    params = Chem.SmilesParserParams()
+    params.removeHs = False
+    mol = Chem.MolFromSmiles(smiles, params)
+    if mol is None:
+        raise ValueError(f"Invalid SMILES: {smiles!r}")
+
+    Chem.Kekulize(mol, clearAromaticFlags=True)
+    rdDepictor.Compute2DCoords(mol)
+
+    width, height = 900, 500
+    drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
+    options = drawer.drawOptions()
+    options.addAtomIndices = numbering
+    options.padding = 0.2
+    drawer.DrawMolecule(mol)
+
+    coords = {}
+    for atom in mol.GetAtoms():
+        i = atom.GetIdx()
+        p = drawer.GetDrawCoords(i)
+        coords[i] = np.array([p.x, p.y])
+
+    drawer.FinishDrawing()
+    image = Image.open(io.BytesIO(drawer.GetDrawingText()))
+
+    fig, ax = plt.subplots(figsize=figsize)
+    ax.imshow(image)
+
+    def position(point):
+        if isinstance(point, Integral) and not isinstance(point, bool):
+            return coords[int(point)]
+        if isinstance(point, tuple) and len(point) == 2:
+            a, b = point
+            return (coords[a] + coords[b]) / 2
+        raise ValueError("Use an atom index or a 2-tuple bond (a, b).")
+
+    if arrows is not None:
+        for source, target, curvature in arrows:
+            arrow = FancyArrowPatch(
+                position(source),
+                position(target),
+                connectionstyle=f"arc3,rad={curvature}",
+                arrowstyle="->",
+                mutation_scale=20,
+                linewidth=1.8,
+                color="blue",
+                shrinkA=10,
+                shrinkB=10,
+            )
+            if single_electron:
+                # Retain the shaft and just one side of the open arrow head.
+                from matplotlib.patches import ArrowStyle
+
+                class Fishhook(ArrowStyle.CurveB):
+                    def transmute(self, path, mutation_size, linewidth):
+                        paths, filled = super().transmute(path, mutation_size, linewidth)
+                        if len(paths) > 1:
+                            from matplotlib.path import Path as MplPath
+
+                            paths[-1] = MplPath(paths[-1].vertices[:2])
+                        return paths, filled
+
+                arrow.set_arrowstyle(Fishhook())
+            ax.add_patch(arrow)
+
+    if title:
+        ax.set_title(title, fontsize=16)
+    ax.axis("off")
+    plt.tight_layout()
+    plt.show()
+
+
+def mechanism(reaction=None, numbering=False, step=None, figsize=(9, 5)):
+    """Display step-by-step curved-arrow mechanism panels, or list available mechanisms."""
+    if reaction is None:
+        print("AVAILABLE MECHANISMS")
+        print("=" * 45)
+        for i, name in enumerate(mechanism_library, 1):
+            n = len(mechanism_library[name])
+            print(f"{i:2d}. {name:32s} ({n} panels)")
+        print("=" * 45)
+        print("Total:", len(mechanism_library))
+        return
+
+    if not isinstance(reaction, str):
+        raise TypeError("Reaction name must be a string or None.")
+
+    matches = [name for name in mechanism_library if reaction.lower() == name.lower()]
+    if not matches:
+        matches = [name for name in mechanism_library if reaction.lower() in name.lower()]
+
+    if not matches:
+        print("Mechanism not found.")
+        return
+    if len(matches) > 1:
+        print("Matching mechanisms:")
+        for name in matches:
+            print(name)
+        return
+
+    name = matches[0]
+    steps = mechanism_library[name]
+    print(name.upper())
+    print("=" * 50)
+
+    if step is not None:
+        if isinstance(step, bool) or not isinstance(step, Integral) or step < 1 or step > len(steps):
+            print(f"Invalid step number (expected 1..{len(steps)}).")
+            return
+        steps = [steps[int(step) - 1]]
+
+    for s in steps:
+        draw_mechanism(
+            s["smiles"],
+            arrows=s["arrows"],
+            numbering=numbering,
+            title=s["title"],
+            figsize=figsize,
+        )
+
+
+def mechanism_step(smiles, arrows, title):
+    """Build one mechanism panel record."""
+    return {"smiles": smiles, "arrows": arrows, "title": title}
+
+
+mechanism_library = {
+    "SN2": [
+        mechanism_step(
+            "[OH-].CCBr", [(0, 2, -0.4), ((2, 3), 3, 0.5)], "Step 1: Concerted nucleophilic substitution"
+        ),
+        mechanism_step("CCO.[Br-]", [], "Products"),
+    ],
+    "SN1": [
+        mechanism_step("CC(C)(C)Br", [((1, 4), 4, 0.5)], "Step 1: Leaving-group departure"),
+        mechanism_step("C[C+](C)C.O", [(4, 1, 0.4)], "Step 2: Nucleophilic attack"),
+        mechanism_step(
+            "CC(C)(C)[OH+]([H]).O", [(6, 5, 0.4), ((4, 5), 4, -0.5)], "Step 3: Deprotonation"
+        ),
+        mechanism_step("CC(C)(C)O.[OH3+].[Br-]", [], "Products"),
+    ],
+    "E2": [
+        mechanism_step(
+            "[OH-].C([H])CBr",
+            [(0, 2, 0.4), ((1, 2), (1, 3), -0.5), ((3, 4), 4, 0.5)],
+            "Concerted beta elimination",
+        ),
+        mechanism_step("C=C.O.[Br-]", [], "Products"),
+    ],
+    "E1": [
+        mechanism_step("CC(C)(C)Br", [((1, 4), 4, 0.5)], "Step 1: Carbocation formation"),
+        mechanism_step(
+            "C([H])[C+](C)C.O", [(5, 1, 0.4), ((0, 1), (0, 2), -0.5)], "Step 2: Beta deprotonation"
+        ),
+        mechanism_step("C=C(C)C.[OH3+].[Br-]", [], "Products"),
+    ],
+    "hydrohalogenation": [
+        mechanism_step(
+            "CC=C.[H]Br", [((1, 2), 3, 0.4), ((3, 4), 4, -0.4)], "Step 1: Alkene protonation"
+        ),
+        mechanism_step("C[CH+]C.[Br-]", [(3, 1, 0.4)], "Step 2: Bromide attack"),
+        mechanism_step("CC(Br)C", [], "Markovnikov product"),
+    ],
+    "alkene bromination": [
+        mechanism_step(
+            "C=C.BrBr",
+            [((0, 1), 2, 0.4), ((2, 3), 3, -0.4), (2, 1, 0.5)],
+            "Step 1: Bromonium ion formation",
+        ),
+        mechanism_step(
+            "C1C[Br+]1.[Br-]", [(3, 0, 0.4), ((0, 2), 2, -0.5)], "Step 2: Bromonium ring opening"
+        ),
+        mechanism_step("BrCCBr", [], "Vicinal dibromide"),
+    ],
+    "alkene hydration": [
+        mechanism_step(
+            "CC=C.[OH2+][H]", [((1, 2), 4, 0.4), ((3, 4), 3, -0.5)], "Step 1: Alkene protonation"
+        ),
+        mechanism_step("C[CH+]C.O", [(3, 1, 0.4)], "Step 2: Water attack"),
+        mechanism_step("CC([OH+][H])C.O", [(5, 3, 0.4), ((2, 3), 2, -0.5)], "Step 3: Deprotonation"),
+        mechanism_step("CC(O)C.[OH3+]", [], "Markovnikov alcohol"),
+    ],
+    "protonation": [
+        mechanism_step("N.[H]Cl", [(0, 1, 0.4), ((1, 2), 2, -0.5)], "Proton transfer"),
+        mechanism_step("[NH4+].[Cl-]", [], "Ammonium chloride"),
+    ],
+    "deprotonation": [
+        mechanism_step(
+            "CC(=O)O[H].[OH-]", [(5, 4, 0.4), ((3, 4), 3, -0.5)], "Base removes acidic proton"
+        ),
+        mechanism_step("CC(=O)[O-].O", [], "Conjugate base and water"),
+    ],
+    "enolate formation": [
+        mechanism_step(
+            "C([H])C(=O)C.[OH-]",
+            [(5, 1, 0.4), ((0, 1), (0, 2), -0.5), ((2, 3), 3, 0.5)],
+            "Removal of alpha hydrogen",
+        ),
+        mechanism_step("C=C([O-])C.O", [], "Enolate ion"),
+    ],
+    "keto-enol tautomerization": [
+        mechanism_step(
+            "C([H])C(=O)C.[OH-]",
+            [(5, 1, 0.4), ((0, 1), (0, 2), -0.5), ((2, 3), 3, 0.5)],
+            "Step 1: Enolate formation",
+        ),
+        mechanism_step(
+            "C=C([O-])C.O[H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 2: Oxygen protonation"
+        ),
+        mechanism_step("C=C(O)C.[OH-]", [], "Enol form"),
+    ],
+    "carbonyl addition": [
+        mechanism_step(
+            "CC(=O)C.[OH-]", [(4, 1, 0.4), ((1, 2), 2, -0.5)], "Nucleophilic attack on carbonyl carbon"
+        ),
+        mechanism_step("CC([O-])(O)C", [], "Tetrahedral intermediate"),
+    ],
+    "Grignard addition": [
+        mechanism_step(
+            "CC=O.[CH3-]",
+            [(3, 1, 0.4), ((1, 2), 2, -0.5)],
+            "Step 1: Carbon nucleophile attacks carbonyl",
+        ),
+        mechanism_step(
+            "CC([O-])C.O[H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 2: Protonation during workup"
+        ),
+        mechanism_step("CC(O)C", [], "Secondary alcohol"),
+    ],
+    "cyanohydrin formation": [
+        mechanism_step("CC(=O)C.[C-]#N", [(4, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Cyanide attack"),
+        mechanism_step("CC([O-])(C#N)C.[H]C#N", [(2, 6, 0.4), ((6, 7), 7, -0.5)], "Step 2: Protonation"),
+        mechanism_step("CC(O)(C#N)C.[C-]#N", [], "Cyanohydrin"),
+    ],
+    "carbonyl reduction": [
+        mechanism_step("CC(=O)C.[H-]", [(4, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Hydride transfer"),
+        mechanism_step("CC([O-])C.O[H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 2: Protonation"),
+        mechanism_step("CC(O)C", [], "Alcohol product"),
+    ],
+    "imine formation": [
+        mechanism_step("CC=O.N", [(3, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Ammonia addition"),
+        mechanism_step("CC([O-])[NH2+][H]", [(2, 4, 0.4), ((3, 4), 3, -0.5)], "Step 2: Proton transfer"),
+        mechanism_step(
+            "CC(O)N.[OH2+][H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 3: Hydroxyl protonation"
+        ),
+        mechanism_step(
+            "CC([OH2+])N", [(3, (1, 3), 0.4), ((1, 2), 2, -0.5)], "Step 4: Water elimination"
+        ),
+        mechanism_step("CC=[NH+][H].O", [(4, 3, 0.4), ((2, 3), 2, -0.5)], "Step 5: Deprotonation"),
+        mechanism_step("CC=N.[OH3+]", [], "Imine product"),
+    ],
+    "aldol addition": [
+        mechanism_step(
+            "C([H])C=O.[OH-]",
+            [(4, 1, 0.4), ((0, 1), (0, 2), -0.5), ((2, 3), 3, 0.5)],
+            "Step 1: Enolate formation",
+        ),
+        mechanism_step(
+            "C=C[O-].CC=O",
+            [(2, (1, 2), 0.4), ((0, 1), 4, -0.4), ((4, 5), 5, 0.5)],
+            "Step 2: Carbon-carbon bond formation",
+        ),
+        mechanism_step("CC([O-])CC=O.O[H]", [(2, 7, 0.4), ((6, 7), 6, -0.5)], "Step 3: Protonation"),
+        mechanism_step("CC(O)CC=O", [], "Beta-hydroxy aldehyde"),
+    ],
+    "aldol condensation": [
+        mechanism_step(
+            "C([H])C=O.[OH-]",
+            [(4, 1, 0.4), ((0, 1), (0, 2), -0.5), ((2, 3), 3, 0.5)],
+            "Step 1: Enolate formation",
+        ),
+        mechanism_step(
+            "C=C[O-].CC=O",
+            [(2, (1, 2), 0.4), ((0, 1), 4, -0.4), ((4, 5), 5, 0.5)],
+            "Step 2: Aldol addition",
+        ),
+        mechanism_step("CC([O-])CC=O.O[H]", [(2, 7, 0.4), ((6, 7), 6, -0.5)], "Step 3: Protonation"),
+        mechanism_step(
+            "CC(O)C([H])C=O.[OH-]",
+            [(7, 4, 0.4), ((3, 4), (3, 5), -0.5), ((5, 6), 6, 0.5)],
+            "Step 4: Enolate formation",
+        ),
+        mechanism_step(
+            "CC(O)C=C[O-]",
+            [(5, (4, 5), 0.4), ((3, 4), (1, 3), -0.4), ((1, 2), 2, 0.5)],
+            "Step 5: E1cB elimination",
+        ),
+        mechanism_step("CC=CC=O.[OH-]", [], "Alpha,beta-unsaturated aldehyde"),
+    ],
+    "Claisen condensation": [
+        mechanism_step(
+            "C([H])C(=O)OC.C[O-]",
+            [(7, 1, 0.4), ((0, 1), (0, 2), -0.5), ((2, 3), 3, 0.5)],
+            "Step 1: Ester enolate formation",
+        ),
+        mechanism_step(
+            "C=C([O-])OC.CC(=O)OC",
+            [(2, (1, 2), 0.4), ((0, 1), 6, -0.4), ((6, 7), 7, 0.5)],
+            "Step 2: Nucleophilic acyl addition",
+        ),
+        mechanism_step(
+            "CC([O-])(OC)CC(=O)OC",
+            [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)],
+            "Step 3: Tetrahedral intermediate collapse",
+        ),
+        mechanism_step(
+            "CC(=O)C([H])C(=O)OC.C[O-]",
+            [(10, 4, 0.4), ((3, 4), (3, 5), -0.5), ((5, 6), 6, 0.5)],
+            "Step 4: Product deprotonation",
+        ),
+        mechanism_step(
+            "CC(=O)C=C([O-])OC.[OH2+][H]", [(5, 9, 0.4), ((8, 9), 8, -0.5)], "Step 5: Acidic workup"
+        ),
+        mechanism_step("CC(=O)C=C(O)OC", [], "Enol before tautomerization"),
+        mechanism_step("CC(=O)CC(=O)OC", [], "Beta-keto ester"),
+    ],
+    "Fischer esterification": [
+        mechanism_step(
+            "CC(=O)O.[OH2+][H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 1: Carbonyl protonation"
+        ),
+        mechanism_step("CC(=[OH+])O.CO", [(5, 1, 0.4), ((1, 2), 2, -0.5)], "Step 2: Methanol attack"),
+        mechanism_step(
+            "CC(O)(O)[O+]([H])C", [(3, 5, 0.4), ((4, 5), 4, -0.5)], "Step 3: Proton transfer"
+        ),
+        mechanism_step(
+            "CC(O)([OH2+])OC", [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)], "Step 4: Water elimination"
+        ),
+        mechanism_step("CC(=[O+][H])OC.O", [(6, 3, 0.4), ((2, 3), 2, -0.5)], "Step 5: Deprotonation"),
+        mechanism_step("CC(=O)OC.[OH3+]", [], "Ester product"),
+    ],
+    "ester hydrolysis": [
+        mechanism_step("CC(=O)OC.[OH-]", [(5, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Hydroxide attack"),
+        mechanism_step(
+            "CC([O-])(OC)O", [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)], "Step 2: Methoxide elimination"
+        ),
+        mechanism_step(
+            "CC(=O)O[H].C[O-]", [(6, 4, 0.4), ((3, 4), 3, -0.5)], "Step 3: Acid-base reaction"
+        ),
+        mechanism_step("CC(=O)[O-].CO", [], "Carboxylate and alcohol"),
+    ],
+    "amide formation": [
+        mechanism_step("CC(=O)Cl.N", [(4, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Ammonia attack"),
+        mechanism_step(
+            "CC([O-])(Cl)[NH3+]", [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)], "Step 2: Chloride elimination"
+        ),
+        mechanism_step("CC(=O)[NH2+][H].N", [(5, 4, 0.4), ((3, 4), 3, -0.5)], "Step 3: Deprotonation"),
+        mechanism_step("CC(=O)N.[NH4+].[Cl-]", [], "Amide product"),
+    ],
+    "aromatic nitration": [
+        mechanism_step("C1=CC=CC=C1.[O-][N+](=O)O[H]", [], "Nitric acid precursor"),
+        mechanism_step(
+            "C1=CC=CC=C1.O=[N+]=O",
+            [((0, 1), 7, 0.4), ((7, 8), 8, -0.5)],
+            "Step 1: Attack on nitronium ion",
+        ),
+        mechanism_step(
+            "C1([H])([N+](=O)[O-])[CH+]C=CC=C1.O",
+            [(10, 1, 0.4), ((0, 1), (0, 5), -0.5)],
+            "Step 2: Restoration of aromaticity",
+        ),
+        mechanism_step("O=[N+]([O-])c1ccccc1.[OH3+]", [], "Nitrobenzene"),
+    ],
+    "aromatic bromination": [
+        mechanism_step("C1=CC=CC=C1.[Br+]", [((0, 1), 6, 0.4)], "Step 1: Electrophilic attack"),
+        mechanism_step(
+            "C1([H])(Br)[CH+]C=CC=C1.[Br-]",
+            [(8, 1, 0.4), ((0, 1), (0, 3), -0.5)],
+            "Step 2: Rearomatization",
+        ),
+        mechanism_step("Brc1ccccc1.Br", [], "Bromobenzene"),
+    ],
+    "Friedel-Crafts alkylation": [
+        mechanism_step("C1=CC=CC=C1.[CH3+]", [((0, 1), 6, 0.4)], "Step 1: Electrophilic attack"),
+        mechanism_step(
+            "C1([H])(C)[CH+]C=CC=C1.[Cl-]",
+            [(8, 1, 0.4), ((0, 1), (0, 3), -0.5)],
+            "Step 2: Rearomatization",
+        ),
+        mechanism_step("Cc1ccccc1.Cl", [], "Toluene"),
+    ],
+    "Friedel-Crafts acylation": [
+        mechanism_step("C1=CC=CC=C1.C[C+]=O", [((0, 1), 7, 0.4)], "Step 1: Attack on acylium ion"),
+        mechanism_step(
+            "C1([H])(C(=O)C)[CH+]C=CC=C1.[Cl-]",
+            [(10, 1, 0.4), ((0, 1), (0, 5), -0.5)],
+            "Step 2: Rearomatization",
+        ),
+        mechanism_step("CC(=O)c1ccccc1.Cl", [], "Acetophenone"),
+    ],
+    "Diels-Alder": [
+        mechanism_step(
+            "C=CC=C.C=C",
+            [((0, 1), (1, 2), 0.4), ((2, 3), (3, 4), 0.4), ((4, 5), (5, 0), 0.4)],
+            "Concerted [4+2] cycloaddition",
+        ),
+        mechanism_step("C1C=CCCC1", [], "Cyclohexene product"),
+    ],
+    "hydride shift": [
+        mechanism_step("C[CH+]C([H])(C)C", [((2, 3), 1, 0.5)], "1,2-Hydride migration"),
+        mechanism_step("CC[C+](C)C", [], "More stable tertiary carbocation"),
+    ],
+    "methyl shift": [
+        mechanism_step("C[CH+]C(C)(C)C", [((2, 3), 1, 0.5)], "1,2-Methyl migration"),
+        mechanism_step("CC(C)[C+](C)C", [], "More stable tertiary carbocation"),
+    ],
+    "Michael addition": [
+        mechanism_step(
+            "CC(=O)C=C.[CH2-]C(=O)C",
+            [(5, 4, 0.4), ((3, 4), (1, 3), -0.5), ((1, 2), 2, 0.5)],
+            "Step 1: 1,4-Conjugate addition",
+        ),
+        mechanism_step(
+            "CC([O-])=CCCC(=O)C.O[H]", [(2, 10, 0.4), ((9, 10), 9, -0.5)], "Step 2: Enolate protonation"
+        ),
+        mechanism_step("CC(O)=CCCC(=O)C", [], "Enol intermediate"),
+        mechanism_step("CC(=O)CCCC(=O)C", [], "1,5-Dicarbonyl product"),
+    ],
+}
+
+
+def validate_mechanisms():
+    """Validate SMILES, arrow tuples, atom indices, and electron-source bonds across mechanism_library."""
+    params = Chem.SmilesParserParams()
+    params.removeHs = False
+    errors = []
+
+    for name, steps in mechanism_library.items():
+        for i, step in enumerate(steps, 1):
+            mol = Chem.MolFromSmiles(step["smiles"], params)
+            if mol is None:
+                errors.append(f"{name}, step {i}: Invalid SMILES")
+                continue
+
+            n = mol.GetNumAtoms()
+            for arrow in step["arrows"]:
+                if not isinstance(arrow, tuple) or len(arrow) != 3:
+                    errors.append(
+                        f"{name}, step {i}: Arrow {arrow!r} must be (source, target, curvature)"
+                    )
+                    continue
+                source, target, _ = arrow
+                for point in (source, target):
+                    indices = [point] if isinstance(point, int) else point
+                    if not isinstance(indices, (list, tuple)) or (
+                        isinstance(point, tuple) and len(point) != 2
+                    ):
+                        errors.append(f"{name}, step {i}: Invalid endpoint {point!r}")
+                        continue
+                    for index in indices:
+                        if not isinstance(index, int) or not 0 <= index < n:
+                            errors.append(f"{name}, step {i}: Invalid atom index {index}")
+
+                if isinstance(source, tuple) and len(source) == 2:
+                    a, b = source
+                    if 0 <= a < n and 0 <= b < n and mol.GetBondBetweenAtoms(a, b) is None:
+                        errors.append(f"{name}, step {i}: Source bond {source} does not exist")
+
+    if errors:
+        print("VALIDATION ERRORS")
+        print("=" * 50)
+        for error in errors:
+            print(error)
+    else:
+        print("All mechanisms passed structural validation.")
+
+    return errors
