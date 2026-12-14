@@ -6,7 +6,7 @@ from organic_chemistry_toolkit.registry import _exercise_checks, _exercise_route
 
 def test_catalogue():
     tools = {name for name in octk.__all__ if inspect.isfunction(getattr(octk, name))}
-    assert len(tools) >= 183
+    assert len(tools) >= 186
     assert set(octk.tool_index().function) == tools
     assert len(octk.reaction_registry) >= 243
     assert octk.reaction_outcomes("CC=C", "alkene hydrogenation")["outcomes"] == [("CCC",)]

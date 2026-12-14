@@ -213,6 +213,9 @@ def functional_group_quiz(n=3, *, interactive=True, seed=None):
 
 
 _tool_examples = {
+    "plan_retrosynthesis": ("Synthesis", 'plan_retrosynthesis("CCOC(C)=O", ["CC=O", "CCO"], max_steps=2)'),
+    "generate_mechanism": ("Mechanisms", 'generate_mechanism("CC(Br)CC", "NaOEt", temperature=80)'),
+    "solve_spectra": ("Spectroscopy", 'solve_spectra("C4H8O2", [(1.25,"t",3),(2.05,"s",3),(4.12,"q",2)], [14,21,60,171], [1740], show=True)'),
     "predict_reaction": ("Prediction", 'predict_reaction("CC(Br)CC", "KOtBu", show=True)'),
     "reagent_reference": ("Prediction", 'reagent_reference("hydride")'),
     "stereochemical_pathway": (

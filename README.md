@@ -41,10 +41,89 @@ SMILES work offline. PubChem names and CIDs require a connection.
 Try `octk.course_checks()` for practice checks or open the
 [starter notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/examples/Toolkit_Starter.ipynb).
 
+## Plan a synthesis from a target (1.4.0+)
+
+The four buttons above the tabs open **Plan routes**, **Predict reaction**,
+**Generate mechanism** and **Solve spectra**. Each opens an editable Index form.
+If the buttons are missing, check `octk.__version__`, restart the kernel and
+rerun the dashboard cell. An old widget does not update itself.
+
+### Try a guided example without writing code
+
+1. Open **Retro** and set **Reverse search → Compare routes**.
+2. Choose **Ester from two branches** and click **Load route example**.
+3. Click **Compare routes**. Expand a route to see the inputs and product of each step.
+4. Inspect **routes** for starting materials and **steps** for conditions and forward checks.
+   Change **Total steps** from 3 to 2. With **Only from stock** enabled, neither
+   branch can be skipped, so the example no longer has a complete route.
+
+In **Retro**, separate stock entries with semicolons (`CCBr; CC#N`).
+In **Plan routes** or Python, use a list (`["CCBr", "CC#N"]`).
+To suggest starting materials, leave stock empty and turn off **Only from stock**.
+
+```python
+import organic_chemistry_toolkit as octk
+
+plan = octk.plan_retrosynthesis(
+    "CCOC(C)=O", inventory=["CCBr", "CC#N"], max_steps=3, stock_only=True
+)
+print(plan["status"])
+print(plan["routes"])
+print(plan["steps"][["route", "step", "inputs", "reaction", "product", "check"]])
+```
+
+The planner makes ethanol from bromoethane and acetic acid from acetonitrile,
+then combines the two by esterification. **Stock matched** refers to structural
+inputs only. Reagents, workup materials and quantities are outside the inventory.
+
+- **Ranking:** fewer unresolved steps first, then fewer missing materials when stock
+  is supplied. The next comparison is total steps + 4 per minor step + 1 per step
+  with competing products. Smaller is better. This is a teaching score, not a yield.
+- **Stereo:** exact matches are required by default. Disable **Require exact stereo**
+  to review unspecified configurations. Compare the required `product` with
+  `forward_product`. Even an exact match can be one member of a mixture.
+- **Protection:** try **Protect an alcohol** or **Protect an aldehyde**. The planner
+  tests a TBS ether before selected organometallic additions or a cyclic acetal
+  before ketone reduction. Each extra step counts. Check compatibility independently.
+- **Limits:** `top` limits displayed routes. `max_steps` counts all branches.
+  `max_nodes` limits expanded structures, with a secondary cap of 20 times that
+  many route combinations. `limited=True` flags a budget stop. No route means
+  none found with the selected templates, settings and search budget.
+
+## Draw mechanisms and investigate an unknown (1.4.0+)
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism("CC(Br)CC", "NaOEt", temperature=80)
+print(flow["steps"][["path", "action", "after", "verified"]])
+
+fit = octk.solve_spectra(
+    "C4H8O2",
+    h_nmr=[(1.25, "triplet", 3), (2.05, "singlet", 3), (4.12, "quartet", 2)],
+    c_nmr=[14, 21, 60, 171], ir=[1740], show=True,
+)
+print(fit["leaders"], fit["status"])
+print(fit["assignments"])
+```
+
+Each path is an alternative. Follow the numbered arrows within one path.
+The generator covers selected alkyl-halide substitutions and eliminations,
+polar HBr addition and acid hydration. It checks atoms, charge, electrons
+and the predicted product. These checks cannot establish a reaction rate.
+Use `show=False` for tables alone.
+
+The example spectrum favors ethyl acetate. Lower penalties mean fewer or
+smaller mismatches. Automatic search covers acyclic C/H/O structures with
+at most seven heavy atoms, two oxygens, one double bond and no O–O bond.
+For rings or larger structures, pass `candidates` as a list of SMILES.
+Check `leaders` for ties and `assignments` for conflicting evidence.
+Both tools have editable forms under Dashboard → Index.
+
 ## Compare competing reactions (1.2.0+)
 
 If the installed version is older, run `python -m pip install ".[dashboard]"` from the
-1.2.0 source folder. In Jupyter, use `octk.dashboard("predict_reaction")`.
+current source folder. In Jupyter, use `octk.dashboard("predict_reaction")`.
 Changing the reagent loads an editable example. In regular Python:
 
 ```python
@@ -81,10 +160,10 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.2.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.2.0_Guide.pdf)
+📖 [V1.4.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.4.0_Guide.pdf)
 
 The package guide includes:
-- All 183 functions with examples
+- All 186 functions with examples
 - Reaction prediction and retrosynthesis
 - Spectroscopy and laboratory calculations
 - Interactive dashboard tutorials

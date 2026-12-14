@@ -535,6 +535,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                         stereo=stereo,
                         formula=tuple(c["formula"] for c in checks),
                         changes=changes,
+                        sites=trace.get("template_sites", {}),
                         priority=priority,
                         within=(row["score"] or 0) - index,
                     )
@@ -606,6 +607,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 "stereo",
                 "formula",
                 "changes",
+                "sites",
             ],
         ),
     )

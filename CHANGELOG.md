@@ -1,5 +1,18 @@
 # Changes
 
+## 1.4.0
+
+- Compare ranked retrosynthesis routes from a target or stock list. Forward-check every step, including both branches of couplings, stereochemical requirements and selected protection sequences.
+- Use **Retro → Compare routes** for five editable examples, expandable drawings and HTML export. Open the four main tools from shortcuts above the tabs.
+- Includes the mechanism and spectroscopy features developed for 1.3.0. The combined release follows 1.2.0 on PyPI.
+- Updated the starter notebook, PDF guide and dashboard tests for all 186 functions.
+
+## 1.3.0 (development milestone, included in 1.4.0)
+
+- Generate curved-arrow paths for supported substitution, elimination and polar addition reactions. Replay electron transfers and verify each product against the predictor.
+- Search small acyclic structures or compare supplied candidates using 1H NMR, 13C NMR and IR. Report peak assignments, ties and conflicts.
+- Add editable dashboard forms, starter examples, a PDF walkthrough and regression cases for both tools.
+
 ## 1.2.0
 
 - Added a condition-aware predictor, 31 reagent profiles and nine new forward templates.

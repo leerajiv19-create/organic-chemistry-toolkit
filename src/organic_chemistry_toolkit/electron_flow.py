@@ -1,0 +1,210 @@
+"""Construct and replay two-electron moves using stable RDKit atom indices."""
+
+from collections import Counter
+
+import pandas as pd
+from rdkit import Chem
+
+from .core import molecule
+from .mechanisms import draw_mechanism
+from .prediction import predict_reaction
+
+_donors = {
+    "NaOH": "[OH-]",
+    "NaOMe": "[O-]C",
+    "NaOEt": "[O-]CC",
+    "KOtBu": "[O-]C(C)(C)C",
+    "NaN3": "[N-]=[N+]=[N-]",
+    "NaCN": "[C-]#N",
+    "NaSH": "[SH-]",
+    "NaOAc": "[O-]C(=O)C",
+    "H2O": "O.O",
+    "HBr": "[H]Br",
+    "H2O/H+": "[OH3+].O.O",
+}
+
+
+def _inventory(m):
+    full = Chem.AddHs(m)
+    charge = Chem.GetFormalCharge(full)
+    atoms = Counter((a.GetAtomicNum(), a.GetIsotope()) for a in full.GetAtoms())
+    return atoms, charge, sum(z * n for (z, _), n in atoms.items()) - charge
+
+
+def _transfer(m, moves):
+    # An atom owns two electrons in a lone pair, one in a bond. Take all
+    # sources before adding destinations so concerted moves stay simultaneous.
+    out = Chem.RWMol(m)
+    orders = [None, Chem.BondType.SINGLE, Chem.BondType.DOUBLE, Chem.BondType.TRIPLE]
+    for side, delta in [(0, -1), (1, 1)]:
+        for move in moves:
+            point = move[side]
+            if isinstance(point, tuple):
+                bond = out.GetBondBetweenAtoms(*point)
+                order = int(bond.GetBondTypeAsDouble()) if bond else 0
+                if not 0 <= order + delta <= 3:
+                    raise ValueError("Invalid bond-order change.")
+                if not order:
+                    out.AddBond(*point, orders[1])
+                elif order + delta == 0:
+                    out.RemoveBond(*point)
+                else:
+                    bond.SetBondType(orders[order + delta])
+            else:
+                point = (point, point)
+            for i in point:
+                atom = out.GetAtomWithIdx(i)
+                atom.SetFormalCharge(atom.GetFormalCharge() - delta)
+    Chem.SanitizeMol(out)
+    if _inventory(m) != _inventory(out) or any(a.GetNumRadicalElectrons() for a in out.GetAtoms()):
+        raise ValueError("Unbalanced or open-shell intermediate.")
+    return out.GetMol()
+
+
+def _path(m, key, row):
+    kind = row.mechanism
+    sites = {k: v[1] for k, v in row.sites.items()}
+    d = m.GetNumAtoms()
+    params = Chem.SmilesParserParams()
+    params.removeHs = False
+    state = Chem.CombineMols(m, Chem.MolFromSmiles(_donors[key], params))
+    # Freeze implicit hydrogens, exposing only transferred ones in drawings.
+    expose = []
+    if kind in ("E1", "E2"):
+        expose.append(sites[1])
+    if key == "H2O/H+":
+        expose.extend([d, d + 1])
+    if kind == "SN1":
+        expose.append(d)
+    state = Chem.AddHs(state, onlyOnAtoms=expose) if expose else state
+    for atom in state.GetAtoms():
+        atom.SetNumExplicitHs(atom.GetTotalNumHs())
+        atom.SetNoImplicit(True)
+    state.UpdatePropertyCache()
+
+    def hydrogen(i):
+        return next(n.GetIdx() for n in state.GetAtomWithIdx(i).GetNeighbors() if n.GetAtomicNum() == 1)
+
+    steps = []
+
+    def step(title, *moves):
+        nonlocal state
+        result = _transfer(state, moves)
+        steps.append((title, state, moves, result))
+        state = result
+
+    if kind == "polar addition":
+        a, b = sites[1], sites[2]
+        h, x = (d, d + 1) if key == "HBr" else (hydrogen(d), d)
+        step(
+            "Protonate the alkene; form a planar carbocation", ((a, b), (b, h), 0.35), ((h, x), x, -0.4)
+        )
+        if key == "HBr":
+            step("Bromide captures the carbocation", (x, (x, a), 0.35))
+        else:
+            step("Water attacks the carbocation", (d + 1, (d + 1, a), 0.35))
+            h = hydrogen(d + 1)
+            step(
+                "Remove a proton; regenerate hydronium",
+                (d + 2, (d + 2, h), 0.35),
+                ((d + 1, h), d + 1, -0.35),
+            )
+    else:
+        a = sites[2] if kind in ("E1", "E2") else sites[1]
+        neighbors = [n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors()]
+        x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in (17, 35, 53))
+        departure = ((a, x), x, -0.45)
+        if kind == "SN2":
+            step("Backside attack and simultaneous departure", (d, (d, a), 0.36), departure)
+            # The incoming ligand is appended last. Account for moving the
+            # departing ligand's slot to the end before inverting geometry.
+            if (len(neighbors) - 1 - neighbors.index(x)) % 2 == 0:
+                state.GetAtomWithIdx(a).InvertChirality()
+        else:
+            if kind in ("SN1", "E1"):
+                step("Ionization to a planar carbocation", departure)
+                state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+            if kind == "SN1":
+                step("Water capture gives an oxonium ion", (d, (d, a), 0.35))
+                h = hydrogen(d)
+                step("A second water removes a proton", (d + 1, (d + 1, h), 0.35), ((d, h), d, -0.4))
+            else:
+                b = sites[1]
+                h = hydrogen(b)
+                moves = [(d, (d, h), 0.35), ((b, h), (a, b), -0.4)]
+                if kind == "E2":
+                    moves.append(departure)
+                step(
+                    "Concerted anti elimination" if kind == "E2" else "Deprotonation forms the alkene",
+                    *moves,
+                )
+                for i in (a, b):
+                    state.GetAtomWithIdx(i).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+    products = Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")
+    if row.products[0] not in products:
+        raise ValueError("Arrow product differs from the predicted structure.")
+    return steps
+
+
+def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True):
+    """Replay curved arrows for alkyl halide SN1/SN2/E1/E2 or polar HBr/acid hydration. Read paths separately; atom numbers start at zero. Counterions omitted."""
+    m = molecule(substrate)
+    report = predict_reaction(m, reagent, solvent, temperature)
+    key = report["reagent"]
+    if key not in _donors:
+        raise ValueError("Supported reagents: " + ", ".join(_donors))
+    notes = list(report["notes"])
+    notes.append(
+        "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Rearrangements and facial selectivity are not modeled. Paths are formal possibilities, not evidence that unstable cations form."
+    )
+    rows = []
+    candidates = report["candidates"]
+    for path, r in enumerate(candidates.itertuples(), 1):
+        try:
+            steps = _path(m, key, r)
+        except (ValueError, KeyError, StopIteration) as exc:
+            notes.append(f"Path {path} withheld: {exc or 'incomplete atom mapping'}")
+            continue
+        for i, (title, before, moves, after) in enumerate(steps, 1):
+            # For new bonds draw toward the acceptor atom; retain the exact
+            # destination bond in the machine-readable electron ledger.
+            arrows = [
+                (s, t[1] if isinstance(t, tuple) and not before.GetBondBetweenAtoms(*t) else t, c)
+                for s, t, c in moves
+            ]
+            if show:
+                draw_mechanism(before, arrows, True, f"{path}.{i} {r.mechanism} · {title}")
+            _, charge, electrons = _inventory(after)
+            indexed = Chem.Mol(before)
+            for atom in indexed.GetAtoms():
+                atom.SetAtomMapNum(atom.GetIdx() + 1)
+            rows.append(
+                dict(
+                    path=path,
+                    step=i,
+                    mechanism=r.mechanism,
+                    rank=r.rank,
+                    action=title,
+                    before=Chem.MolToSmiles(before),
+                    after=Chem.MolToSmiles(after),
+                    mapped_before=Chem.MolToSmiles(indexed),
+                    transfers=[(s, t) for s, t, _ in moves],
+                    charge=charge,
+                    electrons=electrons,
+                    verified=True,
+                )
+            )
+        if show:
+            draw_mechanism(steps[-1][-1], numbering=True, title=f"Path {path} · {r.rank} products")
+    count = len({r["path"] for r in rows})
+    return dict(
+        status="no mechanism"
+        if not rows
+        else "partial"
+        if count < len(candidates)
+        else report["status"],
+        reasoning=report["reasoning"],
+        notes=notes,
+        candidates=candidates,
+        steps=pd.DataFrame(rows),
+    )

@@ -16,7 +16,7 @@ def draw_mechanism(
 
     params = Chem.SmilesParserParams()
     params.removeHs = False
-    mol = Chem.MolFromSmiles(smiles, params)
+    mol = Chem.Mol(smiles) if isinstance(smiles, Chem.Mol) else Chem.MolFromSmiles(smiles, params)
     if mol is None:
         raise ValueError(f"Invalid SMILES: {smiles!r}")
 

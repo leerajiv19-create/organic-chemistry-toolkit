@@ -52,5 +52,40 @@ assert field("second").value == ""
 field("temperature").value = "80"
 field("Run tool").click()
 assert ui.last_result["favored"] == ("CC=CC",)
+def shortcut(label):
+    next(w for w in controls(ui.children[0]) if getattr(w, "description", "") == label).click()
+
+field("Search").value = "melting_range"
+tabs.selected_index = 1
+shortcut("Generate mechanism")
+assert tabs.selected_index == 8 and selector.value == "generate_mechanism"
+field("reagent").value = "HBr"
+field("Run tool").click()
+assert ui.last_result["steps"].shape[0] == 4
+shortcut("Solve spectra")
+assert selector.value == "solve_spectra"
+field("Run tool").click()
+assert ui.last_result["leaders"] == ["CCOC(C)=O"]
+shortcut("Plan routes")
+assert selector.value == "plan_retrosynthesis"
+field("inventory").value = "['CCO', 'CC(=O)O']"
+field("stock_only").value = True
+field("Run tool").click()
+assert ui.last_result["steps"].reaction.tolist() == ["esterification"]
+tabs.selected_index = 2
+field("Reverse search").value = "Compare routes"
+for example in field("Example").options:
+    field("Example").value = example
+    field("Load route example").click()
+    field("Compare routes").click()
+    assert not field("Export HTML").disabled, example
+    assert ui.last_result["status"] == "stock matched", example
+from pathlib import Path
+field("Export HTML").click()
+exported, = Path().glob("toolkit-*.html")
+html = exported.read_text("utf8")
+assert "<svg" in html and "esterification" in html and "<details" in html
+field("Reverse search").value = "Precursor tree"
+assert field("Build tree").description == "Build tree"
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

@@ -21,6 +21,8 @@ from .practice import (
 )
 from .chmc42 import _course_pairs, _course_topics, course_quiz
 from .prediction import _profiles, _partners
+from .electron_flow import _donors
+from .route_planner import plan_retrosynthesis
 from .registry import (
     _exercise_checks,
     _exercise_routes,
@@ -480,12 +482,14 @@ def dashboard(tab="Molecules"):
                 if isinstance(child, w.Button) and child.description in (
                     "Load exercise",
                     "Load diol example",
+                    "Load route example",
                 ):
                     child.on_click(lambda _: clear_previous())
         run.on_click(execute)
         reset.on_click(restore)
         save.on_click(export)
         frame = w.VBox([note(hint), *controls, line(run, reset, save), status, link, result])
+        frame.run_button = run
         return frame
 
     def analysis(title, hint, default, actions):
@@ -1131,16 +1135,47 @@ def dashboard(tab="Molecules"):
 
     def retro():
         target = text("Target", "CCOC(C)=O")
-        kind = select("Reverse search", ["Precursor tree", "One step"])
+        kind = select("Reverse search", ["Precursor tree", "One step", "Compare routes"])
         depth = field(w.IntSlider, "Depth", min=1, max=4, value=2)
         limit = field(w.IntSlider, "Node limit", min=5, max=100, value=30, step=5)
         stock = text("In stock · separate with ;", "CCO")
         verify = check("Check forward reactions", True)
+        strict = check("Require exact stereo", True)
+        protect = check("Try protection", True)
+        only = check("Only from stock", False)
+        count = field(w.IntSlider, "Routes to show", min=1, max=15, value=5)
+        drawings = check("Draw routes", True)
+        presets = {
+            "Ester from two branches": ("CCOC(C)=O", "CCBr; CC#N", 3),
+            "Protect an alcohol": ("CC(O)CCO", "O=CCCO; C[Mg]Br", 3),
+            "Protect an aldehyde": ("CC(O)CC=O", "CC(=O)CC=O", 3),
+            "Check E/Z geometry": ("C/C=C/C", "CC#CC", 1),
+            "Compare ester routes": ("CCOC(C)=O", "CC(=O)O; CCO; CCC(C)=O", 1),
+        }
+        preset = select("Example", list(presets))
+        load = button("Load route example", "refresh")
+
+        def load_example(_):
+            target.value, stock.value, depth.value = presets[preset.value]
+            only.value = strict.value = protect.value = drawings.value = True
+
+        load.on_click(load_example)
+        examples = line(preset, load)
+        switches = line(strict, protect, only, drawings)
 
         def calculate():
             name = compound(target)
             print("Target:", name)
             display(Draw.MolToImage(molecule(name), size=(300, 180)))
+            if kind.value == "Compare routes":
+                value = plan_retrosynthesis(
+                    name, [v.strip() for v in stock.value.split(";") if v.strip()],
+                    depth.value, limit.value, count.value, strict_stereo=strict.value,
+                    protection=protect.value, stock_only=only.value, show=drawings.value,
+                )
+                shared["result"] = ui.last_result = value
+                _show_tool_value("plan_retrosynthesis", value)
+                return f"{value['status']} · {value['found']} routes · {value['expanded']} structures expanded"
             if kind.value == "One step":
                 options = retrosynthesis(name, check_forward=verify.value, return_details=True)
                 if options:
@@ -1163,17 +1198,25 @@ def dashboard(tab="Molecules"):
                 )
 
         def show_settings():
+            compare = kind.value == "Compare routes"
             for control in (stock, depth, limit):
-                visible(control, kind.value == "Precursor tree")
+                visible(control, kind.value != "One step")
+            for control in (examples, switches, count):
+                visible(control, compare)
+            visible(verify, not compare)
+            depth.description = "Total steps" if compare else "Depth"
+            frame.run_button.description = "Compare routes" if compare else "Build tree"
 
-        listen(kind, show_settings)
-        return panel(
+        frame = panel(
             "Retrosynthesis",
-            "Expand each triangle to explore alternatives. Each option requires all listed precursors.",
-            [kind, target, stock, depth, limit, verify],
+            "Choose <b>Compare routes</b> for ranked, forward-checked plans. Separate stock with semicolons. Expand the triangles for structures. Each coupling needs both inputs.",
+            [kind, examples, target, stock, depth, limit, count, switches, verify],
             calculate,
             "Build tree",
         )
+        listen(kind, show_settings)
+        show_settings()
+        return frame
 
     def spectra():
         def nmr_view(s, hydrogen):
@@ -1430,6 +1473,7 @@ def dashboard(tab="Molecules"):
         chapter = select("Course topic", list(_course_topics))
         options = {
             ("predict_reaction","reagent"):list(_profiles),
+            ("generate_mechanism", "reagent"): list(_donors),
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
             ("pericyclic_rules", "mode"): ["thermal", "photochemical"],
             ("chair_reduction", "hydride"): ["small", "bulky"],
@@ -1500,6 +1544,8 @@ def dashboard(tab="Molecules"):
                 + "</pre></details>"
             )
             hints = []
+            if name == "plan_retrosynthesis":
+                hints.append("Enter inventory as a list, e.g. ['CC=O', 'CCO'], or [] to suggest starting materials. For guided examples use Retro → Compare routes.")
             if "G" in values or "graph" in values:
                 hints.append(
                     "Use @demo_graph for the sample, @graph for the last forward network, or @G for your own notebook variable. Use @path for the saved route."
@@ -1549,7 +1595,9 @@ def dashboard(tab="Molecules"):
                 hints.append(
                     "Use the brackets and quotes shown in the editable examples. A blank optional field uses the function default."
                 )
-            if name == "predict_reaction":
+            if name == "solve_spectra":
+                hints.append("Enter (ppm, splitting, H count) triples, carbon ppm and IR wavenumbers. Clear unused lists. Optional candidates: ['CCO', 'COC'] for C2H6O.")
+            if name in ("predict_reaction", "generate_mechanism"):
                 hints.append(
                     "Changing reagent loads a matching example. Then edit the substrate, solvent and temperature (°C)."
                 )
@@ -1582,12 +1630,13 @@ def dashboard(tab="Molecules"):
                     )
                 )
                 editors[key] = control
-            if name == "predict_reaction":
+            if name in ("predict_reaction", "generate_mechanism"):
 
                 def load_reagent():
                     key = editors["reagent"].value
                     editors["substrate"].value = _profiles[key].example
-                    editors["second"].value = _partners.get(key, "")
+                    if "second" in editors:
+                        editors["second"].value = _partners.get(key, "")
                     editors["temperature"].value = ""
                     editors["solvent"].value = ""
 
@@ -1685,6 +1734,14 @@ def dashboard(tab="Molecules"):
                 execute,
                 "Run tool",
             )
+
+        def choose_function(name):
+            if name not in tool.options:
+                search.value = ""
+                topic.value = "All"
+            tool.value = name
+
+        shared["choose_function"] = choose_function
         form = panel(
             "Tool index",
             "Search or choose a function. Edit its inputs, then click <b>Run tool</b>. Enter a SMILES or molecule name without quotes. Use @variable for existing notebook objects.",
@@ -1747,9 +1804,27 @@ def dashboard(tab="Molecules"):
             host.children = (factories[name](),)
 
     tabs.observe(lambda change: open_tab(), names="selected_index")
+
+    def shortcut(label, icon, function):
+        control = button(label, icon, primary=True)
+        control.tooltip = function
+
+        def jump(_):
+            tabs.selected_index = names.index("Tool index")
+            shared["choose_function"](function)
+
+        control.on_click(jump)
+        return control
+
+    shortcuts = line(
+        shortcut("Plan routes", "sitemap", "plan_retrosynthesis"),
+        shortcut("Predict reaction", "flask", "predict_reaction"),
+        shortcut("Generate mechanism", "exchange", "generate_mechanism"),
+        shortcut("Solve spectra", "line-chart", "solve_spectra"),
+    )
     ui = w.VBox(
         [
-            title,
+            w.VBox([title, shortcuts]),
             tabs,
             note(
                 "Index → Function → Run tool opens every toolkit function. Use SMILES offline. Names and numeric PubChem CIDs need internet access. Export saves the last run in the kernel folder."

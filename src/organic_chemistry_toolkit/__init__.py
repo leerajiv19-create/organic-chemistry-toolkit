@@ -216,9 +216,15 @@ from .composition import (
 )
 from .pathway import stereochemical_pathway
 from .prediction import predict_reaction, reagent_reference
+from .electron_flow import generate_mechanism
+from .structure_search import solve_spectra
+from .route_planner import plan_retrosynthesis
 from .dashboard_ui import dashboard
 
 __all__ = [
+    "plan_retrosynthesis",
+    "generate_mechanism",
+    "solve_spectra",
     "balance_reaction",
     "check_balance",
     "combustion_analysis",
