@@ -39,5 +39,18 @@ for name in selector.options:
 selector.value = "melting_range"
 field("Run tool").click()
 assert ui.last_result["onset_shift_C"] == -5
+for name in octk.tool_index().query("category in ['Prediction', 'Composition']").function:
+    selector.value = name
+    field("Run tool").click()
+    assert not field("Export HTML").disabled, name
+selector.value = "predict_reaction"
+field("reagent").value = "Wittig"
+field("Run tool").click()
+assert ui.last_result["favored"][0] == r"C/C=C\\C"
+field("reagent").value = "NaOEt"
+assert field("second").value == ""
+field("temperature").value = "80"
+field("Run tool").click()
+assert ui.last_result["favored"] == ("CC=CC",)
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

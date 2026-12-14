@@ -433,6 +433,38 @@ def _extend_transformations():
         library[name] = rule
         reaction_conditions[name] = conditions
 
+    for group, fragment, conditions in (
+        ("azide", "N=[N+]=[N-]", "NaN3; substitution model"),
+        ("methyl ether", "OC", "NaOMe; substitution branch"),
+        ("ethyl ether", "OCC", "NaOEt; substitution branch"),
+        ("acetate", "OC(=O)C", "Acetate displacement"),
+        ("thiol", "S", "NaSH; substitution branch"),
+    ):
+        name = "halide to " + group
+        add(name, "[C@;X4;!H0;+0:1][Cl,Br,I]>>[C@@:1]" + fragment, conditions)
+        reaction_stereochemistry[name] = "Backside displacement inverts a defined tetrahedral center."
+        reaction_selectivity_notes[name] = (
+            "Methyl and primary sites are most accessible; secondary sites can compete with elimination."
+        )
+    add(
+        "azide reduction",
+        "[CX4:1][N:2]=[N+]=[N-]>>[C:1][NH2:2]",
+        "Formal organic azide reduction to primary amine",
+    )
+    add("LiAlH4 aldehyde reduction", "[CH;$(C(=O)[#6]):1]=[O:2]>>[CH2:1][OH:2]", "LiAlH4 then workup")
+    add(
+        "Jones aldehyde oxidation",
+        "[CH;$(C(=O)[#6]):1]=[O:2]>>[C:1](=[O:2])O",
+        "Aqueous chromium(VI); aldehyde hydrate oxidation",
+    )
+    add("alkene bromohydrin formation", "[CX3:1]=[CX3:2]>>[C:1](O)[C:2]Br", "Br2 in water")
+    reaction_selectivity_notes["alkene bromohydrin formation"] = (
+        "Water preferentially opens the bromonium ion at the more substituted site."
+    )
+    reaction_stereochemistry["alkene bromohydrin formation"] = (
+        "Anti opening; relative geometry follows the starting alkene."
+    )
+
     reaction_restrictions["PCC secondary alcohol oxidation"] = {
         "competing primary alcohol (protect first)": "[CH2;X4][OH]"
     }

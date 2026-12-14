@@ -213,6 +213,18 @@ def functional_group_quiz(n=3, *, interactive=True, seed=None):
 
 
 _tool_examples = {
+    "predict_reaction": ("Prediction", 'predict_reaction("CC(Br)CC", "KOtBu", show=True)'),
+    "reagent_reference": ("Prediction", 'reagent_reference("hydride")'),
+    "stereochemical_pathway": (
+        "Prediction",
+        'stereochemical_pathway("C[C@H](Br)CC", ["halide to alcohol", "alcohol tosylation", "sulfonate to bromide"])',
+    ),
+    "degrees_of_unsaturation": ("Composition", 'degrees_of_unsaturation("C8H8O2")'),
+    "formula_analysis": ("Composition", 'formula_analysis("C6H12O6")'),
+    "combustion_analysis": ("Composition", "combustion_analysis(0.46069, 0.8802, 0.54045, 46.07)"),
+    "verify_smiles": ("Composition", 'verify_smiles("CC(Br)CC", formula="C4H9Br", heavy_atoms=5)'),
+    "check_balance": ("Composition", 'check_balance(["CC=C", "[H][H]"], ["CCC"])'),
+    "balance_reaction": ("Composition", 'balance_reaction(["CCO", "O=O"], ["O=C=O", "O"])'),
     "acid_base": ("Acid-base", "acid_base(4.76, pH=5)"),
     "acidic_sites": ("Acid-base", 'acidic_sites("NCC(=O)O")'),
     "all_synthesis_paths": (
@@ -250,7 +262,7 @@ _tool_examples = {
     "compare_isomers": ("Stereo & conformations", 'compare_isomers("C[C@H](O)CC", "C[C@@H](O)CC")'),
     "compare_reactions": (
         "Synthesis",
-        'compare_reactions("CC(O)CC", ["alcohol dehydration","secondary alcohol to ' 'ketone"])',
+        'compare_reactions("CC(O)CC", ["alcohol dehydration","secondary alcohol to ketone"])',
     ),
     "compare_sugars": ("Carbohydrates", 'compare_sugars("D-Glucose", "D-Mannose")'),
     "compatibility_report": ("Synthesis", 'compatibility_report("OCCO", "primary alcohol to aldehyde")'),
@@ -280,7 +292,7 @@ _tool_examples = {
     "explain_product": ("Synthesis", 'explain_product("CC=C", "alkene hydration")'),
     "export_selected_cells": (
         "Utilities",
-        'export_selected_cells("Toolkit_Starter.ipynb", ' 'tags="export-synthesis")',
+        'export_selected_cells("Toolkit_Starter.ipynb", tags="export-synthesis")',
     ),
     "extraction_efficiency": ("Lab", "extraction_efficiency(2, 100, 60, n=3)"),
     "find_synthesis": (
@@ -296,7 +308,7 @@ _tool_examples = {
     "functional_groups": ("Structure", 'functional_groups("CCOC(C)=O")'),
     "green_chemistry": (
         "Lab",
-        'green_chemistry([("CCO",4.6,1),("CC(=O)O",9,1)], "CCOC(C)=O", 6.2, ' "auxiliary_g=12)",
+        'green_chemistry([("CCO",4.6,1),("CC(=O)O",9,1)], "CCOC(C)=O", 6.2, auxiliary_g=12)',
     ),
     "halogen_pattern": ("Spectroscopy", 'halogen_pattern("CCBr")'),
     "haworth_projection": ("Carbohydrates", 'haworth_projection("D-Glucose")'),

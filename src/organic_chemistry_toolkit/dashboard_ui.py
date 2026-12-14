@@ -20,6 +20,7 @@ from .practice import (
     tool_index,
 )
 from .chmc42 import _course_pairs, _course_topics, course_quiz
+from .prediction import _profiles, _partners
 from .registry import (
     _exercise_checks,
     _exercise_routes,
@@ -241,6 +242,8 @@ def _tool_input(key, raw, shared, default):
         "first",
         "product",
         "smiles",
+        "substrate",
+        "formula",
     ):
         return int(raw) if raw.isdecimal() and key != "smiles" else raw
     if isinstance(default, str) or key in (
@@ -1426,6 +1429,7 @@ def dashboard(tab="Molecules"):
     def directory(course_mode=False):
         chapter = select("Course topic", list(_course_topics))
         options = {
+            ("predict_reaction","reagent"):list(_profiles),
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
             ("pericyclic_rules", "mode"): ["thermal", "photochemical"],
             ("chair_reduction", "hydride"): ["small", "bulky"],
@@ -1545,6 +1549,10 @@ def dashboard(tab="Molecules"):
                 hints.append(
                     "Use the brackets and quotes shown in the editable examples. A blank optional field uses the function default."
                 )
+            if name == "predict_reaction":
+                hints.append(
+                    "Changing reagent loads a matching example. Then edit the substrate, solvent and temperature (°C)."
+                )
             description.value = (
                 "<div style='line-height:1.5'><b>"
                 + escape(name)
@@ -1574,6 +1582,16 @@ def dashboard(tab="Molecules"):
                     )
                 )
                 editors[key] = control
+            if name == "predict_reaction":
+
+                def load_reagent():
+                    key = editors["reagent"].value
+                    editors["substrate"].value = _profiles[key].example
+                    editors["second"].value = _partners.get(key, "")
+                    editors["temperature"].value = ""
+                    editors["solvent"].value = ""
+
+                listen(editors["reagent"], load_reagent)
             if name == "mechanism_arrows":
 
                 def set_flow():

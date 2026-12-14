@@ -206,9 +206,28 @@ from .chmc42 import (
     course_quiz,
     course_checks,
 )
+from .composition import (
+    balance_reaction,
+    check_balance,
+    combustion_analysis,
+    degrees_of_unsaturation,
+    formula_analysis,
+    verify_smiles,
+)
+from .pathway import stereochemical_pathway
+from .prediction import predict_reaction, reagent_reference
 from .dashboard_ui import dashboard
 
 __all__ = [
+    "balance_reaction",
+    "check_balance",
+    "combustion_analysis",
+    "degrees_of_unsaturation",
+    "formula_analysis",
+    "predict_reaction",
+    "reagent_reference",
+    "stereochemical_pathway",
+    "verify_smiles",
     "acid_base",
     "acidic_sites",
     "acyclic_addition",

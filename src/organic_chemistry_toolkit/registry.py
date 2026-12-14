@@ -161,7 +161,14 @@ def build_registry():
             selectivity=reaction_selectivity_notes.get(n),
             restrictions=reaction_restrictions.get(n, {}),
             reverse_templates=[r for r in _RETRO_TEMPLATES if r[2] == n],
-            mechanism=links.get(n, n if n in mechanism_library else None),
+            mechanism=links.get(
+                n,
+                "SN2"
+                if n.startswith("halide to ") and "Backside" in reaction_stereochemistry.get(n, "")
+                else n
+                if n in mechanism_library
+                else None,
+            ),
             examples=[x for x in _cases if x[1] == n],
         )
         for n, s in (synthesis_library | coupling_library).items()
@@ -169,6 +176,15 @@ def build_registry():
 
 
 _cases = [
+    ("CCBr", "halide to azide", ("CCN=[N+]=[N-]",)),
+    ("CBr", "halide to methyl ether", ("COC",)),
+    ("CCBr", "halide to ethyl ether", ("CCOCC",)),
+    ("CCCl", "halide to acetate", ("CCOC(C)=O",)),
+    ("CCI", "halide to thiol", ("CCS",)),
+    ("CCN=[N+]=[N-]", "azide reduction", ("CCN",)),
+    ("CC=O", "LiAlH4 aldehyde reduction", ("CCO",)),
+    ("CCC=O", "Jones aldehyde oxidation", ("CCC(=O)O",)),
+    ("C=C", "alkene bromohydrin formation", ("OCCBr",)),
     ("CC(N)=O", "amide hydrolysis", ("CC(=O)O", "N")),
     ("CC(=O)NC", "amide hydrolysis", ("CC(=O)O", "CN")),
     ("CC(=O)N(C)C", "amide hydrolysis", ("CC(=O)O", "CNC")),

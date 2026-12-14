@@ -1,3 +1,4 @@
+import json
 from rdkit import Chem
 from rdkit.Chem import Draw
 from numbers import Integral
@@ -40,6 +41,7 @@ _MARKOVNIKOV_REACTIONS = {
     "HCl addition",
     "HI addition",
     "alkene chlorohydrin formation",
+    "alkene bromohydrin formation",
     "alkene chloromethoxylation",
     "alkene hydration",
     "alkene hydrohalogenation",
@@ -59,6 +61,7 @@ _SIGNED_SELECTIVITY_REACTIONS = (
 _ALKENE_STEREO_ADDITIONS = {
     "bromination": (35, True),
     "alkene chlorohydrin formation": ((8, 17), True),
+    "alkene bromohydrin formation": ((8, 35), True),
     "alkene chloromethoxylation": ((8, 17), True),
     "internal alkene hydroboration": ((8, 1), False),
     "alkene chlorination": (17, True),
@@ -434,7 +437,7 @@ def _syn_size(value, label, minimum):
 
 
 def reaction_outcomes(
-    name, reaction, second=None, *, max_outcomes=1000, major_only=False, explain=False
+    name, reaction, second=None, *, max_outcomes=1000, major_only=False, explain=False, bulky_base=False
 ):
     """Show candidate product sets for one existing template, ranked by selectivity.
 
@@ -444,10 +447,16 @@ def reaction_outcomes(
     the model distinguishes them. Otherwise all candidates remain unranked
     and major_outcomes is empty.
     Pass explain=True to attach the model's bond changes and reasoning to each returned outcome.
+    In changes, product_origins lists (input slot, atom index) for each product atom
+    in SMILES order, both zero-based. None denotes a template-supplied atom.
+    For dehydrohalogenation only, bulky_base=True favors less substituted alkenes.
+    Use predict_reaction for competing pathways and cyclohexane geometry.
     The output is a structural teaching model, not a prediction of yield.
     """
     limit = _syn_size(max_outcomes, "max_outcomes", 1)
     reaction = _SYNTHESIS_ALIASES.get(reaction, reaction)
+    if bulky_base and reaction != "dehydrohalogenation":
+        raise ValueError("bulky_base is only supported for dehydrohalogenation.")
     a = molecule(name)
     mols = (a,) if second is None else (a, molecule(second))
     if second is None and reaction not in synthesis_library and reaction in coupling_library:
@@ -470,6 +479,8 @@ def reaction_outcomes(
     original = tuple(sorted(_syn_key(m) for m in mols))
     grouped.pop(original, None)
     scores.pop(original, None)
+    if bulky_base:
+        scores = {key: -value for key, value in scores.items()}
 
     ranked_keys, major_keys, _, ranked_details = _rank_outcomes(
         reaction, grouped, scores, major_only=major_only
@@ -479,7 +490,11 @@ def reaction_outcomes(
         "outcomes": ranked_keys,
         "major_outcomes": major_keys,
         "ranked_outcomes": ranked_details,
-        "selectivity": reaction_selectivity_notes.get(reaction, ""),
+        "selectivity": (
+            "Hofmann tendency: a bulky base can remove the more accessible beta H."
+            if bulky_base
+            else reaction_selectivity_notes.get(reaction, "")
+        ),
         "stereochemistry": reaction_stereochemistry.get(reaction, ""),
         "blocked": blocked,
         "invalid_outcomes": invalid,
@@ -524,6 +539,7 @@ def _syn_outcome_trace(mols, products):
             )
             before[ends] = str(bond.GetBondType()).lower()
 
+    lineage = []
     for product_idx, mol in enumerate(products):
         refs = {}
         for atom in mol.GetAtoms():
@@ -545,6 +561,10 @@ def _syn_outcome_trace(mols, products):
                 labels[key] = f"new {atom.GetSymbol()} #{i + 1} in product {product_idx + 1}"
             refs[i] = key
             product_atoms[key] = atom_data(atom)
+        # Atom indices change when canonical SMILES is read back at the next step.
+        Chem.MolToSmiles(mol, isomericSmiles=True)
+        order = json.loads(mol.GetProp("_smilesAtomOutputOrder"))
+        lineage.append([refs[i][1:] if refs[i][0] == 0 else None for i in order])
         for bond in mol.GetBonds():
             ends = tuple(sorted((refs[bond.GetBeginAtomIdx()], refs[bond.GetEndAtomIdx()])))
             after[ends] = str(bond.GetBondType()).lower()
@@ -582,6 +602,7 @@ def _syn_outcome_trace(mols, products):
         "omitted_atoms": [labels[k] for k in sorted(prior_atoms.keys() - product_atoms.keys())],
         "input_atom_highlights": [sorted(indices) for indices in highlights],
         "template_sites": template_sites,
+        "product_origins": lineage,
     }
 
 
@@ -666,6 +687,7 @@ def explain_product(
     max_display=3,
     max_outcomes=1000,
     return_details=False,
+    bulky_base=False,
 ):
     """Show why a named template returns its products. Optionally select one by SMILES.
 
@@ -683,6 +705,7 @@ def explain_product(
         explain=True,
         max_outcomes=max_outcomes,
         major_only=major_only if product is None else False,
+        bulky_base=bulky_base,
     )
     report["requested_reaction"] = reaction
     report["requested_product"] = None if product is None else _syn_key(molecule(product))

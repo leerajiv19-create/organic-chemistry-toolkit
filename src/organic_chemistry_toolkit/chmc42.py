@@ -814,6 +814,21 @@ _course_examples = {
 }
 _course_topics = {
     "Start here · learning outcomes": ("course_map", "course_checks", "course_quiz"),
+    "Predict · reagents and competing pathways": (
+        "predict_reaction",
+        "reagent_reference",
+        "stereochemical_pathway",
+        "explain_product",
+        "trans_diaxial",
+    ),
+    "Verify · formula, combustion and balance": (
+        "formula_analysis",
+        "degrees_of_unsaturation",
+        "combustion_analysis",
+        "verify_smiles",
+        "check_balance",
+        "balance_reaction",
+    ),
     "28 · Retrosynthesis and route analysis": (
         "sequence_review",
         "retrosynthesis",
