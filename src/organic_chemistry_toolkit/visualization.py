@@ -226,46 +226,14 @@ def nmr_spectrum(peaks, frequency=400, linewidth=1):
 
 def ir_spectrum(name):
     """Plot an approximate teaching IR transmittance spectrum from functional groups."""
-    mol = molecule(name)
+    from ._ir_plot import _draw_ir, _ir_bands
 
-    groups = {
-        "O-H alcohol": ("[OX2H][CX4]", 3350, 180, 0.7),
-        "O-H phenol": ("[OX2H]c", 3400, 160, 0.65),
-        "O-H acid": ("C(=O)[OH]", 3000, 300, 0.7),
-        "N-H": ("[NX3;+0;!H0]", 3400, 50, 0.4),
-        "Aromatic C-H": ("[c;!H0]", 3040, 30, 0.3),
-        "sp2 C-H (alkene)": ("[CX3;!H0]=[CX3]", 3080, 30, 0.3),
-        "sp3 C-H": ("[CX4;!H0]", 2925, 45, 0.4),
-        "Aldehyde C-H": ("[$([CX3H1](=O)[#6]),$([CX3H2]=O)]", 2760, 45, 0.35),
-        "C=O ketone": ("[#6]C(=O)[#6]", 1715, 25, 0.9),
-        "C=O ester": ("[CX3;!$(C(=O)O[CX3]=O)](=O)[OX2][#6]", 1740, 25, 0.9),
-        "C=O acid": ("C(=O)[OH]", 1710, 25, 0.9),
-        "C=O amide": ("C(=O)N", 1660, 30, 0.8),
-        "C=O aldehyde": ("[$([CX3H1](=O)[#6]),$([CX3H2]=O)]", 1730, 25, 0.9),
-        "C=C": ("C=C", 1640, 25, 0.4),
-        "C#N": ("C#N", 2250, 20, 0.7),
-        "C#C": ("C#C", 2150, 25, 0.3),
-        "C-O": ("[#6]-O", 1150, 50, 0.6),
-        "Aromatic": ("a", 1600, 30, 0.5),
-    }
-
-    x = np.linspace(400, 4000, 10000)
-    absorbance = np.zeros_like(x)
-
-    for group, (smarts, centre, width, intensity) in groups.items():
-        pattern = Chem.MolFromSmarts(smarts)
-        if mol.HasSubstructMatch(pattern):
-            print(f"{group}: {centre} cm^-1")
-            absorbance += intensity * np.exp(-((x - centre) ** 2) / (2 * width**2))
-
-    transmittance = 100 * np.exp(-absorbance)
-
-    plt.figure(figsize=(12, 4))
-    plt.plot(x, transmittance)
-    plt.xlim(4000, 400)
-    plt.ylim(0, 105)
-    plt.xlabel(r"Wavenumber (cm$^{-1}$)")
-    plt.ylabel("Transmittance (%)")
-    plt.title(f"Approximate IR spectrum: {_mol_label(name)}")
-    plt.grid()
+    bands = _ir_bands(molecule(name))
+    if not bands:
+        print("No supported IR bands for this structure.")
+        return
+    for center, _, _, label in bands:
+        print(f"{label}: {center} cm⁻¹")
+    _, ax = plt.subplots(figsize=(11, 4.6), layout="constrained")
+    _draw_ir(ax, bands, title=f"Simulated IR · {_mol_label(name)}")
     plt.show()

@@ -36,6 +36,19 @@ for name in selector.options:
     labels = {getattr(w, 'description', None) for w in controls(tabs.children[8])}
     assert set(inspect.signature(getattr(octk, name)).parameters) <= labels, name
 
+selector.value = "generate_mechanism"
+field("reagent").value = "NaCN"
+field("Run tool").click()
+assert ui.last_result["steps"]["rank"].tolist() == ["favored"] * 2 + ["alternative"] * 2
+field("substrate").value = "C[C@H]1[C@H](CC)O1"
+field("Run tool").click()
+assert ui.last_result["status"] == "unranked"
+field("reagent").value = "NaBH4"
+field("substrate").value = "CCC(C)=O"
+field("enumerate_faces").value = True
+field("Run tool").click()
+assert set(ui.last_result["candidates"].hydride_face) == {"Re", "Si"}
+assert len(ui.last_result["steps"]) == 4
 selector.value = "melting_range"
 field("Run tool").click()
 assert ui.last_result["onset_shift_C"] == -5
@@ -53,9 +66,45 @@ field("temperature").value = "80"
 field("Run tool").click()
 assert ui.last_result["favored"] == ("CC=CC",)
 assert set(ui.last_result["candidates"].iloc[0].geometry_options) == {"C/C=C/C", r"C/C=C\\C"}
+selector.value = "reaction_outcomes"
+field("name").value = "CC=O"
+field("reaction").value = "Wittig reaction"
+field("second").value = "C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1"
+field("Run tool").click()
+assert {g[0] for g in ui.last_result["outcomes"]} == {"CC=CC", "C/C=C/C", r"C/C=C\\C"}
 def shortcut(label):
     next(w for w in controls(ui.children[0]) if getattr(w, "description", "") == label).click()
 
+shortcut("Exams")
+field("Mode").value = "Timed exam"
+field("Chapter").value = "1 · Bonding and molecular structure"
+field("Start session").click()
+field("Answer").value = "1"
+field("Submit answer").click()
+assert any("1/1 correct" in str(getattr(w, "value", "")) for w in controls(tabs.children[tabs.selected_index]))
+shortcut("CHMB41")
+assert tabs.get_title(tabs.selected_index) == "CHMB41"
+field("Course topic").value = "9 · Substitution and elimination"
+field("Run tool").click()
+assert set(ui.last_result["candidates"].mechanism) == {"SN2", "E2"}
+field("substrate").value = "CCBr"
+field("Restore example").click()
+assert field("substrate").value == "CC(Cl)C" and field("Export HTML").disabled
+shortcut("CHMB42")
+field("Course topic").value = "Midterm review · Spectral unknowns"
+field("Example").index = 1
+assert field("formula").value == "C6H15N" and field("ir").value == ""
+field("Run tool").click()
+assert ui.last_result["leaders"] == ["CCN(CC)CC"] and not field("Export HTML").disabled
+field("Example").index = 0
+assert field("c_nmr").value == "" and field("Export HTML").disabled
+field("Reset").click()
+assert field("Course topic").index == 0
+shortcut("CHMB41")
+assert field("Course topic").value == "9 · Substitution and elimination"
+shortcut("CHMC42")
+assert tabs.get_title(tabs.selected_index) == "CHMC42"
+tabs.selected_index = 8
 field("Search").value = "melting_range"
 tabs.selected_index = 1
 shortcut("Generate mechanism")
@@ -75,6 +124,7 @@ field("reagents").value = "['?']"
 field("choices").value = "['NaBH4', 'LiAlH4']"
 field("Run tool").click()
 assert ui.last_result["status"] == "multiple matches"
+assert ui.last_result["inferences"].iloc[0].kind == "reagent"
 shortcut("Plan routes")
 assert selector.value == "plan_retrosynthesis"
 field("inventory").value = "['CCO', 'CC(=O)O']"
@@ -101,6 +151,16 @@ assert field("Total steps").value == 20
 field("Search order").value = "astar"
 field("Trace all target carbon to stock").value = True
 assert field("Only from stock").value and field("Only from stock").disabled
+field("Example").value = "Inspect a competing site"
+field("Load route example").click()
+field("Skip disfavored steps").value = True
+field("Compare routes").click()
+assert ui.last_result["status"] == "no route within limits"
+field("Example").value = "Prepare the amine partner"
+field("Load route example").click()
+field("Exclude templates · separate with ;").value = "ester aminolysis"
+field("Compare routes").click()
+assert not ui.last_result["found"]
 for example in field("Example").options:
     field("Example").value = example
     field("Load route example").click()
@@ -136,5 +196,46 @@ shortcut("Draw & name")
 field("Send to").value = "Retrosynthesis · Target"
 field("Send structure").click()
 assert field("Target").value == "CCO" and field("Reverse search").value == "Compare routes"
+shortcut("Draw & name")
+field("Send to").value = "Spectroscopy · Add candidate"
+field("Send structure").click()
+assert "CCO" in field("Candidate SMILES").value.splitlines()
+field("Restore investigation").click()
+field("Compare structures").click()
+assert ui.last_result["leaders"] == ["CCOC(C)=O"]
+field("Assignment").value = ui.last_result["assignments"].query("spectrum == 'HSQC'").index[0]
+assert any("data:image/png" in str(getattr(w, "value", "")) for w in controls(tabs.children[3]))
+field("Predict this structure").click()
+assert field("Molecule").value == "CCOC(C)=O"
+field("Investigation").value = "CHMB42 · alcohol IR choices"
+field("Compare structures").click()
+assert ui.last_result["status"] == "tie"
+field("Checked absent").value = ("terminal_alkene",)
+assert ui.last_result is None
+field("Compare structures").click()
+assert ui.last_result["leaders"] == ["CCCCO"]
+field("Spectrum").value = "13C"
+field("Peak data").value = "ppm,height\\n61,2\\n14,4"
+field("Plot peaks").click()
+field("Use peak list").click()
+assert field("¹³C ppm").value == "61.0, 14.0" and ui.last_result is None
+field("Spectrum").value = "IR"
+assert "3370" in field("Peak data").value and "ppm" not in field("Peak data").value
+field("Peak data").value = "ppm,integral\\n1.25,3"
+original = field("IR cm⁻¹").value
+field("Use peak list").click()
+assert field("IR cm⁻¹").value == original
+field("IR example").value = "2-Butanone"
+field("Load IR example").click()
+assert "1715" in field("Peak data").value
+field("IR data").index = 1
+assert field("Use peak list").disabled and field("Peak data").value == ""
+field("Spectrum").value = "13C"
+assert field("Peak data").value == "ppm,height\\n61,2\\n14,4"
+field("Spectrum").value = "1H"
+field("Peak data").value = "1.25,3,triplet\\n2.05,3\\n4.12,2,q"
+field("Plot peaks").click()
+field("Use peak list").click()
+assert field("¹H peaks").value.splitlines() == ["1.25 t 3.0", "2.05 ? 3.0", "4.12 q 2.0"]
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

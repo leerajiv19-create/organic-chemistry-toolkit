@@ -32,7 +32,9 @@ from organic_chemistry_toolkit.reactions import _RETRO_TEMPLATES
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--preview", action="store_true", help="Write a separate unreleased guide")
 preview = parser.parse_args().preview
-version = "1.6.0-preview" if preview else octk.__version__
+version = octk.__version__ + ("-preview" if preview else "")
+if not preview and tuple(map(int, version.split(".")[:2])) < (1, 6):
+    raise SystemExit("Install this checkout before building the 1.6.0 guide.")
 root = Path(__file__).resolve().parents[1]
 path = root / f"Organic_Chemistry_Toolkit_V{version}_Guide.pdf"
 fonts = Path(get_data_path()) / "fonts" / "ttf"
@@ -159,7 +161,7 @@ text(
 toc_position = len(story)
 section("Install and run")
 if preview:
-    text("Development preview. For the new search controls use the editable checkout and the Organic Chemistry Synthesis kernel. Restart your kernel after changes. The published version does not yet include these controls.")
+    text("Development preview. Install the editable checkout and restart your kernel.")
 text(
     "Use Python 3.11 or later on Windows, macOS or Linux. Run the command below in a terminal to install the published dashboard edition. On macOS or Linux, use python3 if needed."
 )
@@ -192,8 +194,31 @@ text(
 text(
     "SMILES work offline. Names and numeric CIDs require PubChem. Check structures before interpreting a result. Atom numbering starts at zero; reaction steps start at one. In Python use raw strings for backslashes in stereo SMILES."
 )
+def dashboard_tour():
+    section("Dashboard: start on Home")
+    story.append(snippet("import organic_chemistry_toolkit as octk\noctk.dashboard()"))
+    story.append(Image(str(root / "examples/dashboard-home.jpg"), width=405, height=250))
+    sub("Find your tools")
+    text("Menu opens or closes navigation. It starts closed on narrow screens. Type ester in Find, choose a match and click Open. Favorite pins the current tool to Home. Index has editable forms for all functions. In Settings choose Light or Dark. Beginner shows introductory tips. Advanced opens Search limits & strategy in Retro. Both modes use the same chemistry.")
+    sub("Take a product to another tool")
+    text("Choose Reactions, select a reagent and click Load example. Edit Substrate or open Draw or recall. Enter SMILES, use a saved molecule or click Use drawing in the local editor. Predict reaction compares products. Select a product, then Show mechanisms to replay supported paths. Use the path numbers to relate the arrows to the list. An unranked list has no preferred order.")
+    text("Use as substrate starts another step. Save to library keeps the product. Workspace opens the drawing; 3D opens its form. Spectroscopy adds a candidate. Check the formula and observations before comparing it.")
+    sub("Keep your progress")
+    text("Settings → Remember on this computer saves your preferences, favorites, history, structures and completed exam progress to ~/.octk/dashboard.json on the kernel computer. Use one dashboard at a time. Drafts and active sessions are not restored. Turning this off removes the file and keeps the current session.")
+    section("Dashboard: compare evidence")
+    sub("Follow an atom from a structure to a signal")
+    text("Open Spectra → Compare unknowns. Run Compare structures for the ester. Select a candidate, then choose Assigned atom. Compare its supplied and estimated signals using Comparison zoom. Predictions use the midpoints of shift ranges. Select a 2D peak to see a correlation map. COSY relates proton signals; HSQC and HMBC link proton and carbon signals.")
+    text("With anywidget, try clicking the numbered atom and then a peak. Turn off Enable plot and atom clicks to use static diagrams. Use the dropdowns for overlapping signals. Atom numbers start at zero and observed peak numbers start at one.")
+    sub("Inspect a splitting pattern")
+    text("Choose Peak viewer and highlight a proton row. Try Zoom around row and change J₁, J₂ and Linewidth in Hz. J₂ varies the second spacing in compound patterns. The purple steps sum entered H counts. The line shapes illustrate first-order splitting, not a fit to measured data.")
+    sub("Trace a preparation")
+    text("In Retro → Compare routes, load Share an intermediate. Leave Draw routes on. Compare routes displays the molecular tree. Select Step to inspect reagents, changed bonds, carbon sources, stereo, competing products and cautions. A mechanism guide may be schematic. Use structure opens the selected drawing. When several routes fit, enable Compare two routes and select a different step in each panel.")
+    sub("Study and review")
+    text("Choose a course from Menu and a topic. Read its principle, open Worked example and try Review question. The practice button opens the course exam bank. In a timed session use Question navigator to move between drafts. Flag question keeps the session open for review after the last submission. Resubmit edits before finishing. Focus mode hides navigation; the timer continues.")
+    text("Home counts distinct questions by latest result. Topic scores count attempts. Review missed shows solutions. Correct connectivity with the wrong stereochemistry gets separate feedback but earns no points.")
+dashboard_tour()
 section("Dashboard: plan a route")
-text("Four buttons stay above the tabs: Plan routes, Predict reaction, Generate mechanism and Solve spectra. Click a button, edit its Index form, then press Run tool. To return to the original inputs use Restore example. If an old dashboard is still on screen, restart the kernel and run the import and dashboard cells again.")
+text("The shortcuts include Plan routes, Predict reaction, Generate mechanism and Solve spectra. Click a button, edit its Index form, then press Run tool. To return to the original inputs use Restore example. If an old dashboard is still on screen, restart the kernel and run the import and dashboard cells again.")
 sub("Guided exercise: make ethyl acetate")
 text("1. Open Retro. Change Reverse search to Compare routes. Select Ester from two branches and click Load route example. The stock box uses semicolons: CCBr; CC#N. Only from stock is now on.")
 text("2. Click Compare routes. Expand the first route. Each row of drawings has the required input or inputs on the left and the product on the right. Each numbered step includes a reaction and conditions.")
@@ -241,6 +266,31 @@ sub("Meet in the middle")
 text("Load Meet at a primary alcohol. Forward ester hydrolysis gives a primary alcohol. Working backwards from the aldehyde calls for the same alcohol. The planner can join those exact structures and replay the two steps. Set Forward levels to 0 to disable the stock search. Levels 1 and 2 use selected reactions and at most 24 expansions or one quarter of the node budget, whichever is smaller.")
 story.append(snippet('r = octk.plan_retrosynthesis("CCC=O", ["CCCOC(C)=O"], max_steps=2,\\n    search="astar", forward_depth=1, stock_only=True, show=False)\\nprint(r["status"], r["meetings"], r["limited"])'.replace("\\n", "\n")))
 text("Guided prioritizes carbon graphs near stock. Astar orders partial routes by penalty plus the number of distinct unsolved structures. Breadth explores by steps used. Set 1 to 20 steps and at most 500 expansions. Each branch counts; shared preparations count once. A limited run may have missed routes. A match is a structural proposal, not an experimental guarantee.")
+def autonomous_synthesis():
+    section("Autonomous synthesis from stock")
+    sub("Prepare both partners")
+    text("In Retro → Compare routes select Prepare the amine partner. Click Load route example, then Compare routes. Forward levels = 2 lets the planner prepare an amine before combining it with the ester. Try one level and compare. For two independent preparations, use the example below.")
+    story.append(snippet('''r = octk.plan_retrosynthesis(
+    "CCC(=O)NCC", ["C=CC(=O)OC", "CCBr"], max_steps=3,
+    max_nodes=90, forward_depth=2, carbon_stock=True, show=False)
+print(r["routes"][["steps", "longest_branch", "joins"]])
+print(r["steps"][["stage", "depends_on", "reaction", "product"]])'''))
+    text("One branch hydrogenates the alkene. The other makes an amine. Ester aminolysis joins them. The longest branch has two steps but you need three in total. The depends_on column gives earlier step numbers. Load Share an intermediate to see a different pattern: reserve some ethanol and oxidize the rest before combining the two portions. The uses column counts input slots, not quantities.")
+    sub("Compare alternatives")
+    text("Type ester aminolysis in Exclude templates to forbid that template. Separate names with semicolons. In Python use exclude=['ester aminolysis']. Related templates are separate choices. Load Inspect a competing site and try Skip disfavored steps (avoid_minor=True). It removes steps where another outcome is favored. Unranked candidates remain possible. Expand Other template outcomes to see competing products.")
+    text("Load Mask before metal insertion. The aldehyde would react with an organometallic reagent. Form the acetal first, then inspect the workup before restoring the aldehyde. Load Retain a ketone to see a temporary ketal during ester reduction. Each protection and release counts toward Total steps.")
+    sub("Trace a ring from a malonate")
+    story.append(snippet('''r = octk.plan_retrosynthesis(
+    "O=C(O)C1CCCC1", ["CCOC(=O)CC(=O)OCC", "BrCCCCCl"],
+    max_steps=5, max_nodes=90, carbon_stock=True, show=False)
+print(r["steps"].query("route == 1")[["reaction", "product"]])'''))
+    text("Four carbons from the dihalide join the central carbon of the malonate to close a five-membered ring. The model counts two ester hydrolyses. Decarboxylation removes one carboxyl group. Trace the remaining acid carbon back to stock.")
+    sub("Which puzzle clue is ambiguous?")
+    story.append(snippet('''p = octk.solve_synthesis_puzzle(
+    ["CC=O", "?", "CC(=O)O"], ["?", "Jones"], choices=["LiAlH4", "NaBH4"])
+print(p["inferences"])'''))
+    text("Both first reagents fit, but the intermediate is ethanol in both chains. Positions start at one in the reagent and structure lists separately. Checks count distinct predictions. Do not infer uniqueness from a limited search.")
+autonomous_synthesis()
 section("Stereochemistry in reverse search")
 text("Keep Require exact stereo on. In a concerted Diels-Alder addition, substituents that were on opposite faces of the dienophile remain trans in the ring. When both centres are specified, the reverse search tries both alkene geometries and checks them by forward reaction.")
 story.append(snippet("""stock = ["C=CC=C", "C/C=C/C"]
@@ -270,6 +320,7 @@ text("Now try Predict reaction with 2-bromobutane, sodium ethoxide and heat. The
 story.append(snippet('''r = octk.predict_reaction("CC(Br)CC", "NaOEt", temperature=80)
 print(r["candidates"][["rank", "products", "geometry_options"]])'''))
 sub("Compare local AI suggestions with your inventory")
+text("Read proposal_status in ai_review. Connected routes use every step in order. Compare required_stock with missing_stock. Exact stock and all_steps_replayed answer separate questions. A replayed AI suggestion still needs to meet the planner's step, protection and carbon limits.")
 text("In Compare routes, enable Use local AI suggestions. The optional AiZynthFinder worker proposes routes using ZINC. The toolkit tries to reproduce each step from its actual inputs. Only exact matches can enter the search. Your inventory stays separate. If the worker is unavailable, read notes and use the toolkit routes.")
 story.append(snippet("""r = octk.plan_retrosynthesis("CC(=O)Oc1ccccc1C(=O)O",
     ["O=C(O)c1ccccc1O", "CC(=O)OC(C)=O"], max_steps=1,
@@ -374,6 +425,9 @@ text(
 )
 if hasattr(octk, "solve_synthesis_puzzle"):
     text("CHMB41: try CC(Br)C(C)C with EtOH in Generate mechanism. Compare direct capture, a 1,2 hydride shift and elimination. For a ring closure use OCCCC=C with Br2. Partial means some alternatives have no arrow replay. NaSMe and NaSPh illustrate backside attack.")
+    text("In Generate mechanism select NaCN. In the favored path cyanide attacks carbon 10 from behind. Oxygen stays on carbon 9 and gains a proton at workup. The locked chair favors two axial groups pointing in opposite directions. Carbon 10 inverts in space even though its R/S label stays the same.")
+    story.append(snippet('ring = "C[C@@]12CCCC[C@H]1CC[C@@H]3[C@H]2O3"\nflow = octk.generate_mechanism(ring, "NaCN", show=False)\nprint(flow["steps"][["path", "rank", "action", "verified"]])'))
+    text("Replace the substrate with C[C@H]1[C@H](CC)O1. Both paths can be verified but the flexible molecule lacks the locked chair used to rank them. Try NaN3 for azide attack.")
     text("Try O=C1CCC1 with NaBH4 in Generate mechanism. Read the hydride transfer first, then protonation at workup. NaBH4 and LiAlH4 arrows cover aldehydes and ketones only. In Predict reaction try CCC#CC with HBr: one addition can give two positions, without a reliable E/Z ranking.")
     text("Use Predict reaction for NaOCl/AcOH oxidation or Hg(OAc)2/MeOH/NaBH4 ether formation. Compare C=CC=C with HBr and HBr (thermodynamic). The latter assumes equilibrium and compares residual double bond substitution. It does not estimate ratios.")
 text(
@@ -389,8 +443,44 @@ text(
     "Use ppm for both NMR lists, actual proton counts for integrations, and cm⁻¹ for IR. Use '?' for unknown splitting. The triplet and quartet suggest an ethyl group. The downfield quartet puts its CH₂ next to oxygen; the singlet fits an acetyl methyl. Ethyl acetate scores better than methyl propanoate, which would have an oxygen-bound methyl singlet."
 )
 text(
-    "Only include complete NMR lists. Matching uses each peak once and penalizes missing signals, extra signals, out-of-range shifts, integration and splitting differences. Lower is better. Check all leaders even if top limits the displayed table. Overlap or exchange may hide real signals. An IR match is supporting evidence, not a unique assignment."
+    "By default supply complete NMR lists. Matching uses each peak once and penalizes missing signals, extra signals, out-of-range shifts, integration and splitting differences. Lower is better. Check all leaders even if top limits the displayed table. Overlap or exchange may hide real signals. An IR match is supporting evidence, not a unique assignment."
 )
+def interactive_spectroscopy():
+    sub("Investigate an unknown in Spectra")
+    text("Open Spectra → Compare unknowns. Start with the ester and click Compare structures. Choose an Assignment to highlight its atoms and peak. Compare a runner-up under Inspect structure. Download assignments saves the displayed table. Reproduce in Python gives the exact inputs. Predict this structure opens the original prediction tools.")
+    text("Try the DEPT-135 investigation. Delete the minus sign to see a tie. Restore it to identify a CH₂ carbon at 65 ppm. Enter + for CH or CH₃, - for CH₂, 0 for absent and ? for unchecked, in carbon list order. Allow partial NMR lists when other peaks were omitted.")
+    story.append(snippet("""fit = octk.solve_spectra("C3H8O", c_nmr=[65], dept135=[-1],
+                         partial=True, candidates=["CCCO", "CC(C)O"])
+print(fit["leaders"], fit["assignments"])"""))
+    text("Number peaks starting at 1 in each input list. COSY 1 3 links two proton signals. HSQC 1 1 links a proton directly to carbon. HMBC 2 4 looks two or three bonds away. The calculator can change a tentative assignment to fit the links. A limited result means the assignment search hit its bound or aromatic grouping is ambiguous with cross-peaks.")
+    story.append(snippet("""fit = octk.solve_spectra("C4H8O2", h, [14, 21, 60, 171], [1740],
+    candidates=["CCOC(C)=O", "CCC(=O)OC"], dept135=[1, 1, -1, 0],
+    correlations=[("COSY", 1, 3), ("HSQC", 1, 1), ("HMBC", 2, 4)])
+print(fit["leaders"])"""))
+    sub("What did you actually observe?")
+    text("Choose the CHMB42 alcohol example. Two candidates fit the listed IR bands. If you inspected the terminal alkene pattern and found it absent, select it under Checked absent. Compare again. The unsaturated alcohol now has a conflict. This is supporting evidence only. A blank field means no observation.")
+    story.append(snippet("""bands = [3320, 2950, 1050]
+print(octk.ir_compare(bands, "C=CCCO", absent=["terminal_alkene"])["conflicts"])
+fit = octk.solve_spectra(ir=bands, candidates=["C=CCCO", "CCCCO"],
+                         absent=["terminal_alkene"])
+print(fit["leaders"])"""))
+    text("Other absence keys: aromatic, carbonyl, broad_oh, nitrile, terminal_alkyne, aldehyde_ch and nh. Use Blank investigation with one candidate SMILES per line, or send a drawing from Draw → Spectroscopy · Add candidate. Supply a formula only when every candidate should have that formula.")
+    text("Peak viewer accepts two pasted CSV or tab-separated columns: position and positive intensity. Click Plot peaks. Use peak list replaces that NMR or IR list and clears dependent links. For protons, use integrated H counts, not line heights. MS is view-only. Enter neutral monoisotopic mass in Da for a comparison, not the m/z of an adduct.")
+    sub("See proton splitting")
+    text("Select 1H in Peak viewer. Enter ppm, H count and optional splitting. Try 1.25,3,t for a triplet or 4.12,2,q for a quartet. Select Highlight row and click Plot peaks. Count the lines in the expanded views: 1:2:1 and 1:3:3:1. Each expansion is scaled separately. The plot uses illustrative J values of 7 Hz and, for compound patterns, 2 Hz. Unknown splitting shows only the center. Use peak list transfers the splitting labels.")
+    sub("Read an infrared trace")
+    text("Select IR in Peak viewer. Each spectrum keeps its own inputs. Ethanol shows a broad O–H trough near 3370 cm⁻¹. Choose 2-Butanone and click Load IR example. Look for a sharper C=O trough near 1715. Lower transmittance means stronger absorption. The horizontal scale expands below 2000 cm⁻¹.")
+    text("For a simulated curve paste wavenumber (400–4000 cm⁻¹), relative absorbance and optional full width at half maximum in cm⁻¹. Try 3370,87,325 for a broad band. The default width is 22 cm⁻¹. For instrument data choose Measured trace (%T) and paste wavenumber and percent transmittance. Points are connected without broadening. For a structure-based teaching estimate try:")
+    story.append(snippet('octk.ir_spectrum("CCO")'))
+    story.append(snippet("""fit = octk.solve_spectra(candidates=["CCCl", "CCCCl", "CC(Cl)C"],
+                         mass=78.023628, ppm=5)
+print(fit["leaders"])  # isomers have the same mass"""))
+    sub("When an OH coupling is resolved")
+    text("In Index → predict_h_nmr uncheck equal_j. Enter measured (atom, atom, J in Hz) triples for adjacent H-bearing atoms. Atom indices start at zero. Include all resolved partners of each listed site. These measurements replace the default splitting at those sites. At atom 6 two equal couplings give a triplet. The OH now gives a doublet instead of an exchange label.")
+    story.append(snippet(r'''enol = r"CC(=O)SC/C=C\O"
+print(octk.predict_h_nmr(enol))
+print(octk.predict_h_nmr(enol, couplings=[(4, 5, 8), (5, 6, 6), (6, 7, 6)]))'''))
+interactive_spectroscopy()
 text(
     "Automatic enumeration covers acyclic C/H/O structures with up to seven heavy atoms, two oxygens and zero or one double bond. It excludes O–O bonds and does not enumerate stereochemistry. For other structures supply candidates, for example octk.solve_spectra('C3H6', c_nmr=[1], candidates=['C1CC1', 'CC=C'])."
 )
@@ -416,8 +506,10 @@ story.append(
     )
 )
 text(
-    "A simple unstabilized alkyl ylide often favors Z. Carbonyl- or nitrile-stabilized examples often favor E. The predictor gives both alternatives under this limited model, leaving unsupported cases unresolved. The underlying template remains connectivity-only."
+    "In Index, open predict_reaction and select Wittig. A simple unstabilized alkyl ylide often favors Z under salt-free conditions. Carbonyl- or nitrile-stabilized examples often favor E. A methyl/formyl ylide gives both candidates without a ranking."
 )
+story.append(snippet('step = octk.reaction_outcomes("CC=O", "Wittig reaction", second=ylide)\nprint(step["outcomes"])'))
+text("Each group contains the alkene and phosphine oxide. C/C=C/C is E and C/C=C\\C is Z. CC=CC leaves geometry open for a target drawn without stereochemistry. It is not a third isomer. To carry the Z alkene forward in multistep_synthesis, use select={1: r'C/C=C\\C'}.")
 sub("Formula or SMILES?")
 story.append(
     snippet(
@@ -452,7 +544,89 @@ story.append(snippet("""for s in ("CC#CCC=O", "C#CCC=O"):
     r = octk.predict_reaction(s, "Grignard", second="CC[Mg]Br")
     print(s, r["status"], r["notes"])"""))
 text("No prediction means that the model does not support a product under these assumptions. For example, a keto ester can undergo reduction at multiple sites with LiAlH4. A single-site answer could wrongly suggest the other group survives.")
-sub("Use the course tools")
+def advanced_examples():
+    sub("Read an atom table")
+    text("In Index select hybridization, type C=C=C and enable return_details. The middle carbon is linear (sp); each end is trigonal planar (sp2). These are ideal orbital arrangements. Lone pairs can be delocalized. For nonaromatic carbon, hetero_bond_order adds bond orders to atoms other than carbon and hydrogen.")
+    story.append(snippet("""print(octk.hybridization("C=C=C", return_details=True)["atoms"])
+octk.functional_groups("OC1OCCC1")
+octk.reactive_sites("CC(=[NH2+])C")
+print(octk.predict_h_nmr("O=C1C=CC(C)(C)C1"))"""))
+    text("Look for one hemiacetal, an electrophilic iminium carbon and two vinyl doublets, respectively. The splitting model assumes simple first-order coupling.")
+    sub("Conjugation, tautomers and ring opening")
+    text("In Index choose conjugation and enable return_details. Each list contains the atom indices of one connected system. For tautomers, inspect the possible structures without assuming they are equally abundant.")
+    story.append(snippet("""print(octk.conjugation("C=CC=CCCC=CC=O", return_details=True)["systems"])
+print(octk.tautomers("O=c1cccc[nH]1", return_details=True)["smiles"])
+print(octk.predict_c_nmr("O=C1C=C([O-])CC(C)(C)C1"))
+r = octk.predict_reaction("O=C1OCCCC1", "Grignard", second="C[Mg]I")
+print(r["candidates"][["products", "changes"]])"""))
+    text("Look for five carbon environments in the symmetric enolate. In the lactone example, follow ring opening to the keto alkoxide, a second addition at the new ketone, then protonation to give a diol.")
+    sub("Optical rotation and mirror images")
+    text("Open Index, choose optical_rotation and run the example. Use reference specific rotation, cell length in dm and concentration in g/mL. Halve the concentration to 0.05: the predicted angle changes from -12 to -6 degrees. Keep the solvent, temperature and wavelength fixed. R/S does not tell you the rotation sign.")
+    story.append(snippet("""print(octk.optical_rotation(-60, 2, 0.1))
+forms = octk.stereoisomers("CC(O)C(O)C", return_details=True)
+print(forms["enantiomer_pairs"], forms["self_mirrors"])
+print(octk.predict_h_nmr("CCCC[N+](=O)[O-]", equal_j=True))"""))
+    text("Find one mirror pair and one self-mirror in the diol. In proton NMR, use equal_j only when the measured vicinal couplings are similar. Compare the two middle methylenes with the option off.")
+    sub("Compare direct and conjugate attack")
+    text("In Index open generate_mechanism. Enter O=C1C=CCC1 and NaBH4. Follow the first path to an allylic alcohol. In the other path hydride attacks the beta carbon, giving an enolate and then a saturated ketone after workup. Verification checks electron bookkeeping and the product, not which path wins.")
+    story.append(snippet("""paths = octk.generate_mechanism("O=C1C=CCC1", "NaBH4", show=False)
+print(paths["steps"][["path", "action", "verified"]])
+print(octk.reaction_outcomes("Clc1ccncc1", "SNAr amination")["outcomes"])
+print(octk.predict_reaction("COc1ccccc1", "Na/NH3")["candidates"].products)"""))
+    sub("Which face does hydride attack?")
+    text("In Index open generate_mechanism. Select NaBH4, enter CCC(C)=O and check enumerate_faces. The flat ketone has two faces. Follow each through workup. The two alcohols are mirror images; neither is favored here. Incoming H has lowest priority, so Re attack gives S and Si attack gives R.")
+    story.append(snippet("""paths = octk.generate_mechanism("CCC(C)=O", "NaBH4",
+                                enumerate_faces=True, show=False)
+print(paths["candidates"][["hydride_face", "products", "rank"]])
+print(paths["steps"][["path", "action", "verified"]])"""))
+    text("Uncheck the box for an unspecified product. Now enter CCCCC(=O)[C@@H](Cl)CC. The existing stereocentre prompts both paths automatically. Polar Felkin–Anh control favors Re here. Change @@ to @ and compare. Verification checks electron moves and product identity, not the preference. The same checkbox is available in predict_reaction and reaction_outcomes.")
+    sub("What changes when peroxide is present?")
+    text("In Generate mechanism choose HBr, then enter C=C(C)C. Repeat with HBr/ROOR. A full arrow moves a pair of electrons; a fishhook moves one. In the favored radical path, Br attaches to the terminal carbon, leaving a more substituted radical. Follow H transfer to see Br radical regenerated. This starts after initiation.")
+    story.append(snippet("""for reagent in ("HBr", "HBr/ROOR"):
+    r = octk.generate_mechanism("C=C(C)C", reagent, show=False)
+    print(r["candidates"][["products", "rank"]])
+    print(r["steps"][["path", "action", "electrons_per_arrow", "verified"]])"""))
+    text("Try HCl with CC(C)C=C. Compare immediate chloride capture with a hydride shift, where H travels with its bonding electrons. A verified path balances and reaches its candidate. It need not be preferred.")
+    sub("Compare aldol products")
+    text("In Index open reaction_outcomes. Select aldol addition, enter CCC=O and second CC=O, then check enumerate_faces. The reacting carbon becomes flat in the enolate. Compare the alpha substituent with beta OH along a zigzag chain. Same side means syn, opposite sides anti. Look for two of each. None marks an unspecified drawing, not a fifth isomer.")
+    story.append(snippet("""r = octk.reaction_outcomes("CCC=O", "aldol addition", "CC=O",
+                           enumerate_faces=True)
+for row in r["ranked_outcomes"]:
+    print(row["aldol_relative"], row["products"])
+print(octk.reaction_outcomes("CC(=O)CC(O)C", "aldol dehydration")["outcomes"])"""))
+    text("For dehydration look for E, Z and an unspecified drawing. For Claisen rearrangement enter C=C(OCC)OC(C(C)C)C=C(C)C with second blank. Compare geometry_options with enumerate_faces off, then switch it on to include both drawings. The chair model suggests E in this example.")
+    sub("Compare Peterson eliminations")
+    text("Open reaction_outcomes in Index. For this substrate, basic conditions remove groups from the same side (syn) to give Z. Acidic conditions remove them from opposite sides (anti) to give E. Change one @@ to @ to switch the results.")
+    story.append(snippet("""substrate = "C[C@@H]([Si](C)(C)C)[C@@H](O)C"
+for medium in ("basic", "acidic"):
+    print(octk.reaction_outcomes(substrate, f"{medium} Peterson elimination")["outcomes"])"""))
+    sub("Which group moves?")
+    text("In Index open reaction_outcomes and choose Beckmann rearrangement. The group opposite the leaving oxygen moves to nitrogen. Reverse the slash before oxygen and compare the two amides. The pinacol model considers only carbon shifts. Curtius stops at the isocyanate.")
+    story.append(snippet(r'''for oxime in ("C/C(=N/O)c1ccccc1", r"C/C(=N\O)c1ccccc1"):
+    print(octk.reaction_outcomes(oxime, "Beckmann rearrangement")["outcomes"])
+print(octk.reaction_outcomes("CC(C)(O)C(C)(C)O", "pinacol rearrangement")["outcomes"])
+print(octk.reaction_outcomes("CC(=O)N=[N+]=[N-]", "Curtius rearrangement")["outcomes"])'''))
+    text(r"In tautomers try CCC(C)=NNc1ccccc1. Compare both possible alpha-H shifts without assuming which form dominates. In predict_h_nmr try C/C=C\C(C)C. The vinyl protons couple to each other and to a methyl or methine, giving estimated dq and dd patterns.")
+    sub("Compare rings and stereo assumptions")
+    text("Version 1.6.0 samples 443 of 444 Clayden problems. A check can test one supplied intermediate or equation. For a ring-size comparison, use reaction_outcomes in Index. Supply the radical shown here. Both pathways include hydrogen capture, without ranking their rates.")
+    story.append(snippet('''radical = "C=CCCC[C](C#N)C(=O)OCC"
+for mode in ("5-exo", "6-endo"):
+    print(octk.reaction_outcomes(radical, f"{mode} radical cyclization")["outcomes"])
+print(octk.reaction_outcomes("C[C@H]1C=C[C@H]1CC", "4pi ring opening")["outcomes"])
+print(octk.reaction_outcomes("CC(=O)Cl", "Stille coupling", "C[Sn](C)(C)/C=C/CC")["outcomes"])'''))
+    text("Thermal opening of the cis cyclobutene gives E,Z or Z,E. Change one @ to @@ to try the trans case. In the Stille example the vinyl group changes partners while keeping its geometry.")
+    text("In Index open tautomers and turn on return_details. Compare vitamin C with retain_stereo on and off. The default may remove a label if another form makes that centre planar. Retention assumes no epimerization at centres that stay tetrahedral.")
+    story.append(snippet('''vitamin_c = "OC[C@H](O)[C@H]1OC(=O)C(O)=C1O"
+forms = octk.tautomers(vitamin_c, retain_stereo=True, return_details=True)
+print(forms["note"], forms["smiles"])'''))
+    sub("CHMB41 and CHMB42 practice")
+    text("Open octk.dashboard('CHMB41') or use a book button in Menu. Choose Course topic, then Example. Predict what will happen before you click Run tool. Open Check your reasoning for the original explanation. Change an input, run again, then use Restore example to undo your edits.")
+    text("CHMB41 has 23 examples. Try chapter 9 and compare the substitution and elimination pathways. CHMB42 has 27 examples. In Midterm review, choose Spectral unknowns and 2013 Q11. How can six carbons produce only two carbon signals? Open Python example to copy the calculation.")
+    sub("Practice and timed exams")
+    text("Run octk.dashboard('Exams'). Choose a course, chapter and difficulty. Each course has twelve original questions. Try CHMC42 chapter 28 at Intermediate. Choose Start session, then Hint if needed. Enter SMILES or choose Draw answer and Use drawing. Submit answer checks the structure including stereochemistry.")
+    text("Timed exam hides hints and explanations until grading. Submit each answer before time expires. Unanswered questions count as missed. Finish to see chapter scores and use Retry missed for untimed practice. Enable Remember on this computer to keep completed progress across restarts.")
+advanced_examples()
+sub("Use the CHMC42 course tools")
 text(
     "Run octk.course_map() to connect each learning outcome to a tool. Compare route proposals in Retro. For electronic and steric competition, try Predict, protection_review and radical_sites. Compare chair_reduction with trans_diaxial. Use carbonyl_faces and acyclic_addition to compare faces rather than assume a universal major isomer."
 )

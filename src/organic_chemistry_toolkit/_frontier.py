@@ -13,7 +13,7 @@ from .registry import reaction_registry
 
 # Use explicit forward rules, including reactions with no useful finite inverse
 # (cleavages, hydrogenations, and deprotections). Never invert by guessing a
-# discarded fragment. A second input must already be in the given inventory.
+# discarded fragment. Level two can join independently prepared partners.
 _bridges = (
     "alkene hydrogenation", "alkyne complete hydrogenation", "alkyne partial hydrogenation",
     "alkene hydration", "terminal alkene hydroboration", "alkene hydrohalogenation",
@@ -40,11 +40,19 @@ _bridges = (
     "ester hydrolysis", "amide hydrolysis", "LiAlH4 ester reduction",
     "esterification", "amide formation", "Williamson ether synthesis",
     "phenol acylation with anhydride", "phenol acylation with acid chloride",
+    "alcohol acylation with acid chloride",
     "TMS deprotection", "TBS deprotection", "cyclic acetal deprotection",
     "cyclic ketal deprotection", "benzyl deprotection", "Boc deprotection",
     "MOM deprotection", "PMB deprotection", "TBDPS deprotection",
     "dimethyl acetal hydrolysis", "dithiane hydrolysis", "Mozingo reduction",
     "haloform cleavage", "terminal alkene metathesis", "primary amine sulfonyl deprotection",
+    "ester aminolysis", "transesterification", "lactone alcoholysis",
+    "acid chloride aminolysis", "acid chloride Gilman acylation",
+    "ester enolate acylation", "malonic ester alkylation", "acetoacetic ester alkylation",
+    "internal primary amine epoxide opening", "amine alkylation", "enamine formation",
+    "reductive amination", "Gilman substitution", "Gilman conjugate addition",
+    "Sonogashira coupling", "Heck coupling",
+    "halide to primary amine", "azide reduction", "NaBH4 ketone reduction",
 )
 
 
@@ -54,7 +62,7 @@ def _patterns(name):
     return tuple(rule.GetReactants())
 
 
-def _forward_index(stock, depth, budget, issues):
+def _forward_index(stock, depth, budget, issues, excluded=(), target=None):
     """Map exact products to incoming edges. Search joins one edge at a time."""
     incoming = defaultdict(list)
     expanded = set()
@@ -63,8 +71,19 @@ def _forward_index(stock, depth, budget, issues):
     if not depth or not level:
         return incoming, expanded, False
     # Limit forward work even for a large user inventory.
-    partners = [(s, Chem.MolFromSmiles(s)) for s in level[:budget]]
-    for _ in range(depth):
+    inventory = [(s, Chem.MolFromSmiles(s)) for s in level[:budget]]
+    goal = Chem.MolFromSmiles(target) if target else None
+
+    def relevance(s):
+        fragment = Chem.MolFromSmiles(s)
+        # A retained fragment takes priority over an arbitrary SMILES sort.
+        # This is a queue heuristic only, never a match or a pruning rule.
+        retained = goal is not None and goal.HasSubstructMatch(fragment, useChirality=True)
+        return not retained, -fragment.GetNumHeavyAtoms() if retained else 0, s
+    for layer in range(depth):
+        remaining = budget - len(expanded)
+        prepared = [(s, Chem.MolFromSmiles(s)) for s in level[:remaining]] if layer else []
+        partners = inventory + prepared
         following = set()
         for s in level:
             if len(expanded) >= budget:
@@ -73,26 +92,32 @@ def _forward_index(stock, depth, budget, issues):
             expanded.add(s)
             mol = Chem.MolFromSmiles(s)
             for name in _bridges:
-                patterns = _patterns(name)
-                if not mol.HasSubstructMatch(patterns[0]):
+                if name in excluded:
                     continue
-                pairs = [(s,)] if len(patterns) == 1 else [
-                    (s, p) for p, m in partners if m.HasSubstructMatch(patterns[1])
-                ]
+                patterns = _patterns(name)
+                pairs = []
+                if mol.HasSubstructMatch(patterns[0]):
+                    pairs = [(s,)] if len(patterns) == 1 else [
+                        (s, p) for p, m in partners if m.HasSubstructMatch(patterns[1])
+                    ]
+                # The prepared partner may occupy the second template slot.
+                if layer and len(patterns) == 2 and mol.HasSubstructMatch(patterns[1]):
+                    pairs.extend((p, s) for p, m in inventory if m.HasSubstructMatch(patterns[0]))
                 for inputs in pairs:
-                    report = reaction_outcomes(s, name, *inputs[1:], max_outcomes=32)
+                    report = reaction_outcomes(inputs[0], name, *inputs[1:], max_outcomes=32)
                     if report["hit_match_cap"]:
                         truncated = True
                     if report["blocked"] or report["hit_match_cap"] or report["invalid_outcomes"]:
                         continue
                     for group in report["outcomes"]:
                         for product in group:
-                            if product not in stock and product != s:
+                            if product not in stock and product not in inputs:
                                 incoming[product].append((inputs, name))
                                 following.add(product)
         if truncated and len(expanded) >= budget:
             break
-        level = sorted(following - expanded)
+        if layer + 1 < depth:
+            level = sorted(following - expanded, key=relevance)
     if truncated:
         issues.add("Forward frontier capped; some stock expansions or products were omitted.")
     return incoming, expanded, truncated

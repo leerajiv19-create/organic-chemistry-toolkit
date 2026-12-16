@@ -1,6 +1,6 @@
-# Retrosynthesis in Organic Chemistry Toolkit 1.5.8
+# Retrosynthesis in Organic Chemistry Toolkit 1.6.0
 
-Run `%pip install -U "organic-chemistry-toolkit[dashboard]>=1.5.8"` in Jupyter,
+Run `%pip install -U "organic-chemistry-toolkit[dashboard]>=1.6.0"` in Jupyter,
 then restart the kernel. The drawing editor and AI integrations have separate setup steps below.
 
 ```python
@@ -227,11 +227,13 @@ print(result["candidates"][["rank", "products", "geometry_options"]])
   distinct unsolved molecule. Use skeleton proximity to break ties.
 - **breadth**: expand partial routes in order of steps already used.
 
+Expand **Search limits & strategy**.
 **Forward levels** sets the depth of a small forward search using selected
 transformations. Set it to 0 for reverse-only search, 1 for immediate stock
 products, or 2 for another layer. The forward side spends at most a quarter
-of the node budget, capped at 24 expansions. Coupling partners on this side
-must already be in stock. Both directions share the total budget. A meeting
+of the node budget, capped at 24 expansions. Level two can combine two
+first-level products or use a stock molecule in either reactant position.
+Both directions share the total budget. A meeting
 means the same structure appeared on both sides; the full route must still
 replay. Try **Meet at a primary alcohol** and compare levels 0 and 1.
 
@@ -246,6 +248,64 @@ Read `steps.cautions` before choosing a plan. For example, making a side
 chain first can avoid a Friedel–Crafts step on a deactivated haloarene.
 The planner uses fewer cautions to break otherwise equal ties. These checks
 cover selected patterns, so an empty list is not evidence of feasibility.
+
+## Autonomous synthesis in V1.6.0
+
+In **Retro → Compare routes**, load
+**Share an intermediate** and run it. Read `steps.depends_on` as earlier
+step numbers within that route. `stage` is one plus the latest parent
+stage, starting at one. `routes.joins` lists steps using at least two
+distinct preparations. A join may reuse an earlier intermediate.
+
+Try two independent branches instead:
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.plan_retrosynthesis(
+    "CCC(=O)NCC", ["C=CC(=O)OC", "CCBr"], max_steps=3, max_nodes=90,
+    forward_depth=2, carbon_stock=True, show=False,
+)
+print(r["routes"][["steps", "longest_branch", "joins"]])
+print(r["steps"][["stage", "reaction", "depends_on", "route_origins"]])
+```
+
+The alkene is hydrogenated on one branch and the halide becomes an amine
+on another. Ester aminolysis joins them. The longest branch is two steps,
+but the total is three. A two-step budget therefore fails. A structural
+match does not settle practical issues such as overalkylation.
+
+**Control allowed chemistry.** In Python pass `exclude=["ester aminolysis"]`
+to forbid that named template, including in AI-assisted plans. Use exact
+names from `octk.list_reactions()`. Different templates can model related
+chemistry. In the dashboard separate names by semicolons. `avoid_minor=True`
+excludes steps labeled `minor` or `alternative`, not every unranked step.
+
+**Trace a ring.** A malonate can supply an acid carbon and its neighbor.
+In this example four more carbons close the five-membered ring. One ester
+group is ultimately lost. Two hydrolyses count as separate template steps.
+
+```python
+r = octk.plan_retrosynthesis(
+    "O=C(O)C1CCCC1", ["CCOC(=O)CC(=O)OCC", "BrCCCCCl"],
+    max_steps=5, max_nodes=90, carbon_stock=True, show=False,
+)
+print(r["steps"].query("route == 1")[["reaction", "product"]])
+```
+
+**Check an AI proposal.** In `ai_review`, `source` distinguishes proposals,
+`connected` checks order and whether all arrows contribute, `required_stock`
+lists leaves and `missing_stock` compares them to your list. `exact_stock`
+checks those structures, while `all_steps_replayed` checks the chemistry.
+Read `proposal_status` for the combined result. A proposal can supply
+individually verified suggestions even if another step lacks a replay.
+Disconnected routes provide none. Use `routes` for plans that passed your
+search constraints. A ZINC entry never adds a material to your inventory.
+
+**Interpret a puzzle.** `inferences` uses one-based positions within
+`structures` and `reagents` separately. Only complete chains contribute
+answers. `checks` counts distinct prediction calls; identical calls can
+be reused. A limited search cannot establish a unique answer.
 
 ## Try the expanded chemistry
 
@@ -284,8 +344,9 @@ octk.dashboard("Workspace")
    InChIKey to PubChem. Only a returned isomeric structure matching your
    drawing is accepted. PubChem's title can differ from its systematic name.
    Unmatched structures still show their formula, molar mass and SMILES.
-4. **Save structure** keeps the molecule in this dashboard until reset or
-   restart. Choose it in **Saved structures** and click **Recall** to reuse
+4. **Save structure** keeps the molecule in this dashboard. Enable **Settings →
+   Remember on this computer** to keep it across restarts.
+   Choose it in **Saved structures** and click **Recall** to reuse
    it. Download the active structure as a `.mol` file for longer storage.
    The download regenerates coordinates, not the original page layout.
 5. Choose **Send to**, then **Send structure**. For example, send an alcohol
@@ -359,7 +420,9 @@ AI support never increases a route's chemical ranking.
 Select **AI proposals · ZINC stock** and enter `CC(=O)Oc1ccccc1C(=O)O`
 for aspirin. **AI search** uses a separate Python process, a ZINC snapshot
 and a short search (eight iterations, 15-second search budget plus startup).
-The number of routes can vary. This mode does not use your inventory.
+The number of routes can vary. The worker searches ZINC; enter an inventory
+to compare the proposal leaves with it after the search. Clear the stock
+box to leave that check unspecified.
 `exact_replay` names a toolkit transformation only when the proposed inputs
 and product have an exact structural replay. `unverified` means the toolkit
 could not confirm that step. Neither label establishes yield or availability.

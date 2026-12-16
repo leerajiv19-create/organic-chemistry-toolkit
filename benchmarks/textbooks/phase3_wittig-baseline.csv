@@ -1,0 +1,9 @@
+reference,input,expected,guided_connectivity,guided_exact,exact_candidate,unique_favored
+S265 26.3,"('O=Cc1ccccc1', [('Wittig reaction', 'O=C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",O=C/C=C/c1ccccc1,True,False,True,True
+S281 27.5,"('CC(C)C=O', [('Wittig reaction', 'C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",C/C=C\C(C)C,True,False,True,True
+S282 27.6,"('COC(=O)CCCCCC=O', [('Wittig reaction', 'O=C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",COC(=O)CCCCC/C=C/C=O,True,False,True,True
+S282 27.6,"('COC(=O)CCCCC/C=C/C=O', [('Wittig reaction', 'CC[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",CC/C=C\C=C\CCCCCC(=O)OC,True,False,True,True
+S283 27.7,"('CC(=O)OCCCCCCCC=O', [('Wittig reaction', 'COC(=O)[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",COC(=O)/C=C/CCCCCCCOC(C)=O,True,False,True,True
+S287 27.11,"('O=C1C=C(CCCC=O)CCC1', [('Wittig reaction', 'C[Si](C)(C)C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",C[Si](C)(C)C/C=C\CCCC1=CC(=O)CCC1,True,False,True,True
+S300 28.6,"('Cc1ccc(C(C)CCC=O)cc1', [('Wittig reaction', 'O=C[C-](C)[P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",C/C(C=O)=C\CCC(C)c1ccc(C)cc1,True,False,False,False
+S496 41.7,"('CC[C@@H]1O[C@@]1(C)CO', [('primary alcohol to aldehyde', None), ('Wittig reaction', 'CC(=O)[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",CC[C@@H]1O[C@@]1(C)/C=C/C(C)=O,True,False,True,True

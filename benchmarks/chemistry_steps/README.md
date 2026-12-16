@@ -2,6 +2,43 @@
 
 ## 1.6.0 development preview
 
+### Phase 5 autonomous synthesis
+
+An isolated rerun retained **37/41** strict reverse targets, **13/13**
+forward searches, all 21 supplemental matches and all other fixed-panel
+scores. All **138** displayed stock plans replayed (**573** steps).
+Only expansion counts changed in the 300 case rows: 3-endpoint 309 → 307,
+4-endpoint 364 → 363 and arene-l 190 → 191. Seven replay rows differed
+from the archived preview: the four Phase 3 differences below, two more
+2-endpoint alternatives and the caution count for benzene-c. The archives
+remain intact. See the [separate challenge panel](../phase5/README.md).
+
+Problems 2 and 4 matched exactly. Problems 1, 5 and 6 still require the
+separate extra-stereo option. Problem 3 remained unsolved with either
+junction (307 and 291 expansions, both limited). The revised supplied
+tail still replays. The planner can now reach **1-naphthoic acid** in five
+steps with all 11 carbons traced, using tetralin aromatization. This is
+a precursor result only: the proposed cycloaddition would consume an
+aromatic bond. The ordinary alkene model still rejects it.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.plan_retrosynthesis(
+    "O=C(O)c1cccc2ccccc12", ["c1ccccc1", "C=CCCC(=O)Cl"],
+    max_steps=5, max_nodes=180, carbon_stock=True, show=False,
+)
+print(r["steps"].query("route == 1")[["reaction", "product", "check"]])
+```
+
+### Earlier preview
+
+Phase 3 rerun in an isolated directory: all 300 case rows and 21 supplemental
+rows matched the saved preview. All 138 plans replayed (573 steps). Four
+replay rows gained one competing step: 2-endpoint route 3, arene-d routes
+4 and 5, and arene-i route 5. The two arene-d routes exchanged order.
+The archived files below retain the earlier route order and counts.
+
 The [preview results](results-1.6.0-preview.csv) use the same 300 rows and
 per-case budgets as the previous releases. The offline planner found **37/41**
 inventory-constrained routes (90.2%), including **2/6** numbered targets

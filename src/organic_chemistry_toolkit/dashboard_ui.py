@@ -20,6 +20,7 @@ from .practice import (
     tool_index,
 )
 from .chmc42 import _course_pairs, _course_topics, course_quiz
+from ._course_examples import _course_lessons
 from .prediction import _profiles, _partners
 from .electron_flow import _donors
 from .route_planner import plan_retrosynthesis
@@ -307,7 +308,9 @@ def _show_tool_value(name, value):
                 pd.DataFrame.from_dict(value, orient="index").rename_axis("reaction").reset_index()
             )
         )
-    elif isinstance(value, dict) and (name == "aromaticity" or any(isinstance(x, pd.DataFrame) for x in value.values())):
+    elif isinstance(value, dict) and (name in ("aromaticity", "hybridization", "conjugation", "tautomers",
+                                              "chirality", "stereoisomers")
+                                      or any(isinstance(x, pd.DataFrame) for x in value.values())):
         for key, part in value.items():
             print(key)
             _show_tool_value(name, part)
@@ -356,8 +359,9 @@ def _dashboard_report(title, captured):
     return FileLink(Path(f.name).name)
 
 
-def dashboard(tab="Molecules"):
-    """Open a tab or jump to the prefilled network with dashboard('Reaction network'). Click Run synthesis to draw it."""
+def dashboard(tab="Home"):
+    """Open Home, a workspace or any function. Try dashboard('CHMC42') for course practice."""
+    from ._dashboard_shell import _Shell, _preview
     from html import escape
     from IPython.utils.capture import capture_output
     from IPython.display import clear_output
@@ -401,6 +405,78 @@ def dashboard(tab="Molecules"):
     def visible(control, yes):
         control.layout.display = "" if yes else "none"
 
+    def use_structure(s):
+        from .naming import structure_name
+        s = structure_name(s, online=False)["smiles"]
+        saved = shell.saved
+        saved.options = [v for v in saved.options if v != s] + [s]
+        saved.value = s
+        shell.notice.value = "Saved structure: " + escape(s)
+
+    def send_to(s, destination):
+        if destination == "3D":
+            shell.go("view3D")
+            shared["choose_function"]("view3D")["name"].value = s
+        else:
+            shell.go(destination)
+            if destination == "Workspace":
+                shared["load_structure"](s)
+            elif destination == "Spectroscopy":
+                shared["add_spectral_candidate"](s)
+
+    def structure_picker(control):
+        """Create the editor only when requested, never for every Index example."""
+        trigger = button("Draw or recall · " + control.description, "pencil")
+        body = w.VBox()
+
+        def toggle(_):
+            if body.children:
+                body.children = ()
+                return
+            from ._retro_extras import _drawing
+            choices = select("Library", list(shell.saved.options))
+            recall = button("Use saved", "arrow-right")
+            save_mol = button("Save molecule", "plus")
+            preview = w.HTML()
+            try:
+                editor = _drawing(control)
+            except (ImportError, OSError):
+                editor = note("Paste SMILES in the field above. Drawing needs anywidget and local Ketcher.")
+
+            def update(_=None):
+                preview.value = _preview(control.value.strip()) if control.value.strip() else ""
+
+            def load(_):
+                if choices.value:
+                    control.value = choices.value
+                    if hasattr(editor, "load_id"):
+                        editor.smiles = control.value
+                        editor.load_id += 1
+
+            def store(_):
+                try:
+                    use_structure(control.value.strip())
+                except ValueError as exc:
+                    preview.value = escape(str(exc))
+                    return
+                choices.options = list(shell.saved.options)
+                choices.value = shell.saved.value
+
+            recall.on_click(load)
+            save_mol.on_click(store)
+            control.observe(update, "value")
+            body.children = (line(choices, recall, save_mol), preview, editor)
+            body.cleanup = lambda: control.unobserve(update, "value")
+            update()
+
+        def click(b):
+            if body.children:
+                body.cleanup()
+            toggle(b)
+
+        trigger.on_click(click)
+        return w.VBox([trigger, body])
+
     def compound(control):
         s = control.value.strip()
         if not s:
@@ -415,13 +491,14 @@ def dashboard(tab="Molecules"):
             "not_found": "No route found within the selected steps and templates",
         }[graph.graph["status"]]
 
-    def panel(title, hint, controls, calculate, label="Run"):
+    def panel(title, hint, controls, calculate, label="Run", *, routes=None):
         run = button(label, "play", True)
         reset = button("Reset", "undo")
         save = button("Export HTML", "download")
         save.disabled = True
         status = w.HTML()
         result = w.Output(layout=w.Layout(width="100%", overflow="auto"))
+        interactive = w.VBox()
         link = w.Output()
         last = None
 
@@ -433,9 +510,13 @@ def dashboard(tab="Molecules"):
             result.clear_output()
             link.clear_output()
             last = None
+            interactive.children = ()
             try:
                 with capture_output() as report:
                     message = calculate()
+                if routes and routes():
+                    from ._route_view import _route_view
+                    interactive.children = (_route_view(w, ui.last_result, lambda s: send_to(s, "Workspace")),)
                 with result:
                     report.show()
                 last = report
@@ -463,6 +544,7 @@ def dashboard(tab="Molecules"):
 
         def clear_previous():
             nonlocal last
+            interactive.children = ()
             last = None
             save.disabled = True
             status.value = ""
@@ -489,13 +571,16 @@ def dashboard(tab="Molecules"):
         run.on_click(execute)
         reset.on_click(restore)
         save.on_click(export)
-        frame = w.VBox([note(hint), *controls, line(run, reset, save), status, link, result])
+        frame = w.VBox([note(hint).add_class("octk-guidance"), *controls,
+                        line(run, reset, save), status, link, interactive, result])
         frame.run_button = run
         frame.clear_previous = clear_previous
         return frame
 
     def analysis(title, hint, default, actions):
         mol = text("Molecule", default)
+        if title == "Spectroscopy":
+            shared["spectral_molecule"] = mol
         action = select("Analysis", list(actions))
 
         def calculate():
@@ -505,7 +590,7 @@ def dashboard(tab="Molecules"):
             if value is not None:
                 display(value)
 
-        return panel(title, hint, [mol, action], calculate)
+        return panel(title, hint, [mol, structure_picker(mol), action], calculate)
 
     def molecules():
         return analysis(
@@ -1129,10 +1214,19 @@ def dashboard(tab="Molecules"):
                 else:
                     print("No products. Check the substrate and reactant order.")
 
+        forms = []
+        for item in controls:
+            forms.append(item)
+            if item in (first, second, goal, start):
+                chooser = structure_picker(item)
+                chooser.layout.display = item.layout.display
+                item.layout.observe(lambda change, c=chooser: setattr(c.layout, "display", change.new),
+                                    "display")
+                forms.append(chooser)
         return panel(
             "Synthesis",
             "Choose a workflow. For a map of possible products, select <b>Reaction network</b>.",
-            [mode, hint, *controls],
+            [mode, hint, *forms],
             calculate,
             "Run synthesis",
         )
@@ -1145,43 +1239,43 @@ def dashboard(tab="Molecules"):
         if (Path.home() / ".octk/aizynthfinder/config.yml").is_file():
             modes.append(ai)
         kind = select("Reverse search", modes)
-        editor = w.VBox()
-        if (Path.home() / "ketcher-dev/dist/index.html").is_file():
-            draw = button("Draw target", "pencil")
-
-            def toggle_editor(_):
-                from ._retro_extras import _drawing
-
-                if len(editor.children) > 1:
-                    editor.children = (draw,)
-                    draw.description = "Draw target"
-                    return
-                try:
-                    view = _drawing(target)
-                except ImportError:
-                    view = w.HTML("Install anywidget in this kernel to draw targets.")
-                except OSError as exc:
-                    view = note("Could not start the editor: " + escape(str(exc)))
-                editor.children = (draw, view)
-                draw.description = "Close drawing"
-
-            draw.on_click(toggle_editor)
-            editor.children = (draw,)
+        editor = structure_picker(target)
+        editor.children[0].description = "Draw target"
         depth = field(w.IntSlider, "Depth", min=1, max=4, value=2)
         limit = field(w.IntSlider, "Node limit", min=5, max=100, value=30, step=5)
         stock = text("In stock · separate with ;", "CCO")
+        addition = text("Stock molecule")
+        append = button("Add to inventory", "plus")
+        error = w.HTML()
+        def add_stock(_):
+            from .naming import structure_name
+            try:
+                s = structure_name(addition.value.strip(), online=False)["smiles"]
+            except ValueError as exc:
+                error.value = escape(str(exc))
+                return
+            items = [v.strip() for v in stock.value.split(";") if v.strip()]
+            stock.value = "; ".join(dict.fromkeys([*items, s]))
+            error.value = ""
+        append.on_click(add_stock)
+        inventory = w.Accordion(children=[w.VBox([line(addition, append), error, structure_picker(addition)])],
+                                selected_index=None)
+        inventory.set_title(0, "Draw or recall a stock molecule")
         shared["retro_fields"] = (target, stock, kind)
         verify = check("Check forward reactions", True)
         strict = check("Require exact stereo", True)
         variants = check("Allow extra final stereo", False)
         variants.tooltip = "Allow a more specific final stereoisomer, never a conflicting configuration. Keep Require exact stereo on for strict intermediates."
         protect = check("Try protection", True)
+        avoid_minor = check("Skip disfavored steps", False)
+        exclude = text("Exclude templates · separate with ;", "")
+        exclude.placeholder = "e.g. esterification; ester aminolysis"
         only = check("Only from stock", False)
         carbon = check("Trace all target carbon to stock", False)
         assist = check("Use local AI suggestions · exact replay required")
         method = select("Search order", ["guided", "astar", "breadth"])
         ahead = field(w.IntSlider, "Forward levels", min=0, max=2, value=1)
-        strategy = line(method, ahead, carbon, assist)
+        strategy = w.VBox([line(method, ahead, carbon, assist), line(exclude, avoid_minor)])
         count = field(w.IntSlider, "Routes to show", min=1, max=15, value=5)
         drawings = check("Draw routes", True)
         presets = {
@@ -1198,6 +1292,11 @@ def dashboard(tab="Molecules"):
                 "C[C@@H]1[C@@H](C)[C@@H](C)C=C[C@H]1C", "C/C=C/C=C/C; C/C=C/C", 1
             ),
             "Close a ring from a diol": ("CC1(C)CCC(C)(C)c2ccccc21", "c1ccccc1; CC(C)(O)CCC(C)(C)O", 1),
+            "Share an intermediate": ("CCOC(C)=O", "CCBr", 3),
+            "Prepare the amine partner": ("CC(=O)NCC", "CCOC(C)=O; CCBr", 2),
+            "Mask before metal insertion": ("CC(O)CCCC=O", "O=CCCCBr; CC=O", 4),
+            "Retain a ketone": ("CC(=O)CCCCCO", "CC(=O)CCCCC(=O)OC", 3),
+            "Inspect a competing site": ("CC(C)c1cccc(Br)c1", "CC(C)c1ccccc1", 1),
             "Compare ester routes": ("CCOC(C)=O", "CC(=O)O; CCO; CCC(C)=O", 1),
         }
         preset = select("Example", list(presets))
@@ -1208,12 +1307,16 @@ def dashboard(tab="Molecules"):
             only.value = strict.value = protect.value = drawings.value = True
             method.value, ahead.value, carbon.value = "guided", 1, False
             variants.value = assist.value = False
+            avoid_minor.value, exclude.value = False, ""
+            if preset.value == "Prepare the amine partner":
+                ahead.value = 2
             if preset.value in ("Recover dienophile geometry", "Recover both alkene partners"):
                 ahead.value = 0
 
         load.on_click(load_example)
         examples = line(preset, load)
         switches = line(strict, variants, protect, only, drawings)
+        advanced = shell.details("Search limits & strategy", [limit, count, strategy])
 
         def calculate():
             name = compound(target)
@@ -1237,7 +1340,8 @@ def dashboard(tab="Molecules"):
             if kind.value == ai:
                 from ._retro_extras import _ai_routes
 
-                value = _ai_routes(Chem.MolToSmiles(molecule(name)), count.value)
+                inventory = [v.strip() for v in stock.value.split(";") if v.strip()]
+                value = _ai_routes(Chem.MolToSmiles(molecule(name)), count.value, inventory or None)
                 shared["result"] = ui.last_result = value
                 if value.empty:
                     return "No ZINC-complete proposal returned within the search budget."
@@ -1251,6 +1355,8 @@ def dashboard(tab="Molecules"):
                     search=method.value, forward_depth=ahead.value, carbon_stock=carbon.value,
                     ai_assist=assist.value,
                     allow_target_variants=variants.value,
+                    exclude=[rx.strip() for rx in exclude.value.split(";") if rx.strip()],
+                    avoid_minor=avoid_minor.value,
                 )
                 shared["result"] = ui.last_result = value
                 _show_tool_value("plan_retrosynthesis", value)
@@ -1281,7 +1387,9 @@ def dashboard(tab="Molecules"):
 
         def show_settings():
             compare = kind.value == "Compare routes"
-            visible(stock, kind.value not in ("One step", ai))
+            visible(stock, kind.value != "One step")
+            visible(inventory, kind.value != "One step")
+            visible(advanced, kind.value not in ("One step", skeletons))
             for control in (depth, limit):
                 visible(control, kind.value not in ("One step", ai, skeletons))
             for control in (examples, switches, strategy):
@@ -1298,9 +1406,10 @@ def dashboard(tab="Molecules"):
         frame = panel(
             "Retrosynthesis",
             "Choose <b>Skeletons and cuts</b> to compare carbon graphs, or <b>Compare routes</b> for forward-checked plans. Separate stock with semicolons. Carbon tracing requires stock. Set forward levels to 0 for reverse search alone.",
-            [kind, examples, target, editor, stock, depth, limit, count, switches, strategy, verify],
+            [kind, examples, target, editor, stock, inventory, depth, switches, advanced, verify],
             calculate,
             "Build tree",
+            routes=lambda: kind.value == "Compare routes" and drawings.value,
         )
         listen(kind, show_settings)
         def require_stock():
@@ -1313,11 +1422,23 @@ def dashboard(tab="Molecules"):
         return frame
 
     def spectra():
+        from ._spectra_workspace import _workbench
+
         def nmr_view(s, hydrogen):
             display(hydrogen_nmr(s) if hydrogen else carbon_nmr(s))
-            return predict_h_nmr(s) if hydrogen else predict_c_nmr(s)
+            if not hydrogen:
+                return predict_c_nmr(s)
+            from ._spectrum_plot import _plot_spectrum
+            from ._spectra_workspace import _figure_html
 
-        return analysis(
+            table = predict_h_nmr(s)
+            peaks = [(r.ppm, r.H, r.splitting) for r in table.dropna(subset=["ppm"]).itertuples()]
+            if peaks:
+                display(w.HTML("Illustrative shift midpoints only. Signals without shift estimates are omitted."
+                               + _figure_html(_plot_spectrum("1H", peaks))))
+            return table
+
+        prediction = analysis(
             "Spectroscopy",
             "Illustrative shifts and correlations, not measured spectra.",
             "CCOC(C)=O",
@@ -1340,6 +1461,7 @@ def dashboard(tab="Molecules"):
                 "Isotope pattern": isotope_pattern,
             },
         )
+        return _workbench(w, field, text, select, button, line, check, shared, ui, prediction)
 
     def stereo():
         def rs(s):
@@ -1563,8 +1685,12 @@ def dashboard(tab="Molecules"):
         restart()
         return w.VBox([topic, total, prompt, picture, choices, line(submit, next_q, reset), feedback])
 
-    def directory(course_mode=False):
-        chapter = select("Course topic", list(_course_topics))
+    def directory(course_mode=None):
+        lessons = _course_lessons.get(course_mode)
+        chapter = select("Course topic", list(lessons or _course_topics))
+        exercise = select("Example", [])
+        exercise.layout.width = "650px"
+        answer = w.HTML()
         options = {
             ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth"],
             ("predict_reaction","reagent"):list(_profiles),
@@ -1620,22 +1746,41 @@ def dashboard(tab="Molecules"):
 
         functions = {n: getattr(api, n) for n in _tool_examples}
 
+        def selected_function():
+            if lessons:
+                return lessons[chapter.value][exercise.index][0] if exercise.index is not None else None
+            return tool.value
+
         def populate(*_):
             editors.clear()
-            name = tool.value
+            name = selected_function()
             fields.children = ()
             description.value = example.value = ""
             if not name:
                 return
             fn = functions[name]
-            values = _tool_defaults(name, fn)
+            signature = inspect.signature(fn)
+            if lessons:
+                _, prompt, explanation, kwargs = lessons[chapter.value][exercise.index]
+                bound = signature.bind(**kwargs)
+                bound.apply_defaults()
+                values = bound.arguments
+                code = "import organic_chemistry_toolkit as octk\n" + f"octk.{name}(" + ", ".join(
+                    f"{key}={value!r}" for key, value in kwargs.items()
+                ) + ")"
+                answer.value = (
+                    "<details><summary>Check your reasoning · original example</summary>"
+                    f"<b>{escape(prompt)}</b><p>{escape(explanation)}</p></details>"
+                )
+            else:
+                values = _tool_defaults(name, fn)
+                code = _tool_examples[name][1]
             if course_mode and name == "course_reaction" and chapter.value.startswith("34"):
                 values["reaction"] = "thermal 4pi closure"
-            signature = inspect.signature(fn)
             help_text = escape(inspect.getdoc(fn) or "").replace("\n", "<br>")
             example.value = (
                 '<details><summary>Python example</summary><pre style="white-space:pre-wrap">'
-                + escape(_tool_examples[name][1])
+                + escape(code)
                 + "</pre></details>"
             )
             hints = []
@@ -1694,10 +1839,21 @@ def dashboard(tab="Molecules"):
                 )
             if name == "solve_spectra":
                 hints.append("Enter (ppm, splitting, H count) triples, carbon ppm and IR cm⁻¹. Clear unused lists. Try C8H10O with [(7.2,'m',5),(4.15,'exchange',1),(3.7,'t',2),(2.7,'t',2)]. Check scope for the assumed ring system.")
+                hints.append("Use formula None for a mixed shortlist. Cross-peaks use input order from 1, e.g. [('HSQC',1,1)]. For guided editing open Spectra → Compare unknowns.")
+            if name in ("solve_spectra", "ir_compare"):
+                hints.append("Only enter inspected absent patterns, e.g. ['terminal_alkene'] or ['aromatic'].")
+            if name == "predict_h_nmr":
+                hints.append(r"Uncheck equal_j. Try CC(=O)SC/C=C\O with couplings [(4,5,8),(5,6,6),(6,7,6)] for a resolved OH signal. Numbers are zero-based atom indices and J in Hz.")
             if name in ("predict_reaction", "generate_mechanism"):
                 hints.append(
                     "Changing reagent loads a matching example. Then edit the substrate, solvent and temperature (°C)."
                 )
+            if name in ("predict_reaction", "generate_mechanism", "reaction_outcomes"):
+                hints.append("Ketone reductions: try CCC(C)=O with enumerate_faces checked to compare Re and Si attack.")
+            if name in ("reaction_outcomes", "explain_product"):
+                hints.append("Aldol addition: enter CCC=O and second CC=O. Check enumerate_faces to compare syn and anti. For Claisen rearrangement try C=C(OCC)OC(C(C)C)C=C(C)C without a second input.")
+            if name == "generate_mechanism":
+                hints.append("Compare C=C(C)C with HBr and HBr/ROOR. A fishhook moves one electron. Try CC(C)C=C with HCl for a hydride shift.")
             description.value = (
                 "<div style='line-height:1.5'><b>"
                 + escape(name)
@@ -1734,6 +1890,8 @@ def dashboard(tab="Molecules"):
                     editors["substrate"].value = _profiles[key].example
                     if name == "generate_mechanism" and key == "Br2":
                         editors["substrate"].value = "OCCCC=C"
+                    if name == "generate_mechanism" and key == "NaCN":
+                        editors["substrate"].value = "C[C@@]12CCCC[C@H]1CC[C@@H]3[C@H]2O3"
                     if "second" in editors:
                         editors["second"].value = _partners.get(key, "")
                     editors["temperature"].value = ""
@@ -1756,9 +1914,23 @@ def dashboard(tab="Molecules"):
 
                 listen(editors["reaction"], set_pair)
                 set_pair()
-            fields.children = tuple(editors.values()) or (note("No inputs required."),)
+            widgets = []
+            for key, control in editors.items():
+                widgets.append(control)
+                if isinstance(control, w.Text) and key in {
+                    "name", "smiles", "substrate", "second", "target", "structure", "start",
+                    "reactant", "product", "molecule", "dienophile", "diene",
+                } and name not in ("dashboard", "pubchem_section"):
+                    widgets.append(structure_picker(control))
+            fields.children = tuple(widgets) or (note("No inputs required."),)
 
         def refresh():
+            if lessons:
+                cases = lessons[chapter.value]
+                exercise.options = [case[1] for case in cases]
+                exercise.index = 0
+                populate()
+                return
             if course_mode:
                 tool.options = _course_topics[chapter.value]
                 tool.index = 0
@@ -1784,7 +1956,7 @@ def dashboard(tab="Molecules"):
             examples.value = True
 
         def execute():
-            name = tool.value
+            name = selected_function()
             if not name:
                 raise ValueError("Clear the search and choose a function.")
             fn = functions[name]
@@ -1800,6 +1972,8 @@ def dashboard(tab="Molecules"):
             }
             if name == "pubchem_section" and isinstance(args["data"], str):
                 args["data"] = compound_data(args["data"])[1]
+            if lessons:
+                print(f"{course_mode} · {chapter.value} · {exercise.value}")
             print(name)
             if name in _quiz_topics and args["interactive"]:
                 value = practice(_quiz_topics[name], _syn_size(args["n"], "n", 1), args["seed"])
@@ -1828,17 +2002,32 @@ def dashboard(tab="Molecules"):
                 return route_message(value)
 
         listen(chapter, refresh)
-        listen(tool, populate)
+        listen(exercise if lessons else tool, populate)
         for item in (search, topic, examples):
             listen(item, refresh)
         clear.on_click(reset)
         reload.on_click(populate)
         refresh()
         if course_mode:
+            from ._course_hub import _course_hub
+            hub = _course_hub(w, course_mode, chapter, exercise if lessons else tool, open_practice)
+        if lessons:
+            form = panel(
+                course_mode,
+                "Choose a topic and an example. Predict the result, click <b>Run tool</b>, then open "
+                "<b>Check your reasoning</b>. Edit the inputs to experiment or restore the original example.",
+                [chapter, exercise, hub, description, fields, reload, answer, example],
+                execute,
+                "Run tool",
+            )
+            reload.on_click(lambda _: form.clear_previous())
+            listen(exercise, form.clear_previous)
+            return form
+        if course_mode:
             return panel(
                 "CHMC42",
                 "Choose a course topic, then a function. Run the example first, then change one input. Molecule fields accept plain SMILES. Use Practice → CHMC42 for a scored quiz.",
-                [chapter, tool, reload, description, fields, example],
+                [chapter, tool, hub, reload, description, fields, example],
                 execute,
                 "Run tool",
             )
@@ -1851,12 +2040,15 @@ def dashboard(tab="Molecules"):
             return editors
 
         shared["choose_function"] = choose_function
+        shared["function"] = tool
+        listen(tool, lambda: shell.visit(tool.value or "Tool index"))
         form = panel(
             "Tool index",
             "Search or choose a function. Edit its inputs, then click <b>Run tool</b>. Enter a SMILES or molecule name without quotes. Use @variable for existing notebook objects.",
             [line(search, topic), line(tool, reload), description, fields, example],
             execute,
             "Run tool",
+            routes=lambda: tool.value == "plan_retrosynthesis",
         )
         return w.VBox([form, line(examples, clear), table])
 
@@ -1883,7 +2075,7 @@ def dashboard(tab="Molecules"):
             except OSError as exc:
                 canvas = note("Could not start the editor: " + escape(str(exc)))
 
-        saved = select("Saved structures", [])
+        saved = shell.saved
         keep = button("Save structure", "plus")
         recall = button("Recall", "undo")
         remove = button("Remove", "trash")
@@ -1891,6 +2083,7 @@ def dashboard(tab="Molecules"):
             "Retrosynthesis · Target", "Retrosynthesis · Add to stock",
             "Synthesis · Starting material", "Synthesis · Second reactant", "Synthesis · Target",
             "Prediction · Substrate", "Prediction · Partner", "Puzzle · Structure",
+            "Spectroscopy · Add candidate",
         ])
         position = field(w.BoundedIntText, "Puzzle position (start = 1)", min=1, max=21, value=1)
         send = button("Send structure", "arrow-right", True)
@@ -1903,11 +2096,9 @@ def dashboard(tab="Molecules"):
             except ValueError:
                 preview.value = "Enter a complete structure."
                 return
-            image = Draw.MolsToGridImage([mol], molsPerRow=1, subImgSize=(300, 165), useSVG=True)
-            svg = getattr(image, "data", image)
             block = base64.b64encode(Chem.MolToMolBlock(mol).encode()).decode()
             preview.value = (
-                svg[svg.index("<svg"):] + f'<br><a download="structure.mol" '
+                _preview(active.value.strip(), 300) + f'<br><a download="structure.mol" '
                 f'href="data:chemical/x-mdl-molfile;base64,{block}">Download active structure (.mol)</a>'
             )
 
@@ -1915,8 +2106,7 @@ def dashboard(tab="Molecules"):
             try:
                 s = _syn_key(_structure_mol(active.value.strip()))
                 if action is keep:
-                    saved.options = list(dict.fromkeys([*saved.options, s]))
-                    saved.value = s
+                    use_structure(s)
                     message.value = "Saved in this dashboard."
                 elif action is load:
                     canvas.smiles = s
@@ -1933,6 +2123,9 @@ def dashboard(tab="Molecules"):
                         elif shared["synthesis_fields"][role].layout.display == "none":
                             mode.value = "Single reaction"
                         shared["synthesis_fields"][role].value = s
+                    elif tab_name == "Spectroscopy":
+                        tabs.selected_index = names.index(tab_name)
+                        shared["add_spectral_candidate"](s)
                     elif tab_name == "Retrosynthesis":
                         tabs.selected_index = names.index(tab_name)
                         target, stock, kind = shared["retro_fields"]
@@ -1986,6 +2179,11 @@ def dashboard(tab="Molecules"):
         listen(destination, lambda: visible(position, destination.value.startswith("Puzzle")))
         visible(position, False)
         listen(active, refresh)
+        def load_structure(s):
+            active.value = s
+            if not load.disabled:
+                edit(load)
+        shared["load_structure"] = load_structure
         refresh()
         frame = panel(
             "Workspace",
@@ -1999,6 +2197,29 @@ def dashboard(tab="Molecules"):
         listen(online, frame.clear_previous)
         return frame
 
+    def exams():
+        from ._exam import _study
+        def record():
+            shell.save()
+            if shell.current == "Home":
+                shell.visit("Home")
+        study = _study(w, line, select, text, button, field, visible,
+                       profile=shell.data["exam"], save=record)
+        shared["exam_course"] = study.course
+        return study
+
+    def open_practice(course):
+        shell.go("Exams")
+        selector = shared["exam_course"]
+        if not selector.disabled:
+            selector.value = course
+        elif selector.value != course:
+            shell.notice.value = "Finish the current session before switching exam courses."
+
+    def reactions():
+        from ._reaction_view import _reaction_view
+        return _reaction_view(w, shared, use_structure, send_to)
+
     factories = {
         "Molecules": molecules,
         "Synthesis": synth,
@@ -2009,8 +2230,14 @@ def dashboard(tab="Molecules"):
         "Laboratory": lab,
         "Practice": practice,
         "Tool index": directory,
-        "CHMC42": lambda: directory(True),
+        "CHMC42": lambda: directory("CHMC42"),
         "Workspace": workspace,
+        "CHMB41": lambda: directory("CHMB41"),
+        "CHMB42": lambda: directory("CHMB42"),
+        "Exams": exams,
+        "Home": lambda: shell.home(),
+        "Favorites": lambda: shell.home(),
+        "Reactions": reactions,
     }
     names = list(factories)
     short = [
@@ -2025,6 +2252,10 @@ def dashboard(tab="Molecules"):
         "Index",
         "CHMC42",
         "Draw",
+        "CHMB41",
+        "CHMB42",
+        "Exams",
+        "Home", "Favorites", "Reactions",
     ]
     aliases = {label.casefold(): i for labels in (names, short) for i, label in enumerate(labels)}
     aliases.update({"network": 1, "reaction network": 1, "tools": 8, "all tools": 8})
@@ -2041,50 +2272,30 @@ def dashboard(tab="Molecules"):
     for i, label in enumerate(short):
         tabs.set_title(i, label)
     tabs.selected_index = aliases[tab.casefold()]
-    title = w.HTML()
+    shell = _Shell(w, tabs, names, {r.function: r for r in tool_index().itertuples()},
+                   shared, button, line)
+    ui = shell.ui
+    def remember_structures(change):
+        shell.data["structures"] = list(change.new)
+        shell.save()
+    shell.saved.observe(remember_structures, "options")
+
+    def result_callback(value):
+        shared["result"] = ui.last_result = value
+    shared.update(result_callback=result_callback, structure_picker=structure_picker,
+                  send_to=send_to, open_practice=open_practice)
 
     def open_tab():
         i = tabs.selected_index
         if i is None:
             return
         name = names[i]
-        title.value = f'<div style="background:#12364a;color:white;padding:13px 16px;border-left:5px solid #29b69e"><small>ORGANIC CHEMISTRY TOOLKIT &nbsp; / &nbsp; {__version__}</small><div style="font-size:19px;font-weight:600">{escape(name)}</div></div>'
         host = tabs.children[i]
-        if not host.children:
+        if not host.children and name not in ("Home", "Favorites"):
             host.children = (factories[name](),)
+        shell.visit((shared["function"].value or name) if name == "Tool index" else name)
 
     tabs.observe(lambda change: open_tab(), names="selected_index")
-
-    def shortcut(label, icon, function):
-        control = button(label, icon, primary=True)
-        control.tooltip = function
-
-        def jump(_):
-            tabs.selected_index = names.index("Tool index")
-            shared["choose_function"](function)
-
-        control.on_click(jump)
-        return control
-
-    workspace_button = button("Draw & name", "pencil", True)
-    workspace_button.on_click(lambda _: setattr(tabs, "selected_index", names.index("Workspace")))
-    shortcuts = line(
-        workspace_button,
-        shortcut("Plan routes", "sitemap", "plan_retrosynthesis"),
-        shortcut("Solve puzzle", "puzzle-piece", "solve_synthesis_puzzle"),
-        shortcut("Predict reaction", "flask", "predict_reaction"),
-        shortcut("Generate mechanism", "exchange", "generate_mechanism"),
-        shortcut("Solve spectra", "line-chart", "solve_spectra"),
-    )
-    ui = w.VBox(
-        [
-            w.VBox([title, shortcuts]),
-            tabs,
-            note(
-                "Index → Function → Run tool opens every toolkit function. Use SMILES offline. Names and numeric PubChem CIDs need internet access. Export saves the last run in the kernel folder."
-            ),
-        ]
-    )
 
     ui.last_result = None
     open_tab()

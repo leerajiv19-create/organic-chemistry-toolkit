@@ -1,0 +1,58 @@
+reference,metric,input,expected,actual,status
+S191 19.3,guided,"('CC(C)C1=CCCCC1', [('alkene bromohydrin formation', None)])",CC(C)[C@]1(O)[C@H](Br)CCCC1,"['CC(C)[C@@]1(Br)CCCC[C@H]1O', 'CC(C)[C@@]1(O)CCCC[C@H]1Br', 'CC(C)[C@]1(Br)CCCC[C@@H]1O', 'CC(C)[C@]1(O)CCCC[C@@H]1Br']",match
+S191 19.3,guided,"('C1=CCCCCC1', [('alkene bromohydrin formation', None)])",O[C@H]1[C@H](Br)CCCCC1,"['O[C@@H]1CCCCC[C@H]1Br', 'O[C@H]1CCCCC[C@@H]1Br']",match
+S192 19.4,guided,"('C1=CC=CC1', [('epoxidation', None)])",C1=C[C@H]2O[C@H]2C1,"['C1=C[C@@H]2O[C@@H]2C1', 'C1=C[C@H]2O[C@H]2C1']",match
+S193 19.5,candidate,"('N1CC=C(c2cc(C(F)(F)F)c(Cl)cc2)CC1', 'HBr', None)",N1CCC(Br)(c2cc(C(F)(F)F)c(Cl)cc2)CC1,"['FC(F)(F)c1cc(C2(Br)CCNCC2)ccc1Cl', 'FC(F)(F)c1cc(C2CCNCC2Br)ccc1Cl']",match
+S193 19.5,candidate,"('N1CCC(Br)(c2cc(C(F)(F)F)c(Cl)cc2)CC1', 'H2O', None)",N1CCC(O)(c2cc(C(F)(F)F)c(Cl)cc2)CC1,"['FC(F)(F)c1cc(C2=CCNCC2)ccc1Cl', 'OC1(c2ccc(Cl)c(C(F)(F)F)c2)CCNCC1']",match
+S194 19.6,candidate,"('C1=CCCC1', 'Br2', None)",Br[C@H]1[C@H](Br)CCC1,"['Br[C@@H]1CCC[C@H]1Br', 'Br[C@H]1CCC[C@@H]1Br']",match
+S194 19.7,connectivity,"('CC(C)=CCCC(C)O', 'Br2', None)",CC1(C)OC(C)CCC1Br,"['CC(O)CCC(Br)C(C)(C)Br', 'CC1CCC(Br)C(C)(C)O1']",match
+S194 19.7,candidate,"('CC(C)=CCCC(C)O', 'Br2', None)",CC1(C)O[C@H](C)CC[C@H]1Br,"['CC(O)CC[C@@H](Br)C(C)(C)Br', 'CC(O)CC[C@H](Br)C(C)(C)Br', 'CC1CCC(Br)C(C)(C)O1']",review
+S195 19.8,candidate,"('C=C(C)c1ccc2ccccc2c1', 'H2O/H+', None)",CC(C)(O)c1ccc2ccccc2c1,"['CC(C)(O)c1ccc2ccccc2c1', 'CC(CO)c1ccc2ccccc2c1']",match
+S195 19.8,connectivity,"('C=C(C)c1ccc2ccccc2c1', 'BH3', None)",OCC(C)c1ccc2ccccc2c1,['CC(CO)c1ccc2ccccc2c1'],match
+S195 19.8,candidate,"('CC/C=C/CC', 'OsO4', None)",CC[C@H](O)[C@@H](O)CC,"['CC[C@@H](O)[C@H](O)CC', 'CC[C@H](O)[C@@H](O)CC']",match
+S195 19.8,candidate,"('CC/C=C\\CC', 'OsO4', None)",CC[C@H](O)[C@H](O)CC,['CC[C@@H](O)[C@@H](O)CC'],match
+S197 20.1,tautomer inclusion,CC1=CCC(=O)O1,Cc1ccc(O)o1,"['CC1=CCC(=O)O1', 'Cc1ccc(O)o1']",match
+S197 20.1,tautomer inclusion,O=C1C=CC(=O)[C@H]2C=CC=C[C@@H]12,Oc1ccc(O)c2ccccc12,"['O=C1C=CC(=O)C2=C1C=CCC2', 'O=C1C=CC(=O)C2=C1CC=CC2', 'O=C1C=CC(=O)C2=CCCC=C12', 'O=C1C=CC(=O)C2C=CC=CC12', 'O=C1C=CC(=O)C2C=CCC=C12', 'O=C1C=CC(=O)C2CC=CC=C12', 'O=C1C=CC(O)=C2C=CC=CC12', 'O=C1C=CC(O)=C2C=CCC=C12', 'O=C1C=CC(O)=C2CC=CC=C12', 'O=C1CC=C(O)c2ccccc21', 'O=C1CCC(=O)c2ccccc21', 'Oc1ccc(O)c2ccccc12']",match
+S197 20.1,tautomer inclusion,O=C1C=CC(=O)[C@H]2C=CC=C[C@@H]12,O=C1C=CC(O)=C2C=CC=CC12,"['O=C1C=CC(=O)C2=C1C=CCC2', 'O=C1C=CC(=O)C2=C1CC=CC2', 'O=C1C=CC(=O)C2=CCCC=C12', 'O=C1C=CC(=O)C2C=CC=CC12', 'O=C1C=CC(=O)C2C=CCC=C12', 'O=C1C=CC(=O)C2CC=CC=C12', 'O=C1C=CC(O)=C2C=CC=CC12', 'O=C1C=CC(O)=C2C=CCC=C12', 'O=C1C=CC(O)=C2CC=CC=C12', 'O=C1CC=C(O)c2ccccc21', 'O=C1CCC(=O)c2ccccc21', 'Oc1ccc(O)c2ccccc12']",match
+S198 20.2,tautomer inclusion,O=C1CCCCC1,OC1=CCCCC1,"['O=C1CCCCC1', 'OC1=CCCCC1']",match
+S198 20.2,tautomer inclusion,CCOC(=O)C1CCCCC1=O,CCOC(=O)C1=C(O)CCCC1,"['CCOC(=O)C1=C(O)CCCC1', 'CCOC(=O)C1CCCC=C1O', 'CCOC(=O)C1CCCCC1=O', 'CCOC(O)=C1CCCC=C1O', 'CCOC(O)=C1CCCCC1=O']",match
+S199 20.3,integrals,O=C1C=Cc2c(OC)ccc3c(OC)ccc1c23,"[1, 1, 1, 1, 1, 1, 3, 3]","[1, 1, 1, 1, 1, 1, 3, 3]",match
+S200 20.4,candidate,"('CC12CCC3(OCCO3)CC1=CCCC2', 'H2O/H+', None)",CC12CCC(=O)CC1=CCCC2,"['CC12CCCC(O)C1CC1(CC2)OCCO1', 'CC12CCCC=C1CC(=O)CC2', 'CC12CCCCC1(O)CC1(CC2)OCCO1', 'CC12CCCCC1=CC(=O)CC2']",match
+S200 20.4,candidate,"('CC12CCC3(OCCO3)CC1=CCCC2', 'H2O/H+', None)",CC12CCC(=O)C=C1CCCC2,"['CC12CCCC(O)C1CC1(CC2)OCCO1', 'CC12CCCC=C1CC(=O)CC2', 'CC12CCCCC1(O)CC1(CC2)OCCO1', 'CC12CCCCC1=CC(=O)CC2']",match
+S200 20.4,tautomer inclusion,CC12CCC(=O)CC1=CCCC2,CC12CCC(=O)C=C1CCCC2,"['CC12CC=C(O)C=C1CCCC2', 'CC12CC=C(O)CC1=CCCC2', 'CC12CCCC=C1C=C(O)CC2', 'CC12CCCC=C1CC(=O)CC2', 'CC12CCCCC1=CC(=O)CC2']",match
+S200 20.4,guided,"('O=C(c1ccccc1)C1CCCC1', [('ketone alpha bromination', None)])",O=C(c1ccccc1)C1(Br)CCCC1,['O=C(c1ccccc1)C1(Br)CCCC1'],match
+S201 20.5,guided,"('O=C1CCCCC1', [('ketone alpha bromination', None)])",O=C1C(Br)CCCC1,['O=C1CCCCC1Br'],match
+S202 20.6,tautomer inclusion,CC(=O)CC(=O)OCC,CC(O)=CC(=O)OCC,"['C=C(O)C=C(O)OCC', 'C=C(O)CC(=O)OCC', 'CCOC(=O)C=C(C)O', 'CCOC(=O)CC(C)=O', 'CCOC(O)=CC(C)=O']",match
+S202 20.6,tautomer inclusion,CC(=O)CC(=O)OCC,CC(=O)C=C(O)OCC,"['C=C(O)C=C(O)OCC', 'C=C(O)CC(=O)OCC', 'CCOC(=O)C=C(C)O', 'CCOC(=O)CC(C)=O', 'CCOC(O)=CC(C)=O']",match
+S202 20.6,tautomer inclusion,CC1(C)OC(=O)CC(=O)O1,CC1(C)OC(O)=CC(=O)O1,"['CC1(C)OC(=O)C=C(O)O1', 'CC1(C)OC(=O)CC(=O)O1']",match
+S203 20.7,balanced,"(['O=NC1(C(=O)O)CCCCC1'], ['ON=C1CCCCC1', 'O=C=O'])",True,True,match
+S204 20.8,chair,CC(C)(O)[C@H]1CC[C@@H](C=O)CC1,"['equatorial', 'axial']","['equatorial', 'axial']",match
+S204 20.8,chair,CC(C)(O)[C@H]1CC[C@H](C=O)CC1,"['equatorial', 'equatorial']","['equatorial', 'equatorial']",match
+S207 21.1,aromatic atoms,O=C(O)c1cc2c([nH]1)-c1c(C(=O)O)cc(C(=O)O)cc1C(=O)C2=O,"[3, 4, 5, 6, 7, 8, 9, 13, 14, 18, 19]","[3, 4, 5, 6, 7, 8, 9, 13, 14, 18, 19]",match
+S209 21.2,candidate,"('O=C(O)c1ccccc1', 'HNO3/H2SO4', None)",O=C(O)c1cccc([N+](=O)[O-])c1,"['O=C(O)c1ccc([N+](=O)[O-])cc1', 'O=C(O)c1cccc([N+](=O)[O-])c1', 'O=C(O)c1ccccc1[N+](=O)[O-]']",match
+S209 21.2,candidate,"('CC1(C)CCC(C)(C)c2ccccc21', 'HNO3/H2SO4', None)",CC1(C)CCC(C)(C)c2cc([N+](=O)[O-])ccc21,"['CC1(C)CCC(C)(C)c2c([N+](=O)[O-])cccc21', 'CC1(C)CCC(C)(C)c2cc([N+](=O)[O-])ccc21']",match
+S209 21.2,candidate,"('CC(=O)Nc1ccc(C)cc1', 'HNO3/H2SO4', None)",CC(=O)Nc1ccc(C)cc1[N+](=O)[O-],"['CC(=O)Nc1ccc(C)c([N+](=O)[O-])c1', 'CC(=O)Nc1ccc(C)cc1[N+](=O)[O-]']",match
+S209 21.2,candidate,"('CC1(C)Cc2ccccc2O1', 'HNO3/H2SO4', None)",CC1(C)Cc2cc([N+](=O)[O-])ccc2O1,"['CC1(C)Cc2c(cccc2[N+](=O)[O-])O1', 'CC1(C)Cc2cc([N+](=O)[O-])ccc2O1', 'CC1(C)Cc2ccc([N+](=O)[O-])cc2O1', 'CC1(C)Cc2cccc([N+](=O)[O-])c2O1']",match
+S210 21.3,candidate,"('Cc1ccccc1', 'HNO3/H2SO4', None)",Cc1ccccc1[N+](=O)[O-],"['Cc1ccc([N+](=O)[O-])cc1', 'Cc1cccc([N+](=O)[O-])c1', 'Cc1ccccc1[N+](=O)[O-]']",match
+S210 21.3,candidate,"('Cc1ccccc1', 'HNO3/H2SO4', None)",Cc1cccc([N+](=O)[O-])c1,"['Cc1ccc([N+](=O)[O-])cc1', 'Cc1cccc([N+](=O)[O-])c1', 'Cc1ccccc1[N+](=O)[O-]']",match
+S210 21.3,candidate,"('Cc1ccccc1', 'HNO3/H2SO4', None)",Cc1ccc([N+](=O)[O-])cc1,"['Cc1ccc([N+](=O)[O-])cc1', 'Cc1cccc([N+](=O)[O-])c1', 'Cc1ccccc1[N+](=O)[O-]']",match
+S211 21.4,guided,"('Oc1ccccc1', [('aromatic nitration', None)])",Oc1ccc([N+](=O)[O-])cc1,"['O=[N+]([O-])c1ccc(O)cc1', 'O=[N+]([O-])c1cccc(O)c1', 'O=[N+]([O-])c1ccccc1O']",match
+S211 21.4,guided,"('Oc1ccc([N+](=O)[O-])cc1', [('aromatic bromination', None)])",Oc1ccc([N+](=O)[O-])cc1Br,"['O=[N+]([O-])c1ccc(O)c(Br)c1', 'O=[N+]([O-])c1ccc(O)cc1Br']",match
+S212 21.5,integrals,O=[N+]([O-])c1ccc(-c2ccc([N+](=O)[O-])cc2)cc1,"[4, 4]","[4, 4]",match
+S212 21.5,integrals,Clc1c(Cl)cc([N+](=O)[O-])cc1,"[1, 1, 1]","[1, 1, 1]",match
+S212 21.5,integrals,Fc1ccc([N+](=O)[O-])cc1,"[2, 2]","[2, 2]",match
+S214 21.6,guided,"('c1ccccc1', [('Friedel-Crafts acylation', 'CC(C)(C)C(=O)Cl')])",CC(C)(C)C(=O)c1ccccc1,['CC(C)(C)C(=O)c1ccccc1'],match
+S214 21.6,guided,"('CC(C)(C)c1ccccc1', [('Friedel-Crafts acylation', 'CC(C)(C)C(=O)Cl')])",CC(C)(C)C(=O)c1ccc(C(C)(C)C)cc1,"['CC(C)(C)C(=O)c1ccc(C(C)(C)C)cc1', 'CC(C)(C)C(=O)c1cccc(C(C)(C)C)c1', 'CC(C)(C)C(=O)c1ccccc1C(C)(C)C']",match
+S215 21.7,candidate,"('N1CCc2ccccc21', 'HNO3/H2SO4', None)",N1CCc2cc([N+](=O)[O-])ccc21,"['O=[N+]([O-])c1ccc2c(c1)CCN2', 'O=[N+]([O-])c1ccc2c(c1)NCC2', 'O=[N+]([O-])c1cccc2c1CCN2', 'O=[N+]([O-])c1cccc2c1NCC2']",match
+S215 21.7,formula,N1CCc2cc([N+](=O)[O-])ccc21,C8H8N2O2,C8H8N2O2,match
+S215 21.7,integrals,N1CCc2cc([N+](=O)[O-])ccc21,"[1, 1, 1, 1, 2, 2]","[1, 1, 1, 1, 2, 2]",match
+S215 21.7,H range,"('N1CCc2cc([N+](=O)[O-])ccc21', 1, 3.68)",True,True,match
+S215 21.7,splitting,"('N1CCc2cc([N+](=O)[O-])ccc21', 1)",t,t,match
+S215 21.7,splitting,"('N1CCc2cc([N+](=O)[O-])ccc21', 2)",t,t,match
+S216 21.8,guided,"('COc1cc2c(cc1)C(C)(C)CC2', [('aromatic bromination', None)])",COc1cc2c(cc1Br)C(C)(C)CC2,"['COc1cc(Br)c2c(c1)CCC2(C)C', 'COc1cc2c(cc1Br)C(C)(C)CC2', 'COc1ccc2c(c1Br)CCC2(C)C']",match
+S216 21.8,guided,"('COc1cccc2c1C(C)(C)CC2', [('aromatic bromination', None)])",COc1c(Br)ccc2c1C(C)(C)CC2,"['COc1c(Br)ccc2c1C(C)(C)CC2', 'COc1cc(Br)cc2c1C(C)(C)CC2', 'COc1ccc(Br)c2c1C(C)(C)CC2']",match
+S216 21.8,guided,"('COc1cccc2c1C(C)(C)CC2', [('aromatic bromination', None)])",COc1ccc(Br)c2c1C(C)(C)CC2,"['COc1c(Br)ccc2c1C(C)(C)CC2', 'COc1cc(Br)cc2c1C(C)(C)CC2', 'COc1ccc(Br)c2c1C(C)(C)CC2']",match
+S218 21.9,balanced,"(['O=C1C(Br)=CC(Br)(Br)C=C1Br', 'CN(C)c1cccc(C(F)(F)F)c1'], ['Oc1c(Br)cc(Br)cc1Br', 'CN(C)c1ccc(Br)c(C(F)(F)F)c1'])",True,True,match
+S219 21.10,guided,"('c1ccccc1', [('Friedel-Crafts acetylation', None), ('aromatic nitration', None), ('aromatic nitro reduction', None)])",CC(=O)c1cccc(N)c1,"['CC(=O)c1ccc(N)cc1', 'CC(=O)c1cccc(N)c1', 'CC(=O)c1ccccc1N']",match
+S219 21.10,guided,"('c1ccccc1', [('aromatic bromination', None), ('aromatic nitration', None)])",Brc1ccc([N+](=O)[O-])cc1,"['O=[N+]([O-])c1ccc(Br)cc1', 'O=[N+]([O-])c1cccc(Br)c1', 'O=[N+]([O-])c1ccccc1Br']",match
+S219 21.10,guided,"('c1ccccc1', [('Friedel-Crafts propionylation', None), ('aromatic bromination', None), ('Clemmensen reduction', None)])",CCCc1cccc(Br)c1,"['CCCc1ccc(Br)cc1', 'CCCc1cccc(Br)c1', 'CCCc1ccccc1Br']",match

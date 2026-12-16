@@ -1,0 +1,82 @@
+reference,metric,input,expected,actual,status
+S53 7.1,conjugated spans,CC(C)=CC(C)(C)C(=O)C=C(C)C,[4],image only,unsupported
+S53 7.1,conjugated spans,CN1C=C(C(=O)OCC)CCC1,[6],image only,unsupported
+S53 7.1,conjugated spans,CN1CC(C(=O)OCC)=CCC1,[5],image only,unsupported
+S53 7.1,conjugated spans,CN1CC(C(=O)OCC)C=CC1,[3],image only,unsupported
+S54 7.2,conjugated spans,c1cc2cccn2cc1,[9],image only,unsupported
+S54 7.2,conjugated spans,O=c1cccco1,[7],image only,unsupported
+S55 7.3,resonance count,NC(=[NH2+])N,3,3,match
+S55 7.3,conjugated spans,c1ccc2ccccc2c1,[10],image only,unsupported
+S56 7.4,resonance count,[O-][N+]#N,2,2,match
+S57 7.5,aromaticity,c1cc2cccn2cc1,aromatic,unresolved,review
+S57 7.5,aromaticity,O=c1cccco1,aromatic,aromatic,match
+S58 7.6,aromaticity,c1ccc2[nH]ccc2c1,aromatic,unresolved,review
+S58 7.6,aromaticity,c1ccc2cccc-2cc1,aromatic,unresolved,review
+S58 7.6,aromaticity,Nc1ncnc2[nH]cnc12,aromatic,unresolved,review
+S60 7.7,aromaticity,C1=CC=CC=CC=C1,nonaromatic,nonaromatic,match
+S60 7.7,aromaticity,[CH-]1C=CC=C[CH-]C=C1,aromatic,unresolved,review
+S61 7.8,connectivity,"('c1ccc2c(c1)CC=C2', 'Br2', None)",c1ccc2c(c1)CC(Br)C2Br,['BrC1Cc2ccccc2C1Br'],match
+S61 7.9,groups,CC(O)O,['Geminal diol'],['Alcohol'],review
+S61 7.9,conjugated spans,CN(C)C=O,[3],image only,unsupported
+S63 8.2,dominant,"('O=C(O)c1ccccc1', 7)",O=C([O-])c1ccccc1,O=C([O-])c1ccccc1,match
+S64 8.3,dominant,"('Oc1ccc(C(=O)O)cc1', 7)",Oc1ccc(C(=O)[O-])cc1,O=C([O-])c1ccc(O)cc1,match
+S64 8.3,dominant,"('Oc1ccc(C(=O)O)cc1', 12)",[O-]c1ccc(C(=O)[O-])cc1,O=C([O-])c1ccc([O-])cc1,match
+S65 8.4,base sites,N1CCCCC1,[0],[0],match
+S65 8.4,base sites,C#CC(O)N1C=NCCC1,[6],[4],review
+S66 8.5,acid order,"['CC(=O)O', 'Oc1ccccc1']",True,True,match
+S67 8.6,tautomer inclusion,O=c1cccc[nH]1,Oc1ccccn1,image only,unsupported
+S68 8.7,carbon signals,[NH2+]=C1Nc2ccccc2N1,4,4,match
+S68 8.7,carbon signals,O=C1C=C([O-])CC(C)(C)C1,5,7,review
+S69 8.8,acid order,"['Oc1ccc([N+](=O)[O-])cc1[N+](=O)[O-]', 'Oc1ccc([N+](=O)[O-])cc1', 'Oc1cccc(Cl)c1', 'Oc1ccccc1', 'Oc1c(C)cc(C)c(C)c1']",True,False,review
+S70 8.9,dominant,"('NC(CS)C(=O)O', 1, {0: 10.8, 3: 8.3, 6: 1.8})",[NH3+]C(CS)C(=O)O,[NH3+]C(CS)C(=O)O,match
+S70 8.9,dominant,"('NC(CS)C(=O)O', 7, {0: 10.8, 3: 8.3, 6: 1.8})",[NH3+]C(CS)C(=O)[O-],[NH3+]C(CS)C(=O)[O-],match
+S70 8.9,dominant,"('NC(CS)C(=O)O', 14, {0: 10.8, 3: 8.3, 6: 1.8})",NC(C[S-])C(=O)[O-],NC(C[S-])C(=O)[O-],match
+S71 8.10,blocked,"('O=CCCCO', 'Grignard', 'C[Mg]Br')",True,True,match
+S71 8.10,blocked,"('OCCCBr', 'Mg/ether', None)",True,True,match
+S72 8.11,acid order,"['CC(C)C(=O)O', 'CCCCO', 'C#Cc1ccccc1', 'CC(C)NC(C)C']",True,True,match
+S76 9.2,candidate,"('O=C1CCC1', 'Grignard', 'C=C[Mg]Br')",C=CC1(O)CCC1,['C=CC1(O)CCC1'],match
+S76 9.2,candidate,"('O=C(c1ccccc1)c1ccccc1', 'Grignard', 'Br[Mg]C#Cc1ccccc1')",OC(C#Cc1ccccc1)(c1ccccc1)c1ccccc1,['OC(C#Cc1ccccc1)(c1ccccc1)c1ccccc1'],match
+S77 9.3,candidate,"('O=C(c1cncnc1)c1ccccc1Cl', 'Grignard', 'Br[Mg]c1ccc(Cl)cc1')",OC(c1cncnc1)(c1ccccc1Cl)c1ccc(Cl)cc1,['OC(c1ccc(Cl)cc1)(c1cncnc1)c1ccccc1Cl'],match
+S78 9.4,guided,"('CCCCCC=O', [('Grignard addition', 'C[Mg]Br'), ('Jones secondary alcohol oxidation', None)])",CCCCCC(C)=O,['CCCCCC(C)=O'],match
+S78 9.4,guided,"('CC=O', [('Grignard addition', 'CCCCC[Mg]Br'), ('Jones secondary alcohol oxidation', None)])",CCCCCC(C)=O,['CCCCCC(C)=O'],match
+S79 9.5,candidate,"('O=C(CCN1CCCC1)c1ccccc1', 'Grignard', 'Br[Mg]C1CCCCC1')",OC(CCN1CCCC1)(C1CCCCC1)c1ccccc1,['OC(CCN1CCCC1)(c1ccccc1)C1CCCCC1'],match
+S80 9.6,blocked,"('C#CCC(=O)CCC', 'Grignard', 'C[Mg]Br')",True,True,match
+S80 9.6,candidate,"('C#CCC(=O)CCC', 'Grignard', 'C[Mg]Br')",C#CCC(O)(C)CCC,[],review
+S81 9.7,hybridization,C=C(Br)c1ccccc1,"['SP2', 'SP2', 'SP3', 'SP2', 'SP2', 'SP2', 'SP2', 'SP2', 'SP2']","['SP2', 'SP2', 'SP3', 'SP2', 'SP2', 'SP2', 'SP2', 'SP2', 'SP2']",match
+S81 9.7,hybridization,CCC(C)(Br)CC,"['SP3', 'SP3', 'SP3', 'SP3', 'SP3', 'SP3', 'SP3']","['SP3', 'SP3', 'SP3', 'SP3', 'SP3', 'SP3', 'SP3']",match
+S82 9.8,guided,"('BrC1CCCC1', [('Grignard formation', None), ('Grignard carboxylation', None)])",O=C(O)C1CCCC1,['O=C(O)C1CCCC1'],match
+S82 9.8,guided,"('O=Cc1ccccc1', [('Grignard addition', 'CC[Mg]I'), ('Jones secondary alcohol oxidation', None)])",CCC(=O)c1ccccc1,['CCC(=O)c1ccccc1'],match
+S84 10.2,dominant,"('CC(=O)O', 10)",CC(=O)[O-],CC(=O)[O-],match
+S85 10.3,guided,"('CC(=O)Oc1ccccc1', [('transesterification', 'CCCO')])",CCCOC(C)=O,[],review
+S85 10.3,guided,"('CCCOC(C)=O', [('ester aminolysis', 'NC1CCCCC1')])",CC(=O)NC1CCCCC1,['CC(=O)NC1CCCCC1'],match
+S86 10.4,groups,CC(C)C1COC(=O)N1,['Carbamate'],"['Amide', 'Ester']",review
+S87 10.5,dominant,"('CC(N)C(=O)OCC', 1)",CC([NH3+])C(=O)OCC,CCOC(=O)C(C)[NH3+],match
+S88 10.6,guided,"('COC(=O)CCC(=O)O', [('esterification', 'CO')])",COC(=O)CCC(=O)OC,['COC(=O)CCC(=O)OC'],match
+S89 10.7,guided,"('CN1CCCC1=O', [('lactam hydrolysis', None)])",CNCCCC(=O)O,['CNCCCC(=O)O'],match
+S90 10.8,candidate,"('O=C1OCCCC1', 'Grignard', 'C[Mg]I')",OCCCCC(C)(C)O,[],review
+S91 10.9,dominant,"('CC(=O)Nc1ccccc1O', 12)",CC(=O)Nc1ccccc1[O-],CC(=O)Nc1ccccc1[O-],match
+S91 10.9,dominant,"('CC(=O)Oc1ccccc1N', 1)",CC(=O)Oc1ccccc1[NH3+],CC(=O)Oc1ccccc1[NH3+],match
+S92 10.10,guided,"('O=C(O)c1ccc([N+](=O)[O-])cc1', [('acid chloride formation', None), ('acid chloride aminolysis', 'Cc1cccc(C)c1N')])",Cc1cccc(C)c1NC(=O)c1ccc([N+](=O)[O-])cc1,['Cc1cccc(C)c1NC(=O)c1ccc([N+](=O)[O-])cc1'],match
+S93 10.11,balanced,"(['CCCC(=O)C(Br)(Br)Br', '[OH-]'], ['CCCC(=O)[O-]', 'BrC(Br)Br'])",True,True,match
+S94 10.12,nominal mass,OCC1(CO)CC1,134,102,review
+S94 10.12,nominal mass,OCC1(COC(=O)c2ccccc2)CC1,206,206,match
+S96 11.2,guided,"('COC1(OC)CCCCC1', [('dimethyl acetal hydrolysis', None)])",O=C1CCCCC1,[],review
+S97 11.3,electrophile,C=[N+]1CCCC1,[0],[0],match
+S98 11.4,guided,"('COC(OC)CC1(CCC2OCCO2)SCCCS1', [('dimethyl acetal hydrolysis', None)])",O=CCC1(CCC2OCCO2)SCCCS1,['O=CCC1(CCC2OCCO2)SCCCS1'],match
+S99 11.5,blocked,"('CC(=O)CCCBr', 'Mg/ether', None)",True,True,match
+S99 11.6,groups,C=NCC#N,"['Imine', 'Nitrile']",['Nitrile'],review
+S101 11.7,guided,"('CCC=O', [('dithiane formation', None)])",CCC1SCCCS1,['CCC1SCCCS1'],match
+S102 11.8,groups,Nc1ccc(S(=O)(=O)c2ccc(N)cc2)cc1,"['Amine', 'Sulfone']","['Amine', 'Aromatic ring']",review
+S103 11.9,balanced,"(['O=Cc1ccccc1', 'N'], ['O', 'N=Cc1ccccc1'])",True,True,match
+S104 11.10,groups,CC(C)N,['Amine'],['Amine'],match
+S104 11.10,groups,CC(C)N=Cc1ccccc1,['Imine'],['Aromatic ring'],review
+S104 11.10,groups,CC(C)NC(=O)c1ccccc1,['Amide'],"['Amide', 'Aromatic ring']",match
+S104 11.10,groups,CC(C)N(Cc1ccccc1)C=Cc1ccccc1,['Enamine'],"['Alkene', 'Amine', 'Aromatic ring']",review
+S105 11.11,groups,CNC1CCC2(CC1)OCC(C)(C)CO2,"['Acetal', 'Amine']","['Acetal', 'Amine']",match
+S107 12.1,resonance count,CC(=[OH+])OC,2,2,match
+S107 12.1,resonance count,CC(=O)[OH+]C,1,1,match
+S108 12.2,balanced,"(['O=C(C#Cc1ccccc1)c1ccccc1', 'O'], ['O=C(O)c1ccccc1', 'C#Cc1ccccc1'])",True,True,match
+S109 12.3,guided,"('O=C1CCCC1', [('cyanohydrin formation', None)])",N#CC1(O)CCCC1,['N#CC1(O)CCCC1'],match
+S109 12.3,arrows,"('O=C1CCCC1.[C-]#N', 'carbonyl addition')","[(6, 1, 2), ((1, 0), 0, 2)]","[(6, 1, 2), ((1, 0), 0, 2)]",match
+S110 12.4,nucleophile,P(c1ccccc1)(c1ccccc1)c1ccccc1,[0],[0],match
+S111 12.5,guided,"('OCC(C)(C)CC(=O)O', [('gamma lactonization', None)])",O=C1OCC(C)(C)C1,['CC1(C)COC(=O)C1'],match

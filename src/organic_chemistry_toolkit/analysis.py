@@ -373,8 +373,8 @@ def mass_spec(name, *, fragments=False):
                         "for neutral unlabelled CHNO/halogen molecules. No rearrangement or secondary cuts."}
 
 
-def conjugation(name):
-    """Highlight conjugated bonds and atoms in a molecule."""
+def conjugation(name, *, return_details=False):
+    """Highlight conjugated bonds. Request details for connected sets of zero-based atom indices."""
     mol = molecule(name)
     bonds = []
     atoms = set()
@@ -386,7 +386,25 @@ def conjugation(name):
             atoms.add(bond.GetEndAtomIdx())
 
     print("Conjugated bonds:", len(bonds))
-    return Draw.MolToImage(mol, highlightAtoms=list(atoms), highlightBonds=bonds, size=(500, 400))
+    image = Draw.MolToImage(mol, highlightAtoms=list(atoms), highlightBonds=bonds, size=(500, 400))
+    if not return_details:
+        return image
+    systems = []
+    while atoms:
+        pending = [min(atoms)]
+        group = set()
+        while pending:
+            i = pending.pop()
+            if i in group:
+                continue
+            group.add(i)
+            pending.extend(b.GetOtherAtomIdx(i) for b in mol.GetAtomWithIdx(i).GetBonds()
+                           if b.GetIsConjugated())
+        atoms.difference_update(group)
+        systems.append(sorted(group))
+    return dict(image=image, systems=systems, bonds=bonds,
+                note="Connected RDKit conjugated bonds; isolated double bonds are omitted. "
+                     "This does not establish planarity or the extent of orbital overlap.")
 
 
 def atom_indices(name):

@@ -4,6 +4,11 @@
 # Each row includes a small product witness for forward-replay checks.
 _inverses = {
     "C-C disconnection": [
+        ("four-membered enolate closure", "[C;$(C(C(=O)O[#6])C(=O)O[#6]):2]1[CH2:3][CH2:4][CH2:5]1>>[C:2][CH2:3][CH2:4][CH2:5]Cl", "CCOC(=O)C1(CCC1)C(=O)OCC"),
+        ("five-membered enolate closure", "[C;$(C(C(=O)O[#6])C(=O)O[#6]):2]1[CH2:3][CH2:4][CH2:5][CH2:6]1>>[C:2][CH2:3][CH2:4][CH2:5][CH2:6]Cl", "CCOC(=O)C1(CCCC1)C(=O)OCC"),
+        ("malonic ester alkylation", "[C:1](=[O:5])([O:6][#6:7])[CX4:2]([C:3](=[O:8])[O:9][#6:10])!@[CH2,CH3:4]>>[C:1](=[O:5])([O:6][#6:7])[C:2][C:3](=[O:8])[O:9][#6:10].[C:4]Br", "CCOC(=O)C(C)C(=O)OCC"),
+        ("acetoacetic ester alkylation", "[CH3:1][C:2](=[O:6])[CX4:3]([C:4](=[O:7])[O:8][#6:9])!@[CH2,CH3:5]>>[C:1][C:2](=[O:6])[C:3][C:4](=[O:7])[O:8][#6:9].[C:5]Br", "CCOC(=O)C(C)C(C)=O"),
+        ("ester enolate acylation", "[#6:5][C:6](=[O:7])!@[CX4:1][C:2](=[O:3])[O:8][#6:4]>>[C:1][C:2](=[O:3])[O:8][#6:4].[#6:5][C:6](=[O:7])Cl", "CCOC(=O)CC(C)=O"),
         ("Grignard addition", "[CH2:1]([OH:2])!@[#6:3]>>[CH2:1]=[O:2].[#6:3][Mg]Br", "CCO"),
         ("Grignard nitrile addition", "[#6:1][C:2](=O)!@[#6:3]>>[#6:1][C:2]#N.[#6:3][Mg]Br", "CCC(C)=O"),
         ("organolithium nitrile addition", "[#6:1][C:2](=O)!@[#6:3]>>[#6:1][C:2]#N.[#6:3][Li]", "CCC(C)=O"),
@@ -27,6 +32,9 @@ _inverses = {
         ("terminal acetylide formation", "[C-:1]#[C:2]>>[CH+0:1]#[C:2]", "CC#[C-]"),
     ],
     "Acyl substitution": [
+        ("mixed anhydride formation", "[#6:1][C:2](=[O:3])!@[O:4][C:5](=[O:6])[#6:7]>>[#6:1][C:2](=[O:3])Cl.[O-:4][C:5](=[O:6])[#6:7]", "CCC(=O)OC(C)=O"),
+        ("phenol acylation with acid chloride", "[c:1][O:2]!@[C:4](=[O:5])[#6:3]>>[c:1][OH:2].[#6:3][C:4](=[O:5])Cl", "CC(=O)Oc1ccccc1"),
+        ("alcohol benzoylation", "[CX4:1][O:2]C(=O)c1[cH][cH][cH][cH][cH]1>>[C:1][OH:2]", "CCOC(=O)c1ccccc1"),
         ("acid chloride aminolysis", "[#6:1][C:2](=[O:3])!@[NX3;H0,H1;+0:4]>>[#6:1][C:2](=[O:3])Cl.[N:4]", "CC(=O)NCC"),
         ("carboxylic acid to amide", "[#6:1][C:2](=[O:3])[NH2]>>[#6:1][C:2](=[O:3])O", "CCC(N)=O"),
         ("anhydride condensation", "[#6:1][C:2](=[O:3])!@[O:4][C:5](=[O:6])[#6:7]>>[#6:1][C:2](=[O:3])O.[OH:4][C:5](=[O:6])[#6:7]", "CC(=O)OC(C)=O"),

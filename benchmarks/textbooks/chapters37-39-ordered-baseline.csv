@@ -1,0 +1,76 @@
+reference,metric,input,expected,actual,status
+S429 37.1,balanced,"(['C1=CC2C(C(=O)OC)C(C(=O)OC)C1C2', ('[Na]', 4), ('C[Si](C)(C)Cl', 4)], ['C1=CC2C3C(C1C2)C(O[Si](C)(C)C)=C3O[Si](C)(C)C', ('CO[Si](C)(C)C', 2), ('[Na+]', 4), ('[Cl-]', 4)])",True,True,match
+S430 37.2,electrophile,C=CC(=O)OC,"[0, 2]","[0, 2]",match
+S430 37.2,balanced,"(['Clc1ccc([N+]#N)cc1', '[Cl-]', 'C=CC(=O)OC'], ['Clc1ccc(CC(Cl)C(=O)OC)cc1', 'N#N'])",True,True,match
+S431 37.3,guided,"('C=CCCC[C](C#N)C(=O)OCC', [('6-endo radical cyclization', None)])",CCOC(=O)C1(C#N)CCCCC1,missing template,unsupported
+S431 37.3,guided,"('C=CCCC[C](C#N)C(=O)OCC', [('5-exo radical cyclization', None)])",CCOC(=O)C1(C#N)CCCC1C,missing template,unsupported
+S432 37.4,guided,"('Cc1cc2nccnc2cc1C', [('benzylic methyl bromination', None), ('benzylic methyl bromination', None)])",BrCc1cc2nccnc2cc1CBr,['BrCc1cc2nccnc2cc1CBr'],match
+S432 37.4,candidate,"('BrCc1cc2nccnc2cc1CBr', 'NaOH', None)",OCc1cc2nccnc2cc1CBr,[],review
+S433 37.5,balanced,"(['O=C1C=CCC(C(=O)OC)(CC(Br)=C)C1', 'CCCC[SnH](CCCC)CCCC'], ['O=C1CC2CC(C1)(C(=O)OC)CC2=C', 'CCCC[Sn](Br)(CCCC)CCCC'])",True,True,match
+S435 37.6,arrows,"('[H]CC(C)=C.[Cl]', 'radical abstraction')","[(5, (0, 5), 1), ((1, 0), (0, 5), 1), ((1, 0), 1, 1)]","[(5, (0, 5), 1), ((1, 0), (0, 5), 1), ((1, 0), 1, 1)]",match
+S435 37.6,balanced,"(['C=C(C)C', 'C=C(C)CCl'], ['C=C(C)CCC(C)=C', 'Cl'])",True,True,match
+S436 37.7,nominal mass,C=Cc1ccc(Cl)cc1,138,138,match
+S436 37.7,aromatic H,C=Cc1ccc(Cl)cc1,4,4,match
+S436 37.7,nominal mass,O=Cc1ccc(Cl)cc1,140,140,match
+S436 37.7,aromatic H,O=Cc1ccc(Cl)cc1,4,4,match
+S436 37.7,H range,"('C=Cc1ccc(Cl)cc1', 1, 6.5)",True,True,match
+S436 37.7,H range,"('O=Cc1ccc(Cl)cc1', 1, 9.9)",True,True,match
+S436 37.7,integrals,O=Cc1ccc(Cl)cc1,"[1, 2, 2]","[1, 2, 2]",match
+S437 37.8,candidate,"('CC1CC1', 'Cl2/hv', None)",ClCC1CC1,"['CC1(Cl)CC1', 'CC1CC1Cl', 'ClCC1CC1']",match
+S439 37.9,guided,"('O=C(C(F)(F)F)N1C2CCC1C(c1ccc(Cl)nc1)C2', [('amide hydrolysis', None)])",N1C2CCC1C(c1ccc(Cl)nc1)C2,"['Clc1ccc(C2CC3CCC2N3)cn1', 'O=C(O)C(F)(F)F']",match
+S440 37.10,guided,"('C=CC=C', [('Diels-Alder', 'C=CC(=O)O')])",O=C(O)C1CC=CCC1,['O=C(O)C1CC=CCC1'],match
+S442 37.11,guided,"('CC(C)[C@H](O)[C@H](C)CC=O', [('Jones aldehyde oxidation', None), ('gamma lactonization', None)])",CC(C)[C@H]1[C@H](C)CC(=O)O1,['CC(C)[C@@H]1OC(=O)C[C@H]1C'],match
+S443 37.12,guided,"('CC(C)=CC(=O)O', [('allylic bromination', None), ('allylic bromination', None)])",BrCC(CBr)=CC(=O)O,"['CC(=CC(=O)O)C(Br)Br', 'O=C(O)C=C(CBr)CBr']",match
+S443 37.12,integrals,O=C1C=C(CBr)CO1,"[1, 2, 2]","[1, 2, 2]",match
+S443 37.12,H range,"('O=C1C=C(CBr)CO1', 2, 6.18)",True,True,match
+S443 37.12,H range,"('O=C1C=C(CBr)CO1', 4, 5.0)",True,False,review
+S443 37.12,H range,"('O=C1C=C(CBr)CO1', 6, 4.18)",True,True,match
+S443 37.12,splitting,"('O=C1C=C(CBr)CO1', 2)",s,m,review
+S445 38.1,balanced,"(['C1=CCCCC1', 'BrC(Br)Br', 'CC(C)(C)[O-]'], ['BrC1(Br)C2CCCCC12', 'CC(C)(C)O', '[Br-]'])",True,True,match
+S446 38.2,guided,"('CC1(CC(=O)C(=[N+]=[N-])C(=O)OC)CCCCC1=C', [('tethered diazo cyclopropanation', None)])",CC12CCCCC13CC3(C(=O)OC)C(=O)C2,missing template,unsupported
+S446 38.3,guided,"('COC1=CCC(C)=CC1', [('alkene cyclopropanation', None)])",COC12CC1CC(C)=CC2,"['COC12CC=C(C)CC1C2', 'COC1=CCC2(C)CC2C1']",match
+S447 38.4,electrophile,O=C=C1CC(C)(C)CC1=O,"[1, 8]",[8],review
+S448 38.5,guided,"('C#CC(C)(C)Cl', [('terminal acetylide formation', None)])",[C-]#CC(C)(C)Cl,['[C-]#CC(C)(C)Cl'],match
+S449 38.6,formula,COC1C=CCCCC1,C8H14O,C8H14O,match
+S449 38.6,H range,"('COC1C=CCCCC1', 0, 3.5)",True,True,match
+S449 38.6,H range,"('COC1C=CCCCC1', 2, 4.2)",True,True,match
+S449 38.6,guided,"('C=C(C)C(C)=C', [('Diels-Alder', 'CO[C@@H]1/C=C/CCCC1')])",CO[C@@H]1[C@H]2CC(C)=C(C)C[C@@H]2CCCC1,"['CO[C@H]1CCCC[C@@H]2CC(C)=C(C)C[C@@H]21', 'CO[C@H]1CCCC[C@H]2CC(C)=C(C)C[C@H]21']",review
+S451 38.7,guided,"('CCOC(=O)[C@H]1C[C@@H]1c1ccccc1', [('ester ammonolysis', None), ('Hofmann rearrangement', None)])",N[C@H]1C[C@@H]1c1ccccc1,['N[C@H]1C[C@@H]1c1ccccc1'],match
+S452 38.8,guided,"('COC(=O)C1C([Si](C)(C)C)=C1[Si](C)(C)C', [('ester hydrolysis', None), ('acid chloride formation', None)])",ClC(=O)C1C([Si](C)(C)C)=C1[Si](C)(C)C,['C[Si](C)(C)C1=C([Si](C)(C)C)C1C(=O)Cl'],match
+S453 38.9,balanced,"(['C=C1CN(C)C1=O', 'ClC(Cl)Cl', '[OH-]'], ['ClC1(Cl)CC12CN(C)C2=O', 'O', '[Cl-]'])",True,True,match
+S454 38.10,tautomer inclusion,O=C1C=CCCC1,OC1=CCCC=C1,"['O=C1C=CCCC1', 'O=C1CC=CCC1', 'OC1=CC=CCC1', 'OC1=CCC=CC1', 'OC1=CCCC=C1']",match
+S454 38.10,electrophile,O=C1C(Cl)=CCCC=C1,"[1, 4, 7]","[1, 4, 7]",match
+S455 38.11,guided,"('C=CC[Mg]Br', [('Grignard epoxide opening', 'C1CC[C@H]2O[C@H]2C1')])",O[C@H]1[C@H](CC=C)CCCC1,"['C=CC[C@@H]1CCCC[C@H]1O', 'C=CC[C@H]1CCCC[C@@H]1O']",match
+S455 38.11,guided,"('O[C@H]1[C@H](CC=C)CCCC1', [('terminal alkene metathesis', 'O[C@H]1[C@H](CC=C)CCCC1')])",O[C@H]1[C@H](C/C=C/C[C@H]2[C@H](O)CCCC2)CCCC1,"['C=C', 'O[C@@H]1CCCC[C@H]1CC=CC[C@@H]1CCCC[C@H]1O']",review
+S457 38.12,nucleophile,Nc1ccccc1N=C=O,[0],[0],match
+S457 38.12,electrophile,Nc1ccccc1N=C=O,[8],[],review
+S457 38.13,balanced,"(['Cc1ccc(C)[nH]1', 'O=C([O-])C(Cl)(Cl)Cl', '[OH-]'], ['Cc1ccc(Cl)c(C)n1', 'O=C=O', ('[Cl-]', 2), 'O'])",True,True,match
+S459 39.1,guided,"('O=C1Cc2cc([N+](=O)[O-])ccc2[18O]1', [('lactone hydrolysis', None)])",O=C(O)Cc1cc([N+](=O)[O-])ccc1[18OH],['O=C(O)Cc1cc([N+](=O)[O-])ccc1[18OH]'],match
+S461 39.2,resonance count,CC(C)(C)C1C[CH+]C=CC1,2,2,match
+S461 39.2,resonance count,CC(=[18O])[O-],2,2,match
+S462 39.3,guided,"('C/C(=N\\O)c1ccccc1', [('Beckmann rearrangement', None)])",CC(=O)Nc1ccccc1,missing template,unsupported
+S463 39.4,acid order,"['CCS', 'CCO']",True,True,match
+S463 39.4,arrows,"('O=C(SCC)C(F)(F)F.[OH-]', 'carbonyl addition')","[(9, 1, 2), ((1, 0), 0, 2)]","[(9, 1, 2), ((1, 0), 0, 2)]",match
+S464 39.5,electrophile,c1ccccc1[NH+]=C=Nc1ccccc1,[7],[],review
+S464 39.5,balanced,"(['c1ccccc1N=C=Nc1ccccc1', ('O', 2)], [('Nc1ccccc1', 2), 'O=C=O'])",True,True,match
+S465 39.6,arrows,"('ClCc1ccccc1.[OH-]', 'SN2')","[(8, 1, 2), ((1, 0), 0, 2)]","[(8, 1, 2), ((1, 0), 0, 2)]",match
+S465 39.6,candidate,"('ClCc1ccccc1', 'NaOH', None)",OCc1ccccc1,['OCc1ccccc1'],match
+S465 39.6,candidate,"('ClC(c1ccccc1)c1ccccc1', 'NaOH', None)",OC(c1ccccc1)c1ccccc1,['OC(c1ccccc1)c1ccccc1'],match
+S466 39.7,guided,"('O=C(Cl)c1ccc([N+](=O)[O-])cc1', [('acid chloride to methyl ester', None)])",COC(=O)c1ccc([N+](=O)[O-])cc1,['COC(=O)c1ccc([N+](=O)[O-])cc1'],match
+S467 39.8,electrophile,O[N+](=Cc1ccccc1)C(C)(C)C,[2],[2],match
+S468 39.9,nucleophile,COc1ccccc1,[1],[1],match
+S468 39.9,candidate,"('COc1ccccc1', 'CH3Cl/AlCl3', None)",COc1ccc(C)cc1,"['COc1ccc(C)cc1', 'COc1cccc(C)c1', 'COc1ccccc1C']",match
+S469 39.10,dominant,"('n1ccccc1', 5.5)",n1ccccc1,c1ccncc1,match
+S469 39.10,dominant,"('Clc1cccnc1', 5.5)",Clc1cccnc1,Clc1cccnc1,match
+S469 39.10,dominant,"('Cc1cccnc1', 5.5)",Cc1ccc[nH+]c1,Cc1cccnc1,review
+S469 39.10,dominant,"('Cc1ccncc1', 5.5)",Cc1cc[nH+]cc1,Cc1ccncc1,review
+S469 39.10,dominant,"('COc1cccnc1', 5.5)",COc1cccnc1,COc1cccnc1,match
+S469 39.10,dominant,"('COc1ccncc1', 5.5)",COc1cc[nH+]cc1,COc1ccncc1,review
+S470 39.11,nucleophile,[C-](c1ccccc1)(c1ccccc1)[N+]#N,[0],[0],match
+S470 39.11,electrophile,[CH+](c1ccccc1)c1ccccc1,[0],[0],match
+S471 39.12,connectivity,"('C[C@H]1CC(=O)C(=C(C)C)CC1', 'Br2', None)",CC1CC(=O)C(Br)(C(Br)(C)C)CC1,['CC1CCC(Br)(C(C)(C)Br)C(=O)C1'],match
+S473 39.13,guided,"('ClCC(=O)c1ccccc1', [('aldol addition', 'O=Cc1ccccc1'), ('halohydrin closure', None)])",O=C(c1ccccc1)C1OC1c1ccccc1,['O=C(c1ccccc1)C1OC1c1ccccc1'],match
+S473 39.13,guided,"('ClCC(=O)c1ccccc1', [('aldol addition', 'ClCC(=O)c1ccccc1'), ('halohydrin closure', None)])",O=C(c1ccccc1)C1OC1(CCl)c1ccccc1,"['O=C(c1ccccc1)C(Cl)C1(c2ccccc2)CO1', 'O=C(c1ccccc1)C1OC1(CCl)c1ccccc1']",match
+S473 39.13,guided,"('O=Cc1ccccc1O', [('phenol Williamson synthesis', 'ClCC(=O)c1ccccc1')])",O=Cc1ccccc1OCC(=O)c1ccccc1,[],review
+S475 39.14,candidate,"('O=C(c1ccccc1)CCCl', 'NaCN', None)",O=C(c1ccccc1)CCC#N,['N#CCCC(=O)c1ccccc1'],match
+S475 39.14,candidate,"('O=C(c1ccccc1)C[C@@H](C)Cl', 'NaCN', None)",O=C(c1ccccc1)C[C@H](C)C#N,['C[C@H](C#N)CC(=O)c1ccccc1'],match

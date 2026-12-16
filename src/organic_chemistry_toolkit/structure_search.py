@@ -1,6 +1,8 @@
 """Bounded structure generation and assignment of observed spectral signals."""
 
 from math import isfinite
+from heapq import heappop, heappush
+from itertools import count, combinations
 from functools import lru_cache
 
 from IPython.display import display
@@ -140,6 +142,10 @@ _multiplets = dict(
     septet="sept",
     octet="oct",
     multiplet="m",
+    dd="dd",
+    dq="dq",
+    td="td",
+    dt="dt",
     exchange="exchange",
 )
 
@@ -184,57 +190,191 @@ def _cost(peak, signal, proton):
     return penalty, ", ".join(reasons)
 
 
-def _match(peaks, signals, nucleus):
+def _envelopes(peaks, predicted):
+    """Partition intact aromatic sites across unresolved multiplets, without reuse."""
+    aromatic = [s for s in predicted if s.environment == "aromatic"]
+    region = [p for p in peaks if 6.4 <= p[0] <= 8.6]
+    if (not region or len(region) >= len(aromatic) or any(p[1] != "m" for p in region)
+            or abs(sum(s.H for s in aromatic) - sum(p[2] for p in region)) > 0.25
+            or (len(region) > 1 and len(aromatic) > 8)):
+        return predicted, 0
+
+    def partition(remaining, index):
+        if index == len(region) - 1:
+            if abs(sum(s.H for s in remaining) - region[index][2]) <= 0.25:
+                yield [remaining]
+            return
+        for size in range(1, len(remaining)):
+            for group in combinations(remaining, size):
+                if abs(sum(s.H for s in group) - region[index][2]) <= 0.25:
+                    rest = [s for s in remaining if s not in group]
+                    for tail in partition(rest, index + 1):
+                        yield [group, *tail]
+
+    variants = list(partition(aromatic, 0))
+    if not variants:
+        return predicted, 0
+    # Report ambiguity rather than claiming unique assignments within the envelope.
+    out = [s for s in predicted if s.environment != "aromatic"]
+    for group in variants[0]:
+        out.append(group[0]._replace(atoms=tuple(sorted(i for s in group for i in s.atoms)),
+                                     environment="aromatic envelope", H=sum(s.H for s in group), splitting="m"))
+    return out, len(variants)
+
+
+def _match_problem(peaks, signals, nucleus, partial, dept):
     # Dummy rows and columns permit both missing and extra signals even
     # when the measured and calculated signal counts happen to coincide.
     predicted = list(signals.itertuples())
+    partitions = 0
     if nucleus == "1H":
-        aromatic = [s for s in predicted if s.environment == "aromatic"]
-        region = [p for p in peaks if 6.4 <= p[0] <= 8.6]
-        if (len(aromatic) > 1 and len(region) == 1 and region[0][1] == "m"
-                and abs(sum(s.H for s in aromatic) - region[0][2]) <= 0.25):
-            # Only collapse a single envelope accounting for *all* aromatic H.
-            # The individual predicted environments remain intact in predict_h_nmr.
-            predicted = [s for s in predicted if s.environment != "aromatic"]
-            predicted.append(aromatic[0]._replace(
-                atoms=tuple(sorted(i for s in aromatic for i in s.atoms)),
-                environment="aromatic envelope", H=sum(s.H for s in aromatic), splitting="m",
-            ))
+        predicted, partitions = _envelopes(peaks, predicted)
     n, k = len(peaks), len(predicted)
     matrix = np.zeros((n + k, n + k))
     matrix[:n, k:] = 4
-    matrix[n:, :k] = 3
+    matrix[n:, :k] = 0 if partial else 3
     why = {}
     for i, p in enumerate(peaks):
         for j, s in enumerate(predicted):
             matrix[i, j], why[i, j] = _cost(p, s, nucleus == "1H")
+            if nucleus == "13C" and dept and dept[i] is not None:
+                phase = (0, 1, -1, 1, 0)[s.attached_H]
+                if phase != dept[i]:
+                    matrix[i, j] += 3
+                    why[i, j] = (why[i, j] + f", expected DEPT-135 {phase:+d}").lstrip(", ")
+    return peaks, predicted, matrix, why, partitions
+
+
+def _assign(problem, nucleus, forbidden, partial):
+    peaks, predicted, matrix, why, partitions = problem
+    n, k = len(peaks), len(predicted)
+    if forbidden:
+        matrix = matrix.copy()
+        for kind, i, j in forbidden:
+            if kind == nucleus:
+                matrix[i, j if j < k else slice(k, None)] = np.inf
     for i, j in zip(*linear_sum_assignment(matrix)):
         if i >= n and j >= k:
+            continue
+        if partial and i >= n:
             continue
         s = predicted[j] if j < k else None
         yield dict(
             spectrum=nucleus,
+            peak=int(i + 1) if i < n else None,
+            _column=min(j, k),
             observed=(peaks[i] if nucleus == "1H" else peaks[i][0]) if i < n else None,
             atoms=s.atoms if s else (),
             environment=s.environment if s else None,
+            envelope_partitions=partitions if s and s.environment == "aromatic envelope" else None,
             expected=s.ppm_range if s else None,
             penalty=matrix[i, j],
             issue="missing peak" if i >= n else "extra peak" if j >= k else why[i, j],
         )
 
 
-def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, top=5, show=False):
-    """Rank structures by spectral penalties (lower is better). Enter 1H triples (ppm, splitting, H count), 13C ppm and IR cm⁻¹. Check scope for assumed ring systems. A single aromatic multiplet can cover multiple sites."""
-    info = formula_analysis(formula)
+def _links(correlations, h, c):
+    links = []
+    for entry in correlations or []:
+        if not isinstance(entry, (list, tuple)) or len(entry) != 3:
+            raise ValueError("Use (experiment, proton peak number, partner peak number).")
+        mode, i, j = entry
+        if mode not in ("COSY", "HSQC", "HMBC"):
+            raise ValueError("Choose COSY, HSQC or HMBC.")
+        if (type(i) != int or type(j) != int or not 1 <= i <= len(h)
+                or not 1 <= j <= (len(h) if mode == "COSY" else len(c))):
+            raise ValueError("Cross-peaks reference input peaks starting at 1.")
+        if mode == "COSY":
+            if i == j:
+                raise ValueError("COSY needs two distinct peaks.")
+            i, j = sorted((i, j))
+        if (mode, i, j) not in links:
+            links.append((mode, i, j))
+    return links
+
+
+def _joint_assignment(m, h, c, partial, dept, links):
+    """Branch only on endpoints of conflicting links; 1D cost is a lower bound."""
+    problems = {}
+    if h:
+        problems["1H"] = _match_problem(h, predict_h_nmr(m), "1H", partial, None)
+    if c:
+        problems["13C"] = _match_problem(c, predict_c_nmr(m), "13C", partial, dept)
+    distances = Chem.GetDistanceMatrix(m) if links else None
+    queue, seen, serial = [], set(), count()
+
+    def enqueue(blocked):
+        if blocked in seen:
+            return
+        seen.add(blocked)
+        try:
+            rows = [r for kind, problem in problems.items() for r in _assign(problem, kind, blocked, partial)]
+        except ValueError as exc:
+            if "infeasible" in str(exc):
+                return
+            raise
+        heappush(queue, (sum(r["penalty"] for r in rows), next(serial), blocked, rows))
+
+    enqueue(frozenset())
+    best = float("inf")
+    while queue and queue[0][0] < best:
+        lower, _, blocked, rows = heappop(queue)
+        mapped = {(r["spectrum"], r["peak"]): r for r in rows if r["peak"]}
+        changes = set()
+        for mode, i, j in links:
+            a = mapped["1H", i]
+            b = mapped["1H" if mode == "COSY" else "13C", j]
+            allowed = {"COSY": (1,), "HSQC": (0,), "HMBC": (1, 2)}[mode]
+            ok = any(distances[x, y] in allowed for x in a["atoms"] for y in b["atoms"])
+            if mode == "COSY" and any(m.GetAtomWithIdx(x).GetAtomicNum() != 6
+                                      for x in a["atoms"] + b["atoms"]):
+                ok = False
+            if not ok:
+                for r in (a, b):
+                    changes.add((r["spectrum"], r["peak"] - 1, r["_column"]))
+            rows.append(dict(spectrum=mode, observed=(i, j), atoms=a["atoms"] + b["atoms"],
+                             environment="H–H" if mode == "COSY" else "H–C",
+                             penalty=0 if ok else 3, issue="" if ok else "unsupported cross-peak"))
+        cost = sum(r["penalty"] for r in rows)
+        if cost < best:
+            best, chosen = cost, rows
+        if lower < best:
+            for change in sorted(changes):
+                if len(seen) >= 128:
+                    return chosen, True
+                enqueue(blocked | {change})
+    return chosen, bool(links and problems["1H"][-1] > 1)
+
+
+def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, top=5, show=False,
+                  absent=None, partial=False, dept135=None, correlations=None, mass=None, ppm=5):
+    """Rank structures by relative penalties. Use formula=None with a supplied shortlist.
+
+    Enter 1H (ppm, splitting, H count), 13C ppm, IR cm⁻¹ and optional absent IR keys.
+    partial=True permits unlisted NMR peaks. dept135 parallels 13C (+1, -1, 0 or None).
+    Correlations are ('HSQC' or 'HMBC', H number, C number) or ('COSY', H number,
+    H number), starting at 1 in input order. Mass is neutral monoisotopic Da.
+    """
+    if formula is None and candidates is None:
+        raise ValueError("Supply a formula or a candidate list.")
+    info = formula_analysis(formula) if formula is not None else None
     if type(top) != int or not 1 <= top <= 100:
         raise ValueError("Choose top from 1 to 100.")
-    for seq in (h_nmr, c_nmr, ir, candidates):
+    if type(partial) != bool:
+        raise ValueError("Use True or False for partial.")
+    for seq in (h_nmr, c_nmr, ir, candidates, absent, correlations, dept135):
         if seq is not None and not isinstance(seq, (list, tuple)):
             raise ValueError("Enter lists of signals or structures.")
     h = [_proton(p) for p in h_nmr or []]
     c = [(_number(p), None, None) for p in c_nmr or []]
     bands = [_number(p) for p in ir or []]
-    if not (h or c or bands) or any(p <= 0 for p in bands):
+    if mass is not None and (_number(mass) <= 0 or _number(ppm) <= 0):
+        raise ValueError("Neutral mass and ppm tolerance must be positive.")
+    if dept135 is not None and (len(dept135) != len(c) or any(
+            x is not None and (type(x) != int or x not in (-1, 0, 1)) for x in dept135)):
+        raise ValueError("Enter one DEPT-135 phase per carbon peak: 1, -1, 0 or None.")
+    links = _links(correlations, h, c)
+    if not (h or c or bands or absent or mass is not None) or any(p <= 0 for p in bands):
         raise ValueError("Enter spectral data; IR values must be positive.")
     if candidates is None:
         pool, scope = _enumerate(info)
@@ -248,7 +388,8 @@ def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, 
     for s in sorted(pool):
         m = _parse_smiles(s)
         if (
-            rdMolDescriptors.CalcMolFormula(m) != info["formula"]
+            (info is not None and rdMolDescriptors.CalcMolFormula(m) != info["formula"])
+            or (mass is not None and Chem.GetFormalCharge(m) != 0)
             or len(Chem.GetMolFrags(m)) != 1
             or any(a.GetNumRadicalElectrons() for a in m.GetAtoms())
         ):
@@ -258,25 +399,43 @@ def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, 
         structures[key] = Chem.MolFromSmiles(key)
     results = []
     details = {}
+    limited = []
     for key, m in structures.items():
-        rows = []
-        if h:
-            rows.extend(_match(h, predict_h_nmr(m), "1H"))
-        if c:
-            rows.extend(_match(c, predict_c_nmr(m), "13C"))
-        if bands:
-            matches = ir_compare(bands, m)["consistent"]
-            for band in bands:
+        rows, capped = _joint_assignment(m, h, c, partial, dept135, links)
+        if capped:
+            limited.append(key)
+        for r in rows:
+            r.pop("_column", None)
+            if dept135 and r["spectrum"] == "13C" and r["peak"]:
+                r["dept135"] = dept135[r["peak"] - 1]
+        if mass is not None:
+            exact = rdMolDescriptors.CalcExactMolWt(m)
+            error = (exact - mass) / mass * 1e6
+            rows.append(dict(spectrum="MS", observed=mass, expected=exact,
+                             environment=f"Neutral mass: {error:+.2f} ppm", penalty=0 if abs(error) <= ppm else 5,
+                             issue="" if abs(error) <= ppm else "outside mass tolerance"))
+        if bands or absent:
+            report = ir_compare(bands, m, absent=absent)
+            matches = report["consistent"]
+            for number, band in enumerate(bands, 1):
                 labels = matches.loc[matches["Observed (cm⁻¹)"] == band, "Possible assignment"].tolist()
                 rows.append(
                     dict(
                         spectrum="IR",
+                        peak=number,
+                        atoms=tuple(sorted({i for label in labels for i in report["sites"][label]})),
                         observed=band,
                         environment=" / ".join(labels),
                         penalty=0 if labels else 3,
                         issue="" if labels else "unassigned band",
                     )
                 )
+            for conflict in report["conflicts"].itertuples():
+                rows.append(dict(spectrum="IR absent", observed=conflict.feature, atoms=conflict.atoms,
+                                 environment=conflict.region, penalty=3, issue=conflict.reason))
+        if not rows:
+            rows.append(dict(spectrum="IR absent", observed=tuple(absent), atoms=(),
+                             environment="No flagged groups", penalty=0, issue=""))
         details[key] = rows
         results.append(
             dict(
@@ -297,7 +456,7 @@ def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, 
             )
         )
     return dict(
-        status="no candidates"
+        status="limited" if limited else "no candidates"
         if not leaders
         else "tie"
         if len(leaders) > 1
@@ -307,10 +466,15 @@ def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, 
         scope=scope,
         searched=len(results),
         rejected=rejected,
+        limited=limited,
         leaders=leaders,
         candidates=pd.DataFrame(selected, columns=["smiles", "penalty", "conflicts"]),
         assignments=pd.DataFrame(
             [dict(smiles=r["smiles"], **a) for r in selected for a in details[r["smiles"]]]
         ),
-        note="Relative penalties, not probabilities. Assumes complete supplied NMR lists, absolute H counts and first-order splitting. IR checks entered bands only. Symmetry, exchange and overlapping peaks can obscure assignments. Atom indices refer to the returned SMILES.",
+        note=("Relative penalties, not probabilities. "
+              + ("Unlisted NMR peaks allowed. " if partial else "Assumes complete supplied NMR lists. ")
+              + ("Assignment search capped or ambiguous envelope with links; leaders provisional. " if limited else "")
+              + "One possible assignment; uses absolute H counts, first-order splitting and graph paths. "
+              "IR checks only entered evidence. Peak numbers start at 1; atom indices start at 0 in returned SMILES."),
     )

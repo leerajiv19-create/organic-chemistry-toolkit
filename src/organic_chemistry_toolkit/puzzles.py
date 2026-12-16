@@ -1,12 +1,11 @@
 """Solve linear synthesis clues by following complete forward predictions."""
 
-import pandas as pd
 from rdkit import Chem
-from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
+from ._puzzle_inference import _infer
 from .planning import _syn_key, _syn_size, reaction_outcomes
 from .prediction import _normalize, _partners, _profiles, predict_reaction
-from .reactions import _stereo_check, coupling_library
+from .reactions import coupling_library
 from .registry import reaction_registry
 
 
@@ -63,6 +62,8 @@ def solve_synthesis_puzzle(
     restrict unknown arrows; by default try all compatible reagent profiles.
     Named templates are also accepted. For couplings give partners in arrow
     order, with None for single-input steps. Inspect answers and steps together.
+    The inferences table lists candidates per gap using one-based positions.
+    A limited search cannot establish uniqueness.
     """
     for label, values in (
         ("structures", structures),
@@ -90,11 +91,6 @@ def solve_synthesis_puzzle(
         else:
             clues.append(_structure(s))
 
-    def matches(product, clue):
-        if clue.startswith("formula:"):
-            return CalcMolFormula(Chem.MolFromSmiles(product)) == clue[8:]
-        return clue == "?" or product == clue
-
     if clues[0] == "?" or clues[0].startswith("formula:"):
         if not starts:
             raise ValueError("Give candidate starts for an unknown starting structure.")
@@ -119,117 +115,4 @@ def solve_synthesis_puzzle(
             )
         arrows.append(valid)
 
-    answers, steps, seen = [], [], set()
-    checks = unresolved = incomplete = deepest = 0
-    stopped = False
-
-    def visit(molecules, path):
-        nonlocal checks, unresolved, incomplete, deepest, stopped
-        i = len(path)
-        deepest = max(deepest, i)
-        if i == n:
-            operations = tuple(step["reagent"] for step in path)
-            key = (molecules, operations)
-            if key in seen:
-                return
-            seen.add(key)
-            if len(answers) == top:
-                stopped = True
-                return
-            number = len(answers) + 1
-            answers.append(
-                {"answer": number, "structures": molecules, "reagents": operations}
-            )
-            steps.extend(dict(answer=number, **step) for step in path)
-            return
-        clue = clues[i + 1]
-        for op in arrows[i]:
-            if checks == max_checks:
-                stopped = True
-                return
-            checks += 1
-            rows, partial = _predict(molecules[-1], op, partners[i])
-            if partial:
-                incomplete += 1
-                continue
-            followed = set()
-            for group, template, rank, reason in rows:
-                for product in group:
-                    if product in followed:
-                        continue
-                    followed.add(product)
-                    if not matches(product, clue):
-                        if (
-                            not clue.startswith("formula:")
-                            and _stereo_check(product, clue)
-                            == "stereochemistry_unspecified"
-                        ):
-                            unresolved += 1
-                        continue
-                    step = {
-                        "step": i + 1,
-                        "substrate": molecules[-1],
-                        "reagent": op,
-                        "partner": partners[i],
-                        "product": product,
-                        "products": group,
-                        "template": template,
-                        "rank": rank,
-                        "reason": reason,
-                    }
-                    visit((*molecules, product), (*path, step))
-                    if stopped:
-                        return
-
-    eligible = [seed for seed in seeds if matches(seed, clues[0])]
-    for seed in eligible:
-        visit((seed,), ())
-        if stopped:
-            break
-    limited = stopped or bool(incomplete)
-    status = (
-        "multiple matches"
-        if len(seen) > 1
-        else "incomplete"
-        if limited
-        else ("one match" if answers else "no match")
-    )
-    notes = [
-        "Matches are candidates in this model, not necessarily favored products. Order is search order."
-    ]
-    if stopped:
-        notes.append("Search truncated. Increase max_checks or top, or narrow choices.")
-    if incomplete:
-        notes.append(f"Skipped {incomplete} incomplete predictions.")
-    if unresolved:
-        notes.append(
-            f"Excluded {unresolved} comparisons with unspecified stereochemistry."
-        )
-    if not answers and not limited:
-        notes.append(
-            f"No candidate passed arrow {deepest + 1}."
-            if eligible
-            else "No starting candidate fits the first clue."
-        )
-    return {
-        "status": status,
-        "limited": limited,
-        "checks": checks,
-        "notes": notes,
-        "answers": pd.DataFrame(answers, columns=["answer", "structures", "reagents"]),
-        "steps": pd.DataFrame(
-            steps,
-            columns=[
-                "answer",
-                "step",
-                "substrate",
-                "reagent",
-                "partner",
-                "product",
-                "products",
-                "template",
-                "rank",
-                "reason",
-            ],
-        ),
-    }
+    return _infer(clues, reagents, arrows, partners, seeds, max_checks, top, _predict)

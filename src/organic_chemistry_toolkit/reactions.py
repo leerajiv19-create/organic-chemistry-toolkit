@@ -734,11 +734,19 @@ def reactive_sites(name):
     charges = _safe_gasteiger(mol)
 
     electrophiles = {
+        "Carbocation": "[C+;X3]",
+        "Iminium carbon": "[CX3]=[NX3+]",
+        "Sulfenyl halide sulfur": "[SX2;+0]([#6])[Cl,Br]",
         "Carbonyl carbon": "[CX3](=O)",
+        "Ketene or isocyanate carbon": "[CX2](=O)=[C,N]",
+        "Carbodiimide carbon": "[CX2](=N)=N",
+        "Conjugated beta carbon": "[CX3]=[CX3]-[CX3]=O",
         "Alkyl halide carbon": "[CX4][Cl,Br,I]",
         "Nitrile carbon": "C#N",
     }
     nucleophiles = {
+        "Thioether sulfur": "[SX2;+0;!$(SC=O)]([#6])[#6]",
+        "Trivalent phosphorus": "[PX3;+0;!$(P=*)]",
         "Alcohol oxygen": "[OX2H][CX4]",
         "Amine nitrogen": "[NX3;+0;!$(NC=O);!$([N+](=O)[O-])]",
         "Ether oxygen": "[OX2]([#6])[#6]",

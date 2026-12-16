@@ -53,7 +53,7 @@ def test_fragment_limits():
 @pytest.mark.parametrize("smiles,expected", [
     ("[CH+]1C=C1", "aromatic"), ("C1=CC=C1", "antiaromatic"),
     ("C1=CC=CC=CC=CC=C1", "nonaromatic"), ("C1=CCC=C1", "nonaromatic"),
-    ("c1ccc2ccccc2c1", "unresolved"),
+    ("c1ccc2ccccc2c1", "aromatic"), ("c1ccc2c(c1)CCC2", "unresolved"),
 ])
 def test_ring_model(smiles, expected):
     assert octk.aromaticity(smiles, return_details=True)["classification"] == expected

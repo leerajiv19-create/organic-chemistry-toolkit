@@ -1,0 +1,245 @@
+"""Offline notebook explorer for plan_retrosynthesis results."""
+
+from functools import lru_cache
+from html import escape
+
+from rdkit import Chem
+from rdkit.Chem.Draw import rdMolDraw2D
+
+from .mechanisms import mechanism_library
+from .planning import reaction_outcomes
+
+
+@lru_cache(maxsize=128)
+def _drawing(smiles, numbered=False):
+    mol = Chem.MolFromSmiles(smiles)
+    drawer = rdMolDraw2D.MolDraw2DSVG(240, 126)
+    drawer.drawOptions().addAtomIndices = numbered
+    rdMolDraw2D.PrepareAndDrawMolecule(drawer, mol)
+    drawer.FinishDrawing()
+    svg = drawer.GetDrawingText()
+    return svg[svg.index("<svg"):].replace(
+        "<svg", '<svg style="max-width:100%;height:auto" role="img" '
+        f'aria-label="{escape(smiles)}"', 1
+    )
+
+
+def _molecule(smiles, label, numbered=False):
+    return (
+        '<div style="flex:1 1 150px;min-width:0;text-align:center">'
+        f'<b>{escape(label)}</b><br>{_drawing(smiles, numbered)}<br>'
+        f'<code style="white-space:normal">{escape(smiles)}</code></div>'
+    )
+
+
+def _tree(route, steps, selected):
+    """Follow actual parent edges; don't expand a shared intermediate twice."""
+    seen = set()
+
+    def branch(number):
+        step = steps[number]
+        if number in seen:
+            return f"↑ Shared product of step {number}"
+        seen.add(number)
+        parents = {steps[i]["product"]: i for i in step["depends_on"]}
+        inputs = []
+        for smiles in step["inputs"]:
+            if smiles in parents:
+                child = branch(parents[smiles])
+            else:
+                label = "Missing" if smiles in route["missing"] else "In stock"
+                child = _molecule(smiles, label)
+            inputs.append(
+                '<div style="border-left:2px solid #8396aa;padding-left:8px;'
+                f'flex:1 1 165px;min-width:0">↑ {child}</div>'
+            )
+        label = f"Step {number} · {step['reaction']}"
+        if step["check"] != "exact_match":
+            label += " · " + step["stereo_scope"]
+        border = "3px solid #16867d" if selected == number else "1px solid #8396aa"
+        return (
+            f'<div style="border:{border};border-radius:8px;padding:4px">'
+            + _molecule(step["forward_product"], label)
+            + '</div><div style="display:flex;flex-wrap:wrap;gap:6px">'
+            + "".join(inputs) + "</div>"
+        )
+
+    return branch(max(steps))
+
+
+def _bond_changes(step):
+    # The planner stores only formed/changed sites. Recover broken bonds and
+    # orders from the exact forward outcome, never a connectivity-only match.
+    first, *second = step["inputs"]
+    report = reaction_outcomes(first, step["reaction"], *second, explain=True)
+    for row in report["ranked_outcomes"]:
+        if step["forward_product"] not in row["products"]:
+            continue
+        changes = row["why"]["changes"]
+        edits = []
+        for kind in ("formed", "broken", "changed"):
+            for edit in changes.get(kind + "_bonds", ()):
+                pair = " – ".join(edit["atoms"])
+                edits.append(f"{kind}: {pair} ({edit['before'] or 'none'} → {edit['after'] or 'none'})")
+        if edits:
+            return "; ".join(edits)
+        break
+    return "; ".join(" – ".join(pair) for pair in step["bond_sites"]) or "Not mapped"
+
+
+def _sources(step):
+    lines = []
+    for index, ref in sorted(step["carbon_origins"].items()):
+        source = "template supplied" if ref is None else f"input {ref[0]+1} atom {ref[1]}"
+        origin = step["route_origins"].get(index)
+        if origin:
+            kind, start, atom = origin
+            source += f" ({kind} {start}, atom {atom})"
+        lines.append(f"C[{index}] ← {source}")
+    return "; ".join(lines) or "Not mapped"
+
+
+def _guidance(reaction):
+    family = {
+        "halide to nitrile": "SN2", "halide to alcohol": "SN2",
+        "dehydrohalogenation": "E2", "esterification": "Fischer esterification",
+        "NaBH4 aldehyde reduction": "carbonyl reduction",
+        "NaBH4 ketone reduction": "carbonyl reduction",
+    }.get(reaction, reaction)
+    if family in mechanism_library:
+        titles = " → ".join(frame["title"] for frame in mechanism_library[family])
+        return f"{family} (schematic example): {titles}"
+    return "No matching schematic. Use the bond changes to identify the reacting sites."
+
+
+def _details(step):
+    pictures = [_molecule(s, f"Input {i}", True) for i, s in enumerate(step["inputs"], 1)]
+    pictures.append(_molecule(step["forward_product"], "Forward product", True))
+    if step["product"] != step["forward_product"]:
+        pictures.append(_molecule(step["product"], "Required structure"))
+    fields = [
+        ("Reagents / conditions", step["conditions"]),
+        ("Rationale", " ".join(filter(None, (step["rationale"], step["site_reason"])))),
+        ("Mechanism guide", _guidance(step["reaction"])),
+        ("Stereo", f"{step['check'].replace('_', ' ')} · {step['stereo_scope']}. {step['stereo']}"),
+        ("Selectivity", step["selectivity"]),
+        ("Protection & cautions", " ".join(step["cautions"]) or "None flagged by this model."),
+        ("Changed bonds (template edits)", _bond_changes(step)),
+        ("Carbon sources (zero-based atom indices)", _sources(step)),
+    ]
+    if step["new_cc_bonds"]:
+        fields.append(("New mapped C–C bonds", ", ".join(f"{a}–{b}" for a, b in step["new_cc_bonds"])))
+    groups = [" + ".join(group) for group in step["other_products"]]
+    fields.append(("Competing products", f"{step['alternatives']} modeled alternative set(s). "
+                   + ("Other template sets: " + "; ".join(groups) if groups else "")))
+    return (
+        '<div style="display:flex;flex-wrap:wrap;gap:6px">' + "".join(pictures) + "</div>"
+        + "".join(f"<p><b>{label}</b> · {escape(value)}</p>" for label, value in fields)
+    )
+
+
+def _route_view(w, result, use_structure):
+    """Build an independent widget for this result; pass raw SMILES to the editor."""
+    routes = {r["route"]: r for r in result["routes"].to_dict("records")}
+    chains = {i: {} for i in routes}
+    for step in result["steps"].to_dict("records"):
+        chains[step["route"]][step["step"]] = step
+
+    def wrap(text):
+        return f'<div style="overflow-wrap:anywhere">{text}</div>'
+
+    def html(text):
+        return w.HTML(wrap(text), layout=w.Layout(width="100%"))
+
+    def choose(title, options):
+        return w.Dropdown(description=title, options=options, layout=w.Layout(width="100%"))
+
+    header = html(
+        f"<b>{escape(result['status'])}</b> · {len(routes)} of {result['found']} routes shown"
+        f" · Requested target: <code>{escape(result['target'])}</code>"
+        + "<details><summary>Search notes and ranking</summary>"
+        + "".join(f"<p>{escape(note)}</p>" for note in result["notes"]) + "</details>"
+    )
+    if not routes:
+        button = w.Button(description="Use target")
+        button.on_click(lambda _: use_structure(result["target"]))
+        return w.VBox([header, html(_molecule(result["target"], "Target")), button])
+
+    options = []
+    for i, route in routes.items():
+        checks = []
+        if route["unresolved"]:
+            checks.append("unresolved stereo")
+        if route["target_variants"]:
+            checks.append("target variant")
+        status = ", ".join(checks) or "exact match"
+        options.append((f"{i} · {status} · {route['steps']} steps · {route['missing_count']} missing", i))
+
+    def panel(title, choices):
+        selector = choose(title, choices)
+        summary = html("")
+        tree = html("")
+        detail = html("")
+        pick = choose("Step", [])
+        structure = choose("Structure", [])
+        button = w.Button(description="Use structure")
+        button.on_click(lambda _: use_structure(structure.value))
+
+        def show_step(_=None):
+            steps = chains[selector.value]
+            step = steps[pick.value]
+            molecules = [("Forward product", step["forward_product"])]
+            if step["product"] != step["forward_product"]:
+                molecules.append(("Required structure", step["product"]))
+            molecules.extend((f"Input {i}", s) for i, s in enumerate(step["inputs"], 1))
+            molecules.extend((f"Alternative {i}", s)
+                             for i, group in enumerate(step["other_products"], 1) for s in group)
+            structure.options = [(f"{label}: {s}", s) for label, s in molecules]
+            structure.index = 0
+            tree.value = wrap(_tree(routes[selector.value], steps, pick.value))
+            detail.value = wrap(_details(step))
+
+        def show_route(_=None):
+            route = routes[selector.value]
+            steps = chains[selector.value]
+            review = list(route["review"])
+            if route["unresolved"]:
+                review.append("Conditional route: the forward model does not establish all required stereo.")
+            if any("protection" in s["reaction"] for s in steps.values()):
+                review.append("Check that the protecting group survives intervening steps and that "
+                              "removal leaves the other functional groups intact.")
+            summary.value = wrap(
+                f"<b>Route {selector.value}</b> · {escape(route['comparison'])} "
+                f"Longest branch: {route['longest_branch']} · Penalty: {route['penalty']} "
+                f"· Minor steps: {route['minor_steps']} · Cautions: {route['caution_count']}"
+                + "".join(f"<br>{escape(note)}" for note in review)
+            )
+            pick.unobserve(show_step, names="value")
+            pick.options = [(f"{i} · {s['reaction']}", i) for i, s in steps.items()]
+            pick.value = max(steps)
+            pick.observe(show_step, names="value")
+            show_step()
+
+        pick.observe(show_step, names="value")
+        selector.observe(show_route, names="value")
+        show_route()
+        return w.VBox([selector, summary, tree, pick, structure, button, detail],
+                      layout=w.Layout(flex="1 1 390px", min_width="0"))
+
+    primary = panel("Route", options)
+    panels = w.Box([primary], layout=w.Layout(display="flex", flex_flow="row wrap", width="100%"))
+    children = [header]
+    if len(routes) > 1:
+        compare = w.Checkbox(description="Compare two routes")
+        secondary = None
+
+        def toggle(change):
+            nonlocal secondary
+            if change["new"] and secondary is None:
+                current = primary.children[0].value
+                secondary = panel("Compare", sorted(options, key=lambda choice: choice[1] == current))
+            panels.children = (primary, secondary) if change["new"] else (primary,)
+
+        compare.observe(toggle, names="value")
+        children.append(compare)
+    return w.VBox([*children, panels], layout=w.Layout(width="100%"))

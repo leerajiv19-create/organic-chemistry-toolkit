@@ -68,6 +68,7 @@ def _names():
         ("CC(C)(C)O", "2-methylpropan-2-ol", "tert-butanol"),
         ("OCCO", "ethane-1,2-diol", "ethylene glycol"),
         ("CCOCC", "ethoxyethane", "diethyl ether"),
+        ("O1CCOCC1", "1,4-dioxane", None),
         ("c1ccccc1", "benzene", None),
         ("n1ccccc1", "pyridine", None),
         ("c1ccsc1", "thiophene", None),

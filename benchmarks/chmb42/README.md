@@ -1,5 +1,22 @@
 # CHMB42: Winter midterms, tutorials and lecture examples
 
+## V1.6.0 Phase 4 · inspected IR patterns
+
+The current offline rerun matches **65/68**, excluding four online checks.
+The original positive-band cases still tie on 2013 Q4 (B/C) and Q6 (B/D).
+The raw aromatic flag on Tutorial 1 Q1a remains a separate discrepancy.
+The [read-only supplement](ir_evidence.py) checks that the positive matches
+are unchanged, then adds a manually inspected absence from the midterm
+diagrams on PDF pp. 3–4. With no convincing terminal-vinyl pattern in Q4,
+only B has no conflict; with no convincing aromatic stretch pattern in Q6,
+only D has no conflict. Both supplemental checks pass. These are tentative
+readings, not automatic image analysis or two extra original-panel matches.
+
+Run `python -X utf8 benchmarks/chmb42/ir_evidence.py`. To explore the
+alternatives, open **Spectra → Compare unknowns** and load the CHMB42
+alcohol or aldehyde investigation. Compare first with no absent patterns,
+then add the relevant feature and repeat.
+
 ## Extended Phase 7 results
 
 The [extended preview](results-1.6.0-preview-extended.csv) matched **67/72**

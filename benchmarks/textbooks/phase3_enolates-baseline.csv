@@ -1,0 +1,31 @@
+reference,last_operation,input,expected,connectivity,as_drawn
+S252 25.2,enolate alkylation,"('CCOC(=O)C1CCCC1=O', [('enolate alkylation', 'CCBr')])",CCOC(=O)C1(CC)CCCC1=O,True,True
+S254 25.4,aldol addition,"('CC=O', [('aldol addition', 'CC=O')])",CC(O)CC=O,True,True
+S257 25.7,enolate alkylation,"('O=C1CC(C)CCC1', [('enolate alkylation', 'CCBr')])",CCC1C(=O)CCCC1C,True,True
+S257 25.7,enolate alkylation,"('CC(C)C(C)=O', [('enolate alkylation', 'CCBr')])",CCC(C)(C)C(C)=O,True,True
+S257 25.7,enolate alkylation,"('O=C1C=C(C)CC1', [('enolate alkylation', 'CCBr')])",CCC1CC(C)=CC1=O,True,True
+S259 25.10,aldol addition,"('CCCC=O', [('aldol addition', 'CCCC=O')])",CCCC(O)C(C=O)CC,True,True
+S262 25.13,enolate alkylation,"('CN1CCCCCC1=O', [('enolate alkylation', 'CCBr')])",CCC1CCCCN(C)C1=O,True,True
+S265 26.3,aldol dehydration,"('O=C1CCCCC1', [('aldol addition', 'O=Cc1ccccc1'), ('aldol dehydration', None), ('aldol addition', 'O=Cc1ccccc1'), ('aldol dehydration', None)])",O=C1/C(=C/c2ccccc2)CCC/C1=C\c1ccccc1,True,False
+S266 26.4,aldol dehydration,"('O=CCC(C)C', [('aldol addition', 'O=CCC(C)C'), ('aldol dehydration', None)])",CC(C)C/C=C(\C=O)C(C)C,True,False
+S266 26.4,aldol dehydration,"('O=CCC(C)C', [('aldol addition', 'O=CCC(C)CC'), ('aldol dehydration', None)])",CCC(C)C/C=C(\C=O)C(C)C,True,False
+S266 26.4,aldol dehydration,"('O=CCC(C)CC', [('aldol addition', 'O=CCC(C)C'), ('aldol dehydration', None)])",CCC(C)/C(C=O)=C/CC(C)C,True,False
+S266 26.4,aldol dehydration,"('O=CCC(C)CC', [('aldol addition', 'O=CCC(C)CC'), ('aldol dehydration', None)])",CCC(C)C/C=C(\C=O)C(C)CC,True,False
+S267 26.5,aldol dehydration,"('CCC(C)=O', [('aldol addition', 'CCC=O'), ('aldol dehydration', None)])",CC/C=C/C(=O)CC,True,False
+S268 26.6,aldol addition,"('CC(C)C(=O)c1ccccc1', [('aldol addition', 'C=O')])",CC(C)(CO)C(=O)c1ccccc1,True,True
+S270 26.8,aldol addition,"('CCC=O', [('aldol addition', 'CCC=O')])",CCC(O)C(C)C=O,True,True
+S285 27.9,enolate alkylation,"('O=C1CCCC1S(=O)(=O)c1ccccc1', [('enolate alkylation', 'CS(=O)(=O)OCC(=C)C[Si](C)(C)C')])",C=C(CC1(S(=O)(=O)c2ccccc2)CCCC1=O)C[Si](C)(C)C,True,True
+S293 28.3,enolate alkylation,"('CCC(=O)OCC', [('Claisen condensation', 'CCC(=O)OCC'), ('enolate alkylation', 'CI')])",CCOC(=O)C(C)(C)C(=O)CC,True,True
+S296 28.4,aldol dehydration,"('CCCC(C)=O', [('aldol addition', 'O=C1CCCCC1'), ('aldol dehydration', None)])",CCCC(=O)C=C1CCCCC1,True,True
+S298 28.5,aldol dehydration,"('CC(=O)CCC(C)C', [('aldol addition', 'O=Cc1ccccc1'), ('aldol dehydration', None)])",CC(C)CCC(=O)/C=C/c1ccccc1,True,False
+S298 28.5,aldol dehydration,"('O=C1CCCC1', [('aldol addition', 'O=C1CCCC1'), ('aldol dehydration', None)])",O=C1CCCC1=C1CCCC1,True,True
+S304 28.9,enolate alkylation,"('O=C1CCCC1', [('enolate alkylation', 'BrCC(C)=O')])",CC(=O)CC1CCCC1=O,True,True
+S330 30.8,aldol dehydration,"('CC(=O)c1ccco1', [('aldol addition', 'COc1ccccc1C=O'), ('aldol dehydration', None)])",COc1ccccc1/C=C/C(=O)c1ccco1,True,False
+S342 31.8,aldol dehydration,"('CC(C)(C)C(C)=O', [('aldol addition', 'CC(C)(C)C=O'), ('aldol dehydration', None)])",CC(C)(C)/C=C/C(=O)C(C)(C)C,True,False
+S362 32.12,aldol dehydration,"('C[C@@]12CCC[C@@H](F)[C@@]1(O)CC3(OCCO3)CC2', [('cyclic ketal deprotection', None), ('aldol dehydration', None)])",C[C@@]12CCC[C@@H](F)C1=CC(=O)CC2,True,True
+S367 33.4,enolate alkylation,"('C[C@H](O)CC(=O)OCC', [('enolate alkylation', 'C=CCBr')])",C=CC[C@@H](C(=O)OCC)[C@H](C)O,True,False
+S368 33.5,aldol addition,"('C[Si](C)(C)O[C@@H](C(C)(C)C)C(=O)CC', [('aldol addition', 'CC=O')])",C[C@H](C(=O)[C@@H](O[Si](C)(C)C)C(C)(C)C)[C@@H](C)O,True,False
+S373 33.11,aldol addition,"('CCC(=O)C(C)(C)O[Si](C)(C)C', [('aldol addition', 'C1CCCCC1[C@H](C)C=O')])",C[C@@H](C(=O)C(C)(C)O[Si](C)(C)C)[C@@H](O)[C@@H](C)C1CCCCC1,True,False
+S417 36.12,aldol dehydration,"('C[C@]12CCCC[C@@]1(C)CC(=O)CC2O', [('aldol dehydration', None)])",C[C@@]12CCCC[C@]1(C)C=CC(=O)C2,True,True
+S477 40.1,enolate alkylation,"('CC1C(=O)CCC1=O', [('enolate alkylation', 'CCOC(=C)CBr')])",C=C(CC1(C)C(=O)CCC1=O)OCC,True,True
+S492 41.4,enolate alkylation,"('O=C1[C@H](c2ccccc2)O[C@H](C(C)(C)C)O1', [('enolate alkylation', 'CCCBr')])",CCC[C@@]1(c2ccccc2)O[C@H](C(C)(C)C)OC1=O,True,False

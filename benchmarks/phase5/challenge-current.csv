@@ -1,0 +1,16 @@
+case,target,stock,max_steps,max_nodes,forward_depth,carbon_stock,status,limited,expanded,found,displayed,exact_replays,shortest,features
+registry-3,CCC(=C)CC=O,CCC(=O)CC=O,3,500,1,False,stock matched,0,48,3,3,3,3,protection
+registry-9,CC(=O)CCC=CCCC(C)C,"CC(=O)CCCO,CC(C)CC[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1",4,500,1,True,stock matched,0,187,4,4,4,2,
+registry-16,CC1CCCC(=O)O1,O=CCCCBr,6,500,1,False,stock matched,0,208,8,5,5,6,
+registry-17,O=C1C=CC(C(=O)O)CC1,O=C1C=CCCC1,5,500,1,False,stock matched,0,290,42,5,5,3,
+registry-37,CC(=O)CCCCCOC(=O)c1ccccc1,CC(=O)CCCCC(=O)OC,4,500,1,False,stock matched,0,93,1,1,1,4,protection
+registry-41,CC(=O)CCCCO,CC(O)CCCCO,3,500,1,True,stock matched,0,30,5,5,5,3,protection
+keto-ester,CC(=O)CCCCCO,CC(=O)CCCCC(=O)OC,3,500,1,True,stock matched,0,29,1,1,1,3,protection
+halo-aldehyde,CC(O)CCCC=O,"O=CCCCBr,CC=O",4,500,1,True,stock matched,0,111,3,3,3,4,protection
+amide,CC(=O)NCC,"CCOC(C)=O,CCBr",2,500,2,True,stock matched,0,15,1,1,1,2,
+beta-keto-ester,CCOC(=O)CC(C)=O,"CCOC(C)=O,CC(=O)Cl",1,500,0,True,stock matched,0,1,1,1,1,1,
+registry-22I,CCCC(=O)O,"CCOC(=O)CC(=O)OCC,CCBr",4,500,1,True,stock matched,0,34,5,5,5,4,
+registry-22II,O=C(O)C1CCCC1,"CCOC(=O)CC(=O)OCC,BrCCCCCl",5,500,1,True,stock matched,0,25,2,2,2,5,
+keto-ester-homolog,CCC(=O)CCCCO,CCC(=O)CCCC(=O)OCC,3,500,1,True,stock matched,0,32,1,1,1,3,protection
+amide-homolog,CCC(=O)NCCC,"CCOC(=O)CC,CCCBr",2,500,2,True,stock matched,0,18,1,1,1,2,
+beta-keto-ester-homolog,CCOC(=O)CC(=O)CC,"CCOC(C)=O,CCC(=O)Cl",1,500,0,True,stock matched,0,1,1,1,1,1,

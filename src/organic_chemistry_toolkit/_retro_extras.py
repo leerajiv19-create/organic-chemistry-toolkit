@@ -14,7 +14,7 @@ from .registry import reaction_registry
 from .route_planner import _step
 
 
-def _ai_routes(target, count):
+def _ai_routes(target, count, inventory=None):
     executable = "Scripts/python.exe" if os.name == "nt" else "bin/python"
     python = Path.home() / ".venv-retro" / executable
     if not python.is_file() or not (Path.home() / ".octk/aizynthfinder/config.yml").is_file():
@@ -25,8 +25,8 @@ def _ai_routes(target, count):
         input=json.dumps(target), capture_output=True, encoding="utf8", timeout=150,
     )
     if result.returncode:
-        raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr else "AI search failed")
-    return _review_routes(json.loads(result.stdout), target, count)
+        raise RuntimeError(result.stderr.strip().splitlines()[-1] if result.stderr.strip() else "AI search failed")
+    return _review_routes(json.loads(result.stdout), target, count, inventory)
 
 
 def _replay(inputs, product):
@@ -43,32 +43,99 @@ def _replay(inputs, product):
         ):
             continue
         step = _step(inputs, name, product, "Independent forward check of an AI proposal.")
-        if step and step["check"] == "exact_match":
+        if step and step["check"] == "exact_match" and _ai_key(step["forward_product"]) == product:
             matches.append(step)
     return matches
 
 
-def _review_routes(routes, target, count):
-    def key(smiles):
-        mol = Chem.MolFromSmiles(smiles)
-        if mol is None:
-            raise ValueError("Invalid AI structure.")
-        return _syn_key(mol)
+def _ai_key(smiles):
+    """Parse worker SMILES locally; never resolve a failed parse as a name."""
+    if not isinstance(smiles, str) or not smiles.strip() or len(smiles.split()) != 1:
+        raise ValueError("Invalid AI structure.")
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None or not mol.GetNumAtoms():
+        raise ValueError("Invalid AI structure.")
+    return _syn_key(mol)
+
+
+def _proposal_steps(route):
+    if not isinstance(route, (list, tuple)) or not route:
+        raise ValueError("AI route does not end at the requested target.")
+    for pair in route:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            raise ValueError("Invalid AI step.")
+        product, inputs = pair
+        if not isinstance(inputs, (list, tuple)) or not inputs:
+            raise ValueError("Invalid AI precursors.")
+        yield _ai_key(product), tuple(sorted(map(_ai_key, inputs)))
+
+
+def _required_stock(steps, target):
+    """Walk all branches backwards. A shared intermediate needs one producer."""
+    needed = {target}
+    produced = set()
+    for product, inputs in reversed(steps):
+        if product not in needed or product in produced:
+            return None  # Unused or duplicate step.
+        produced.add(product)
+        if produced.intersection(inputs):
+            return None  # Self-loop, cycle or precursor made after use.
+        needed.remove(product)
+        needed.update(inputs)
+    return tuple(sorted(needed))
+
+
+def _audit_inventory(review, stock):
+    """Compare reviewed proposal leaves to user stock, never to the ZINC snapshot.
+
+    Stock is an iterable of SMILES or None when no inventory was supplied.
+    Even a complete replay with matching leaves is only an AI proposal: planner
+    budgets, protection rules and carbon provenance are separate checks.
+    """
+    if review.empty:
+        return review
+    if isinstance(stock, str):
+        raise ValueError("Supply inventory as a collection of SMILES.")
+    inventory = None if stock is None else set(map(_ai_key, stock))
+    frame = review.copy()
+    frame["missing_stock"] = [
+        None if inventory is None or leaves is None else tuple(sorted(set(leaves) - inventory))
+        for leaves in frame.required_stock
+    ]
+    frame["exact_stock"] = pd.array(
+        [None if missing is None else not missing for missing in frame.missing_stock], dtype="boolean"
+    )
+    frame["proposal_status"] = [
+        "disconnected or redundant" if not row.connected else
+        "unverified replay" if not row.all_steps_replayed else
+        "stock unchecked" if inventory is None else
+        "missing stock" if row.missing_stock else "replayed from stock"
+        for row in frame.itertuples()
+    ]
+    return frame
+
+
+def _review_routes(routes, target, count, inventory=None):
+    """Review exact-target AI proposals without treating them as inventory plans."""
+    if not isinstance(routes, (list, tuple)):
+        raise ValueError("Invalid AI routes.")
+    target = _ai_key(target)
 
     rows = []
     checks = {}
     for number, route in enumerate(routes[:count], 1):
-        if not route or key(route[-1][0]) != key(target):
+        steps = list(_proposal_steps(route))
+        if steps[-1][0] != target:
             raise ValueError("AI route does not end at the requested target.")
-        for index, (product, inputs) in enumerate(route, 1):
-            product = key(product)
-            inputs = tuple(sorted(map(key, inputs)))
+        leaves = _required_stock(steps, target)
+        for index, (product, inputs) in enumerate(steps, 1):
             pair = (inputs, product)
-            if pair not in checks:
+            if leaves is not None and pair not in checks:
                 checks[pair] = _replay(inputs, product)
-            matches = checks[pair]
+            matches = checks[pair] if leaves is not None else ()
             rows.append(dict(
                 route=number, step=index, inputs=inputs, product=product,
+                source="AI proposal", connected=leaves is not None, required_stock=leaves,
                 exact_replay=matches[0]["reaction"] if matches else "unverified",
                 matching_templates=tuple(step["reaction"] for step in matches),
                 cautions=tuple(dict.fromkeys(c for step in matches for c in step["cautions"])),
@@ -76,7 +143,7 @@ def _review_routes(routes, target, count):
     frame = pd.DataFrame(rows)
     if not frame.empty:
         frame["all_steps_replayed"] = frame.exact_replay.ne("unverified").groupby(frame.route).transform("all")
-    return frame
+    return _audit_inventory(frame, inventory)
 
 
 def _drawing(target):

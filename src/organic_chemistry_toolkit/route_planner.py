@@ -3,12 +3,14 @@
 from functools import lru_cache
 from heapq import heappop, heappush
 from html import escape
-from itertools import count
+from itertools import chain as concatenate, count
+from collections import Counter
 
 import pandas as pd
 from IPython.display import HTML, display
 from rdkit import Chem
 from rdkit.Chem import Draw
+from rdkit.Chem import rdChemReactions
 
 from ._frontier import _cost, _forward_index, _priority_function
 from ._skeleton import _compare, _cuts, _skeleton, _trace_route
@@ -34,6 +36,32 @@ def _cautions(reaction, inputs):
     """Qualify a structural match when the simplified template omits competing chemistry."""
     substrate = Chem.MolFromSmiles(inputs[0])
     notes = []
+    if reaction == "aldehyde to nitrile" and substrate.HasSubstructMatch(Chem.MolFromSmarts("[#6]C(=O)[#6]")):
+        notes.append("Oxime formation can also involve the ketone. Check aldehyde selectivity.")
+    if reaction == "DIBAL-H nitrile reduction" and substrate.HasSubstructMatch(Chem.MolFromSmarts("[OH]")):
+        notes.append("Free O–H consumes hydride and complicates partial reduction.")
+    if reaction == "PCC primary alcohol oxidation" and substrate.HasSubstructMatch(Chem.MolFromSmarts("[CH;X4][OH]")):
+        notes.append("A secondary alcohol can also oxidize; check whether the two sites can be distinguished.")
+    if reaction == "NaBH4 aldehyde reduction" and substrate.HasSubstructMatch(Chem.MolFromSmarts("[#6]C(=O)[#6]")):
+        notes.append("A ketone may also be reduced; verify selective aldehyde reduction.")
+    if reaction.startswith("Wittig ") and not reaction.endswith("formation"):
+        if substrate.HasSubstructMatch(Chem.MolFromSmarts("[OH]")):
+            notes.append("Unprotected O–H can consume a basic ylide.")
+        if substrate.HasSubstructMatch(Chem.MolFromSmarts("[#6]C(=O)[#6]")) and _has_aldehyde(inputs[0]):
+            notes.append("Ketone olefination may compete. Check the choice of ylide and carbonyl protection.")
+    if reaction == "TBS alcohol protection" and len(substrate.GetSubstructMatches(
+            Chem.MolFromSmarts("[CX4][OH]"))) > 1:
+        notes.append("Several alcohols can be silylated. Check site selectivity and overprotection.")
+    if reaction == "cyclic acetal protection" and substrate.HasSubstructMatch(
+            Chem.MolFromSmarts("[#6]C(=O)[#6]")):
+        notes.append("Ketone protection can compete with aldehyde protection.")
+    if reaction == "amine alkylation":
+        notes.append("Further alkylation can compete; the template shows one substitution.")
+    if reaction in ("ester enolate acylation", "malonic ester alkylation", "acetoacetic ester alkylation"):
+        notes.append("Check competing enolates and repeat substitution at remaining acidic sites.")
+    if reaction == "Grignard addition" and any(Chem.MolFromSmiles(s).HasSubstructMatch(
+            Chem.MolFromSmarts("[#6]1OCCO1")) for s in inputs):
+        notes.append("Use a mild workup if the acetal must survive until a separate hydrolysis.")
     if reaction == "Friedel-Crafts acryloylation":
         notes.append("Acryloyl compounds can polymerize or undergo conjugate addition.")
     if reaction in ("Friedel-Crafts cyclopentylation", "Friedel-Crafts cyclohexylation"):
@@ -50,10 +78,10 @@ def _cautions(reaction, inputs):
         notes.append("The two tertiary alcohols can eliminate or rearrange instead of closing the ring.")
         if Chem.MolFromSmiles(inputs[1]).HasSubstructMatch(Chem.MolFromSmarts("C=C")):
             notes.append("The alkene may also react under acidic cyclization conditions.")
-    if reaction.startswith("phenol acylation with") and substrate.HasSubstructMatch(
+    if reaction.startswith(("phenol acylation with", "alcohol acylation with")) and substrate.HasSubstructMatch(
         Chem.MolFromSmarts("[NX3;H1,H2;!$(NC=O)]")
     ):
-        notes.append("An unprotected amine can compete with phenolic oxygen for acylation.")
+        notes.append("An unprotected amine can compete with oxygen for acylation.")
     if reaction.startswith(("Friedel-Crafts ", "Gattermann-Koch ")):
         if substrate.HasSubstructMatch(_HALOARENE):
             notes.append("Halogen substitution deactivates the ring; check whether it reacts.")
@@ -104,6 +132,9 @@ def _carbon_trace(inputs, product, origins):
 def _step(inputs, reaction, target, reason):
     """Find a reproducing reactant order. Never turn a stereo mismatch into a match."""
     if reaction == "NaBH4 ketone reduction" and _has_aldehyde(inputs[0]):
+        return None
+    if reaction.startswith("Wittig ") and any(Chem.MolFromSmiles(s).HasSubstructMatch(
+            Chem.MolFromSmarts("C(=O)[OH]")) for s in inputs):
         return None
     for s in inputs:
         mol = Chem.MolFromSmiles(s)
@@ -186,6 +217,7 @@ def _step(inputs, reaction, target, reason):
                     stereo_scope=_stereo_scope(actual, target, status),
                     selectivity=selectivity,
                     alternatives=alternatives,
+                    other_products=tuple(group for group in result["outcomes"] if group != row["products"]),
                     cautions=_cautions(reaction, order),
                     rationale=reason,
                     site_reason=row["why"].get("site_explanation", ""),
@@ -216,20 +248,24 @@ def _products(inputs, rx):
 
 
 def _protection(inputs, rx, target):
-    """Try a single mask on the carbonyl substrate, never on a preformed metal reagent."""
-    if rx == "NaBH4 ketone reduction":
+    """Mask one competing site, transform the exposed site and verify release."""
+    if rx in ("NaBH4 ketone reduction", "Wittig methylenation"):
         protect, remove = "cyclic acetal protection", "cyclic acetal deprotection"
-        why = "Mask the competing aldehyde before ketone reduction. Check selective acetal formation and acid stability."
+        why = "Mask the competing aldehyde before reacting at the ketone. Check acid stability."
+    elif rx == "PCC secondary alcohol oxidation":
+        protect, remove = "TBS alcohol protection", "TBS deprotection"
+        why = "Mask the primary alcohol before oxidizing the secondary alcohol."
     else:
         protect, remove = "TBS alcohol protection", "TBS deprotection"
         why = "Mask a free alcohol to prevent quenching the carbon nucleophile. Check silyl ether stability."
     for x in inputs:
-        if not Chem.MolFromSmiles(x).HasSubstructMatch(Chem.MolFromSmarts("[CX3]=O")):
+        if rx != "PCC secondary alcohol oxidation" and not Chem.MolFromSmiles(x).HasSubstructMatch(
+                Chem.MolFromSmarts("[CX3]=O")):
             continue
         partners = list(inputs)
         partners.remove(x)
         for mask in _products((x,), protect):
-            if rx == "NaBH4 ketone reduction" and _has_aldehyde(mask):
+            if protect == "cyclic acetal protection" and _has_aldehyde(mask):
                 continue
             pair = (mask, *partners)
             for intermediate in _products(pair, rx):
@@ -253,13 +289,18 @@ def _has_aldehyde(smiles):
 
 def _masked_ester_routes(start):
     """Build from an actual ester, so the discarded alcohol is never guessed."""
-    protect = "cyclic acetal protection"
-    reduction = "LiAlH4 ester reduction"
-    release = "cyclic acetal deprotection"
-    if not _has_aldehyde(start) or not Chem.MolFromSmiles(start).HasSubstructMatch(
-        Chem.MolFromSmarts("C(=O)O[#6]")
-    ):
+    mol = Chem.MolFromSmiles(start)
+    if not mol.HasSubstructMatch(Chem.MolFromSmarts("C(=O)O[#6]")):
         return
+    if _has_aldehyde(start):
+        group = "acetal"
+    elif mol.HasSubstructMatch(Chem.MolFromSmarts("[#6]C(=O)[#6]")):
+        group = "ketal"
+    else:
+        return
+    protect = f"cyclic {group} protection"
+    reduction = "LiAlH4 ester reduction"
+    release = f"cyclic {group} deprotection"
     for masked in _products((start,), protect):
         if _has_aldehyde(masked):
             continue
@@ -270,15 +311,81 @@ def _masked_ester_routes(start):
             for intermediate in group:
                 for product in _products((intermediate,), release):
                     steps = (
-                        _step((start,), protect, masked, "Protect the aldehyde before strong hydride reduction."),
+                        _step((start,), protect, masked, "Protect the competing carbonyl before strong hydride reduction."),
                         _step((masked,), reduction, intermediate, "Retain the masked fragment after ester cleavage."),
-                        _step((intermediate,), release, product, "Restore the aldehyde after reduction."),
+                        _step((intermediate,), release, product, "Restore the carbonyl after reduction."),
                     )
                     if all(steps):
                         yield steps
 
 
-def _options(target, protection, issues, incoming=()):
+def _masked_metal_routes(inputs, target, stock):
+    """Protect a halo carbonyl *before* making the organometallic partner."""
+    for metal, partner in (inputs, inputs[::-1]):
+        if "[Mg]" not in metal:
+            continue
+        # Reconstruct only a halide actually present in stock. A masked
+        # reagent cannot be substituted for a supplied incompatible RMgX.
+        mol = Chem.MolFromSmiles(metal)
+        site = mol.GetSubstructMatch(Chem.MolFromSmarts("[#6][Mg][Br,Cl,I]"))
+        if not site:
+            continue
+        _, mg, leaving = site
+        for atomic_number in (35, 17, 53):
+            halide = Chem.RWMol(mol)
+            halide.ReplaceAtom(mg, Chem.Atom(atomic_number))
+            halide.RemoveAtom(leaving)
+            Chem.SanitizeMol(halide)
+            precursor = _syn_key(halide)
+            if precursor not in stock:
+                continue
+            group = "acetal" if _has_aldehyde(precursor) else "ketal"
+            protect, release = f"cyclic {group} protection", f"cyclic {group} deprotection"
+            for mask in _products((precursor,), protect):
+                for reagent in _products((mask,), "Grignard formation"):
+                    for adduct in _products((partner, reagent), "Grignard addition"):
+                        steps = (
+                            _step((precursor,), protect, mask, "Mask the electrophile before metal insertion."),
+                            _step((mask,), "Grignard formation", reagent, "Prepare the masked nucleophile."),
+                            _step((partner, reagent), "Grignard addition", adduct, "Join the carbon fragments."),
+                            _step((adduct,), release, target, "Restore the carbonyl after addition."),
+                        )
+                        if all(steps):
+                            yield steps
+
+
+def _malonate_esters(stock):
+    """Restrict discarded ester groups to simple malonates present in stock."""
+    for name, alkyl in (("methyl", "[CH3]"), ("ethyl", "[CH2][CH3]")):
+        pattern = Chem.MolFromSmarts(f"[CX4](C(=O)O{alkyl})C(=O)O{alkyl}")
+        if any(Chem.MolFromSmiles(s).HasSubstructMatch(pattern) for s in stock):
+            yield name + " ester formation"
+
+
+def _malonate_options(target, esters):
+    """Restore a lost carboxyl, then undo both hydrolyses. Verify all three arrows."""
+    acid = Chem.MolFromSmiles(target)
+    if len(acid.GetSubstructMatches(Chem.MolFromSmarts("C(=O)[OH]"))) != 1:
+        return
+    restore = rdChemReactions.ReactionFromSmarts(
+        "[CX4;!H0:1][C:2](=[O:3])[OH:4]>>[C:1](C(=O)O)[C:2](=[O:3])[OH:4]")
+    for (product,) in restore.RunReactants((acid,)):
+        Chem.SanitizeMol(product)
+        diacid = _syn_key(product)
+        for ester in esters:
+            for mono in _products((diacid,), ester):
+                for diester in _products((mono,), ester):
+                    steps = (
+                        _step((diester,), "ester hydrolysis", mono, "Expose the first carboxyl group."),
+                        _step((mono,), "ester hydrolysis", diacid, "Complete hydrolysis of the malonate."),
+                        _step((diacid,), "malonic acid derivative decarboxylation", target,
+                              "Lose one carboxyl group; the other supplies the acid carbon."),
+                    )
+                    if all(steps):
+                        yield steps
+
+
+def _options(target, protection, issues, incoming=(), stock=()):
     transient = Chem.MolFromSmiles(target).HasSubstructMatch(_DIAZONIUM)
     # Forward proposals must pass exactly the same restrictions and replay
     # checks as a reverse proposal. Never infer a route from similarity alone.
@@ -299,10 +406,17 @@ def _options(target, protection, issues, incoming=()):
         status = r["forward_status"]
         if r["hit_match_cap"]:
             issues.add("Reverse match cap reached; some precursor sets were omitted.")
+        if protection and inputs[0] in stock and (
+            (rx == "PCC secondary alcohol oxidation" and status == "blocked")
+            or (rx == "Wittig methylenation" and _has_aldehyde(inputs[0]) and _has_aldehyde(target))
+        ):
+            yield from _protection(inputs, rx, target)
         if status == "blocked" and rx in ("Grignard addition", "organolithium addition"):
             issues.add(f"{target}: direct {rx} blocked by a functional group; check protic sites.")
             if protection:
                 yield from _protection(inputs, rx, target)
+                if rx == "Grignard addition":
+                    yield from _masked_metal_routes(inputs, target, stock)
             continue
         if status not in ("exact_match", "stereochemistry_unspecified"):
             if rx == "Diels-Alder" and status == "connectivity_mismatch":
@@ -337,6 +451,16 @@ def _explain_routes(routes, priority):
     labels = {"unresolved": "unresolved steps", "target_variants": "target variants", "missing_count": "missing materials",
               "penalty": "penalty points", "steps": "steps", "caution_count": "cautions"}
     for index, (summary, chain) in enumerate(routes):
+        made, levels = {}, {}
+        uses = Counter(s for step in chain for s in step["inputs"])
+        for i, step in enumerate(chain, 1):
+            parents = tuple(sorted({made[s] for s in step["inputs"] if s in made}))
+            levels[i] = 1 + max((levels[p] for p in parents), default=0)
+            made[step["product"]] = i
+            step.update(depends_on=parents, stage=levels[i], uses=uses[step["product"]])
+        summary["longest_branch"] = max(levels.values())
+        summary["shared_intermediates"] = tuple(s for s in made if uses[s] > 1)
+        summary["joins"] = tuple(i for i, step in enumerate(chain, 1) if len(step["depends_on"]) > 1)
         if not index:
             reason = "First by the selected ranking." if len(routes) > 1 else "Only route shown."
         else:
@@ -382,10 +506,15 @@ def _draw_routes(routes):
             svg = getattr(picture, "data", picture)
             body.append(
                 f"<p><b>{i}. {escape(step['reaction'])}</b> · {escape(step['conditions'])}<br>"
-                f"{escape(step['rationale'])} · {escape(step['check'])}</p>"
+                + (f"Requires step(s) {', '.join(map(str, step['depends_on']))}. " if step["depends_on"] else "")
+                + (f"Reserve portions for {step['uses']} uses. " if step["uses"] > 1 else "")
+                + f"{escape(step['rationale'])} · {escape(step['check'])}</p>"
                 + (f"<p>{escape(step['site_reason'])}</p>" if step.get("site_reason") else "")
                 + (f"<p>Model: {escape(step['selectivity'])} · {step['alternatives']} competing product set(s).</p>"
                    if step["alternatives"] else "")
+                + ("<details><summary>Other template outcomes</summary>"
+                   + "".join(f"<p>{escape(' + '.join(group))}</p>" for group in step["other_products"])
+                   + "</details>" if step["other_products"] else "")
                 + "".join(f"<p><i>{escape(note)}</i></p>" for note in step["cautions"])
                 + ("<p>Carbon sources: blue = input 1, orange = input 2, grey = template. "
                    f"New C–C connections between traced atoms: {len(step['new_cc_bonds'])}.</p>"
@@ -419,6 +548,8 @@ def plan_retrosynthesis(
     carbon_stock=False,
     ai_assist=False,
     allow_target_variants=False,
+    exclude=(),
+    avoid_minor=False,
     show=True,
 ):
     """Compare forward-checked routes to a target. Give inventory as a list of SMILES.
@@ -436,11 +567,21 @@ def plan_retrosynthesis(
     replays enter search. ZINC entries are never added to your inventory.
     allow_target_variants permits extra stereochemistry only in the final
     product, preserving every specified configuration. These are not exact hits.
+    exclude lists forbidden template names. avoid_minor rejects steps where the
+    model prefers another outcome; unranked candidates remain possible.
     """
     if not isinstance(inventory, (tuple, list, set)):
         raise ValueError("Supply inventory as a list of structures.")
-    if not all(type(v) == bool for v in (strict_stereo, protection, stock_only, carbon_stock, ai_assist, allow_target_variants, show)):
+    if not all(type(v) == bool for v in (strict_stereo, protection, stock_only, carbon_stock, ai_assist, allow_target_variants, avoid_minor, show)):
         raise ValueError("Use True or False for planner switches.")
+    if isinstance(exclude, str):
+        exclude = [exclude]
+    if not isinstance(exclude, (list, tuple, set)) or any(
+            not isinstance(rx, str) or rx not in reaction_registry for rx in exclude):
+        raise ValueError("Use exact reaction template names for exclude. See list_reactions().")
+    excluded = set(exclude)
+    if not protection:
+        excluded.update(rx for rx, data in reaction_registry.items() if data["category"] == "protection")
     if search not in ("guided", "astar", "breadth"):
         raise ValueError("Choose guided, astar or breadth.")
     forward_depth = _syn_size(forward_depth, "forward_depth", 0)
@@ -460,16 +601,16 @@ def plan_retrosynthesis(
     ai_review = pd.DataFrame()
     suggestions = {}
     if ai_assist and root not in stock:
-        from ._retro_extras import _ai_routes
+        from ._retro_extras import _ai_routes, _audit_inventory
         from subprocess import TimeoutExpired
 
         try:
-            ai_review = _ai_routes(root, 10)
+            ai_review = _audit_inventory(_ai_routes(root, 10), stock)
         except (OSError, ValueError, RuntimeError, TimeoutExpired) as exc:
             issues.add(f"AI assistance unavailable; used toolkit search alone. {exc}")
         for row in ai_review.itertuples():
             for rx in row.matching_templates:
-                if not protection and reaction_registry[rx]["category"] == "protection":
+                if rx in excluded:
                     continue
                 suggestions.setdefault(row.product, set()).add((row.inputs, rx))
         if not ai_review.empty:
@@ -477,7 +618,7 @@ def plan_retrosynthesis(
     expanded = set()
     incoming, forward, limited = _forward_index(
         stock, 0 if root in stock else min(max_steps, forward_depth),
-        min(24, max_nodes // 4), issues,
+        min(24, max_nodes // 4), issues, excluded, root,
     )
     # The exact forward index stays unchanged: a more specific product can
     # satisfy the final request only, never an intermediate or a stock leaf.
@@ -499,6 +640,7 @@ def plan_retrosynthesis(
             for block in _masked_ester_routes(s):
                 protected.setdefault(block[-1]["product"], []).append(block)
     priority_key = _priority_function(search, stock, incoming)
+    esters = tuple(_malonate_esters(stock)) if max_steps >= 3 else ()
 
     @lru_cache(None)
     def options(s):
@@ -512,7 +654,13 @@ def plan_retrosynthesis(
         edges = (*sorted(hints), *incoming.get(s, ()))
         if s == root:
             edges += tuple(sorted(variant_edges))
-        for block in _options(s, protection, issues, edges):
+        for block in concatenate(_options(s, protection, issues, edges, stock), protected.get(s, ()),
+                                 _malonate_options(s, esters) if esters else ()):
+            if any(step["reaction"] in excluded for step in block):
+                continue
+            if avoid_minor and any(step["selectivity"] in ("minor", "alternative") for step in block):
+                issues.add("Excluded steps for which the model favors another outcome.")
+                continue
             if (block[-1]["reaction"] == "TMS deprotection" and stock_only
                     and "Si" not in stock_elements and not hints):
                 continue
@@ -528,7 +676,7 @@ def plan_retrosynthesis(
                     step["rationale"] = "AI proposed these inputs; the toolkit reproduced the product exactly."
             key = tuple((step["reaction"], step["inputs"], step["product"]) for step in block)
             proposals[key] = block
-        return (*proposals.values(), *protected.get(s, ()))
+        return tuple(proposals.values())
 
     # Each state contains every required leaf, including both halves of a coupling.
     # Expand shared intermediates once. Reversing the recorded order gives a
@@ -620,7 +768,9 @@ def plan_retrosynthesis(
     )
     priority = ("unresolved", "target_variants", *priority[1:], "caution_count")
     routes.sort(key=lambda pair: tuple(pair[0][k] for k in priority))
-    selected = routes[:top]
+    # Cached proposal steps can be shared across routes, but step numbers
+    # and dependencies are local to a single forward ordering.
+    selected = [(summary, tuple(step.copy() for step in chain)) for summary, chain in routes[:top]]
     _explain_routes(selected, priority)
     if show:
         _draw_routes(selected)

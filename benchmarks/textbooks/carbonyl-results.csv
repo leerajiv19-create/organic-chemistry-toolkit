@@ -1,0 +1,29 @@
+reference,metric,input,expected,actual,status
+S33 5.1,electrophile,O=C1CCC1,[1],[1],match
+S33 5.1,electrophile,CO[CH+]OC,[2],[2],match
+S33 5.1,electrophile,CSCl,[1],[1],match
+S34 5.2,nucleophile,CC#[C-],[2],[2],match
+S34 5.2,nucleophile,NN,"[0, 1]","[0, 1]",match
+S34 5.2,nucleophile,COP(OC)OC,[2],[2],match
+S35 5.3,balanced,"(['[OH-]', 'CC(O)(Cl)C'], ['O', 'CC(C)=O', '[Cl-]'])",True,True,match
+S36 5.4,balanced,"(['[O-]C(O)c1ccccc1', 'O=Cc1ccccc1'], ['O=C(O)c1ccccc1', '[O-]Cc1ccccc1'])",True,True,match
+S37 5.5,arrows,"('CCCI.[OH-]', 'SN2')","[(4, 2, 2), ((2, 3), 3, 2)]","[(4, 2, 2), ((2, 3), 3, 2)]",match
+S37 5.5,candidate,"('CCCI', 'NaOH', None)",CCCO,"['C=CC', 'CCCO']",match
+S38 5.6,electrophile,CC(=[NH2+])C,[1],[1],match
+S40 5.7,nucleophile,Nc1ccccc1,[0],[0],match
+S40 5.7,nucleophile,CSC,[1],[1],match
+S40 5.7,electrophile,CI,[0],[0],match
+S41 5.8,lone_pairs,CSC,"[0, 2, 0]","[0, 2, 0]",match
+S42 5.9,balanced,"(['O=C([O-])C(Br)C(Br)c1ccccc1'], ['BrC=Cc1ccccc1', '[Br-]', 'O=C=O'])",True,True,match
+S44 6.2,hybridization,O=C1CC1,"['SP2', 'SP2', 'SP3', 'SP3']","['SP2', 'SP2', 'SP3', 'SP3']",match
+S44 6.2,hybridization,OC1(O)CC1,"['SP3', 'SP3', 'SP3', 'SP3', 'SP3']","['SP3', 'SP3', 'SP3', 'SP3', 'SP3']",match
+S45 6.3,arrows,"('CC=O.[C-]#N', 'carbonyl addition')","[(3, 1, 2), ((1, 2), 2, 2)]","[(3, 1, 2), ((1, 2), 2, 2)]",match
+S45 6.4,two-pass reductions,CC(=O)c1ccc(CCC=O)cc1,"['CC(=O)c1ccc(CCCO)cc1', 'CC(O)c1ccc(CCC=O)cc1', 'CC(O)c1ccc(CCCO)cc1']","['CC(=O)c1ccc(CCCO)cc1', 'CC(O)c1ccc(CCC=O)cc1', 'CC(O)c1ccc(CCCO)cc1']",match
+S46 6.5,balanced,"(['O=C1C(=O)C(=O)c2ccccc21', 'O'], ['O=C1C(O)(O)C(=O)c2ccccc21'])",True,True,match
+S47 6.6,groups,CC1(O)CC(C)(C)CO1,['Hemiacetal'],['Hemiacetal'],match
+S47 6.6,carbon range includes 110,CC1(O)CC(C)(C)CO1,True,True,match
+S48 6.7,groups,OC1CCCCO1,['Hemiacetal'],['Hemiacetal'],match
+S48 6.7,groups,OC1(OC2CCCCC2)CCCCC1,['Hemiacetal'],['Hemiacetal'],match
+S49 6.8,candidate,"('O=CC(Cl)(Cl)Cl', 'NaBH4', None)",OCC(Cl)(Cl)Cl,['OCC(Cl)(Cl)Cl'],match
+S50 6.9,balanced,"(['CC=O', 'Cl'], ['CC(O)Cl'])",True,True,match
+S50 6.10,candidate,"('CCC(C)=O', 'Grignard', 'CC[Mg]Br')",CCC(C)(O)CC,['CCC(C)(O)CC'],match

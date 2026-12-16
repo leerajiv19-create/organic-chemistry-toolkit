@@ -1,4 +1,4 @@
-"""Construct and replay two-electron moves using stable RDKit atom indices."""
+"""Replay electron-pair and radical moves using stable RDKit atom indices."""
 
 from collections import Counter
 
@@ -7,6 +7,7 @@ from rdkit import Chem
 
 from .core import molecule
 from .mechanisms import draw_mechanism
+from .planning import _hydride_face
 from .prediction import predict_reaction
 
 _donors = {
@@ -24,6 +25,7 @@ _donors = {
     "NaOAc": "[O-]C(=O)C",
     "H2O": "O.O",
     "HBr": "[H]Br",
+    "HBr/ROOR": "[Br].[H]Br",
     "HCl": "[H]Cl",
     "HCl (thermodynamic)": "[H]Cl",
     "HBr (thermodynamic)": "[H]Br",
@@ -71,15 +73,59 @@ def _transfer(m, moves):
     return out.GetMol()
 
 
+def _propagate(m, moves):
+    """Replay three fishhooks: one radical and one bonding pair redistribute."""
+    out = Chem.RWMol(m)
+    changes = Counter()
+    for source, target, _ in moves:
+        changes[source] -= 1
+        changes[target] += 1
+    # In propagation an atom point is one unpaired electron. A bond must
+    # gain or lose a whole pair, supplied by two independent fishhooks.
+    if sum(a.GetNumRadicalElectrons() for a in m.GetAtoms()) != 1:
+        raise ValueError("Propagation requires exactly one radical.")
+    for point, delta in changes.items():
+        if isinstance(point, tuple):
+            bond = out.GetBondBetweenAtoms(*point)
+            if delta == 2 and bond is None:
+                out.AddBond(*point, Chem.BondType.SINGLE)
+            elif delta == -2 and bond and bond.GetBondType() == Chem.BondType.DOUBLE:
+                bond.SetBondType(Chem.BondType.SINGLE)
+                bond.SetStereo(Chem.BondStereo.STEREONONE)
+            elif delta == -2 and bond and bond.GetBondType() == Chem.BondType.SINGLE:
+                out.RemoveBond(*point)
+            else:
+                raise ValueError("Unpaired bond transfer.")
+        else:
+            atom = out.GetAtomWithIdx(point)
+            count = atom.GetNumRadicalElectrons() + delta
+            if count not in (0, 1):
+                raise ValueError("Invalid radical transfer.")
+            atom.SetNumRadicalElectrons(count)
+    Chem.SanitizeMol(out)
+    radicals = [(a.GetIdx(), a.GetNumRadicalElectrons()) for a in out.GetAtoms()
+                if a.GetNumRadicalElectrons()]
+    expected = [(i, 1) for i, delta in changes.items() if isinstance(i, int) and delta == 1]
+    if len(expected) != 1 or radicals != expected or _inventory(m) != _inventory(out):
+        raise ValueError("Propagation did not conserve the radical chain.")
+    return out.GetMol()
+
+
 def _path(m, key, row):
     kind = row.mechanism
     sites = {k: v[1] for k, v in row.sites.items()}
     d = m.GetNumAtoms()
     params = Chem.SmilesParserParams()
     params.removeHs = False
-    state = Chem.CombineMols(m, Chem.MolFromSmiles(_donors[key], params))
+    donor = Chem.MolFromSmiles(_donors[key], params)
+    if kind == "epoxide opening":
+        water = d + donor.GetNumAtoms()
+        donor = Chem.CombineMols(donor, Chem.MolFromSmiles("O"))
+    state = Chem.CombineMols(m, donor)
     # Freeze implicit hydrogens, exposing only transferred ones in drawings.
     expose = []
+    if kind == "epoxide opening":
+        expose.append(water)
     if key in {"NaBH4", "LiAlH4"}:
         expose.append(d + 5)
     if kind in ("E1", "E2"):
@@ -92,6 +138,8 @@ def _path(m, key, row):
         expose.append(d)
     if row.template.endswith("hydride shift capture"):
         expose.append(sites[2])
+    if row.template.endswith("addition with hydride shift"):
+        expose.append(sites[3])
     if row.template.endswith("epoxyalkene cyclization"):
         expose.append(sites[10])
     if row.template.endswith("bromoetherification"):
@@ -109,11 +157,42 @@ def _path(m, key, row):
 
     def step(title, *moves):
         nonlocal state
-        result = _transfer(state, moves)
+        result = _propagate(state, moves) if key == "HBr/ROOR" else _transfer(state, moves)
         steps.append((title, state, moves, result))
         state = result
 
-    if key in {"NaBH4", "LiAlH4"}:
+    def backside(carbon, leaving, title):
+        neighbors = [n.GetIdx() for n in state.GetAtomWithIdx(carbon).GetNeighbors()]
+        step(title, (d, (d, carbon), 0.36), ((carbon, leaving), leaving, -0.45))
+        # The incoming ligand is appended last. Correct for that permutation
+        # before inverting spatial geometry, independently of CIP priority.
+        if (len(neighbors) - 1 - neighbors.index(leaving)) % 2 == 0:
+            state.GetAtomWithIdx(carbon).InvertChirality()
+
+    if key == "HBr/ROOR":
+        a, b = sites[1], sites[2]
+        h, bromide = d + 1, d + 2
+        step("Br radical adds; a carbon radical remains",
+             (d, (d, a), 0.32), ((a, b), (d, a), -0.35), ((a, b), b, 0.55))
+        step("Carbon radical abstracts H from HBr; Br radical regenerated",
+             (b, (b, h), 0.32), ((h, bromide), (b, h), -0.35), ((h, bromide), bromide, 0.55))
+    elif kind == "epoxide opening":
+        oxygen, carbon, retained = (sites[i] for i in (1, 2, 3))
+        backside(carbon, oxygen, f"Backside attack at C[{carbon}] opens the ring; C[{retained}] retains oxygen")
+        h = hydrogen(water)
+        step("Protonate the alkoxide at workup",
+             (oxygen, (oxygen, h), 0.35), ((water, h), water, -0.35))
+    elif row.template == "enone conjugate hydride reduction":
+        carbon, oxygen, alpha, beta = (sites[i] for i in (2, 3, 4, 5))
+        hydride, water = hydrogen(d), d + 5
+        step("Hydride adds at the beta carbon to form an enolate",
+             ((d, hydride), (hydride, beta), 0.35),
+             ((beta, alpha), (alpha, carbon), -0.35), ((carbon, oxygen), oxygen, 0.35))
+        proton = hydrogen(water)
+        step("Protonate the enolate at carbon during workup",
+             (oxygen, (oxygen, carbon), 0.35), ((carbon, alpha), (alpha, proton), -0.35),
+             ((water, proton), water, 0.35))
+    elif key in {"NaBH4", "LiAlH4"}:
         if row.template == key + " aldehyde reduction":
             carbon, oxygen = sites[1], sites[2]
         elif row.template == key + " ketone reduction":
@@ -121,8 +200,18 @@ def _path(m, key, row):
         else:
             raise ValueError("Hydride arrow replay covers aldehydes and ketones only.")
         h = hydrogen(d)
-        step("Transfer hydride to the carbonyl carbon",
-             ((d, h), (h, carbon), 0.35), ((carbon, oxygen), oxygen, -0.35))
+        # Mixed candidate tables can represent an unlabelled face as NaN.
+        face = None if pd.isna(row.hydride_face) else row.hydride_face
+        step(f"Transfer hydride to the {face} face of C[{carbon}]" if face else
+             "Transfer hydride to the carbonyl carbon",
+              ((d, h), (h, carbon), 0.35), ((carbon, oxygen), oxygen, -0.35))
+        if face:
+            centre = state.GetAtomWithIdx(carbon)
+            centre.SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CW)
+            if _hydride_face(state, carbon) != face:
+                centre.InvertChirality()
+            if _hydride_face(state, carbon) != face:
+                raise ValueError("Cannot distinguish the requested ketone face.")
         water = d + 5
         h = hydrogen(water)
         step("Protonate the alkoxide at workup",
@@ -160,7 +249,7 @@ def _path(m, key, row):
         )
         h = hydrogen(oxygen)
         step("Regenerate hydronium", (d, (d, h), 0.35), ((oxygen, h), oxygen, -0.35))
-    elif row.template == "tertiary alcohol bromination":
+    elif row.template in {"tertiary alcohol bromination", "secondary alcohol bromination"}:
         a = sites[1]
         oxygen = next(n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors() if n.GetAtomicNum() == 8)
         step("Protonate the alcohol", (oxygen, (oxygen, d), 0.35), ((d, d + 1), d + 1, -0.35))
@@ -205,6 +294,12 @@ def _path(m, key, row):
         base = d + {"H2O": 1, "MeOH": 2, "EtOH": 3}[key]
         h = hydrogen(d)
         step("Solvent deprotonates the oxonium ion", (base, (base, h), 0.35), ((d, h), d, -0.4))
+    elif row.template == "bridged epoxide bromide rearrangement":
+        a, oxygen, bridge, head = (sites[i] for i in (1, 2, 6, 7))
+        step("Protonate the epoxide", (oxygen, (oxygen, d), 0.35), ((d, d + 1), d + 1, -0.35))
+        step("Open the epoxide to a tertiary carbocation", ((a, oxygen), oxygen, -0.35))
+        step("Expand the strained ring as bromide captures the bridgehead",
+             ((head, bridge), (bridge, a), 0.35), (d + 1, (d + 1, head), -0.35))
     elif kind == "polar addition":
         a, b = sites[1], sites[2]
         if row.template == "alkene hydration with methyl shift":
@@ -215,6 +310,14 @@ def _path(m, key, row):
             "Protonate the alkene; form a planar carbocation", ((a, b), (b, h), 0.35), ((h, x), x, -0.4)
         )
         if acid in {"HBr", "HCl"}:
+            if row.template.endswith(("addition with hydride shift", "addition with methyl shift")):
+                donor = sites[3]
+                hydride = row.template.endswith("hydride shift")
+                migrating = hydrogen(donor) if hydride else sites[4]
+                step("1,2 " + ("hydride" if hydride else "methyl") + " shift before halide capture",
+                     ((donor, migrating), (a, migrating), 0.35))
+                a = donor
+                state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
             step("Bromide captures the carbocation" if acid == "HBr" else "Chloride captures the carbocation",
                  (x, (x, a), 0.35))
         else:
@@ -236,11 +339,7 @@ def _path(m, key, row):
         x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in elements)
         departure = ((a, x), x, -0.45)
         if kind == "SN2":
-            step("Backside attack and simultaneous departure", (d, (d, a), 0.36), departure)
-            # The incoming ligand is appended last. Account for moving the
-            # departing ligand's slot to the end before inverting geometry.
-            if (len(neighbors) - 1 - neighbors.index(x)) % 2 == 0:
-                state.GetAtomWithIdx(a).InvertChirality()
+            backside(a, x, "Backside attack and simultaneous departure")
         else:
             if kind in ("SN1", "E1"):
                 step("Ionization to a planar carbocation", departure)
@@ -269,21 +368,36 @@ def _path(m, key, row):
     return steps
 
 
-def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True):
-    """Replay arrows for substitution, elimination, polar addition, selected shifts, cyclizations and hydrolyses. NaBH4 and LiAlH4 cover aldehydes and ketones. Br2 supports tethered bromoethers. Read paths separately; atom numbers start at zero."""
+def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True, enumerate_faces=False):
+    """Replay arrows for substitution, elimination, polar addition, selected shifts, cyclizations and hydrolyses.
+
+    NaCN and NaN3 open epoxides. NaBH4 and LiAlH4 cover aldehydes and ketones.
+    HBr/ROOR shows one radical propagation cycle with single-electron arrows.
+    Set enumerate_faces=True to compare both ketone faces even without a supplied
+    stereocentre. Br2 supports tethered bromoethers. Read paths separately;
+    atom numbers start at zero.
+    """
     m = molecule(substrate)
-    report = predict_reaction(m, reagent, solvent, temperature)
+    report = predict_reaction(m, reagent, solvent, temperature, enumerate_faces=enumerate_faces)
     key = report["reagent"]
     if key not in _donors:
         raise ValueError("Supported reagents: " + ", ".join(_donors))
     if key == "Br2" and not any(t.endswith("bromoetherification") for t in report["candidates"].template):
         raise ValueError("Br2 arrow replay requires an alkenol forming a five- or six-membered ether.")
     notes = list(report["notes"])
+    radical = key == "HBr/ROOR"
+    if radical:
+        notes.append("Fishhooks move one electron each. Starts after initiation and shows one propagation cycle; termination omitted.")
+    if "secondary alcohol bromination" in report["candidates"].template.values:
+        notes.append("One possible ionization path is shown. Concerted substitution and elimination can compete.")
+    if "epoxide opening" in report["candidates"].mechanism.values:
+        notes.append("Water represents later workup. Inversion describes spatial geometry, not a required R/S change.")
     if key in {"NaBH4", "LiAlH4"}:
         notes.append("Formal single hydride transfer. Water represents later workup only; metal coordination and subsequent inorganic reactions omitted.")
-    notes.append(
-        "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
-    )
+    if not radical:
+        notes.append(
+            "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
+        )
     rows = []
     candidates = report["candidates"]
     for path, r in enumerate(candidates.itertuples(), 1):
@@ -296,11 +410,12 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
             # For new bonds draw toward the acceptor atom; retain the exact
             # destination bond in the machine-readable electron ledger.
             arrows = [
-                (s, t[1] if isinstance(t, tuple) and not before.GetBondBetweenAtoms(*t) else t, c)
+                (s, t[1] if not radical and isinstance(t, tuple) and not before.GetBondBetweenAtoms(*t) else t, c)
                 for s, t, c in moves
             ]
             if show:
-                draw_mechanism(before, arrows, True, f"{path}.{i} {r.mechanism} · {title}")
+                draw_mechanism(before, arrows, True, f"{path}.{i} {r.mechanism} · {title}",
+                               single_electron=radical)
             _, charge, electrons = _inventory(after)
             indexed = Chem.Mol(before)
             for atom in indexed.GetAtoms():
@@ -316,6 +431,7 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                     after=Chem.MolToSmiles(after),
                     mapped_before=Chem.MolToSmiles(indexed),
                     transfers=[(s, t) for s, t, _ in moves],
+                    electrons_per_arrow=1 if radical else 2,
                     charge=charge,
                     electrons=electrons,
                     verified=True,

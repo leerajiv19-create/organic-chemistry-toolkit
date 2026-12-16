@@ -34,10 +34,44 @@ _ion_rules = [
     ("acid", "anilinium", "[NX4+;!H0]c", 3, 6),
     ("acid", "pyridinium-like", "[nH+]", 3, 8),
     ("acid", "alkylammonium", "[NX4+;!H0][CX4]", 9, 12),
-    ("base", "aniline", "[NX3;+0;!$(NC=O)]c", 3, 6),
-    ("base", "amine", "[NX3;+0;!$(NC=O);!$(NS=O);!$(N~[O,N])]", 9, 11),
+    ("base", "amidine imine nitrogen", "[NX2;+0]=[CX3][NX3;+0;!$(NC=O);!$(NS=O)]", 10, 13),
+    ("base", "aniline", "[NX3;+0;!$(NC=O);!$(NC=N)]c", 3, 6),
+    ("base", "amine", "[NX3;+0;!$(NC=O);!$(NC=N);!$(NS=O);!$(N~[O,N])]", 9, 11),
+    # Monosubstituted pyridines only. Para methoxy can donate by resonance;
+    # at meta its inductive effect dominates. Ranges overlap near the midpoint.
+    ("base", "pyridine", "[nH0;+0]1[cH][cH][cH][cH][cH]1", 4.8, 5.6),
+    ("base", "3-methylpyridine", "[nH0;+0]1[cH]c([CH3])[cH][cH][cH]1", 5.2, 6.2),
+    ("base", "4-methylpyridine", "[nH0;+0]1[cH][cH]c([CH3])[cH][cH]1", 5.5, 6.5),
+    ("base", "3-alkoxypyridine", "[nH0;+0]1[cH]c(O[CX4])[cH][cH][cH]1", 4.3, 5.5),
+    ("base", "4-alkoxypyridine", "[nH0;+0]1[cH][cH]c(O[CX4])[cH][cH]1", 6, 7.2),
+    ("base", "3-chloropyridine", "[nH0;+0]1[cH]c(Cl)[cH][cH][cH]1", 2.3, 3.4),
     ("base", "pyridine-like", "[nH0;+0]", 2, 7),
 ]
+
+
+def _phenol_range(m, oxygen):
+    """Restrict substituent trends to a single, otherwise simple phenyl ring."""
+    rings = m.GetRingInfo().AtomRings()
+    ipso = next(a.GetIdx() for a in m.GetAtomWithIdx(oxygen).GetNeighbors() if a.GetIsAromatic())
+    if len(rings) != 1 or len(rings[0]) != 6 or ipso not in rings[0]:
+        return None
+    ring = rings[0]
+    if not all(m.GetAtomWithIdx(i).GetAtomicNum() == 6 for i in ring):
+        return None
+    substituents = [(a, len(Chem.GetShortestPath(m, ipso, i)) - 1)
+                    for i in ring if i != ipso for a in m.GetAtomWithIdx(i).GetNeighbors()
+                    if a.GetIdx() not in ring and a.GetAtomicNum() != 1]
+    if not substituents:
+        return "phenol", 9.5, 10.5
+    if all(a.GetAtomicNum() == 6 and a.GetTotalNumHs() == 3 for a, _ in substituents):
+        return "methyl-substituted phenol", 9.9, 11.3
+    if len(substituents) == 1 and substituents[0][0].GetAtomicNum() == 17:
+        return "chlorophenol", 8.2, 9.8
+    nitro = {hit[0] for hit in m.GetSubstructMatches(Chem.MolFromSmarts("[N+](=O)[O-]"))}
+    if all(a.GetIdx() in nitro and distance in (1, 3) for a, distance in substituents):
+        return {1: ("ortho/para nitrophenol", 6.5, 7.8),
+                2: ("ortho/para dinitrophenol", 3.5, 5)}.get(len(substituents))
+    return None
 
 
 def pka_estimate(name):
@@ -46,7 +80,10 @@ def pka_estimate(name):
     rows = {}
     for role, label, p, lo, hi in _ion_rules:
         for match in m.GetSubstructMatches(Chem.MolFromSmarts(p)):
-            rows.setdefault((match[0], role), (match[0], role, label, lo, hi, (lo + hi) / 2))
+            site = (match[0], role)
+            estimate = _phenol_range(m, match[0]) if label == "phenol" else None
+            kind, low, high = estimate or (label, lo, hi)
+            rows.setdefault(site, (*site, kind, low, high, (low + high) / 2))
     return pd.DataFrame(rows.values(), columns=["atom", "role", "class_name", "low", "high", "midpoint"])
 
 

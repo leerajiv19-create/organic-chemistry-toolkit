@@ -1,0 +1,9 @@
+reference,substrate,reagent,expected,action,candidate,unique_favored,verified_path
+B498 inferred,CCC(C)O,HBr,CCC(C)Br,Protonate the alcohol,True,False,False
+S189 direct,CC(C)C=C,HCl,CC(C)C(C)Cl,Chloride captures,True,False,True
+C998 peroxide,C=C(C)C,HBr/ROOR,CC(C)CBr,abstracts H,True,False,False
+supplemental hydride,CC(C)C=C,HCl,CCC(C)(C)Cl,hydride shift,False,False,False
+supplemental methyl,CC(C)(C)C=C,HBr,CC(C)C(C)(C)Br,methyl shift,False,False,False
+CHMB41 7,CC(C)C(Br)CC,H2O,CCCC(C)(C)O,hydride shift,True,False,True
+CHMB41 13,C=C1C=CCCC1,HCl (thermodynamic),CC1=CC(Cl)CCC1,Remote halide,True,False,True
+CHMB41 27a,CCC(c1ccccc1)C(Cl)C,MeOH,CCC(CC)(OC)c1ccccc1,hydride shift,True,False,True

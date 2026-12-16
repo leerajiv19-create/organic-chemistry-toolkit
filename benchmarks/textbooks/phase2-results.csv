@@ -1,0 +1,52 @@
+reference,metric,input,expected,actual,status
+S3 2.1,groups,CC(=O)CCCCC(=O)O,"['Carboxylic acid', 'Ketone']","['Carboxylic acid', 'Ketone']",match
+S4 2.2,groups,CCOC(=O)C1=CC(OC(CC)CC)C(NC(C)=O)C(N)C1,"['Alkene', 'Amide', 'Amine', 'Ester', 'Ether']","['Alkene', 'Amide', 'Amine', 'Ester', 'Ether']",match
+S6 2.3,groups,COC1OCCC1,['Acetal'],['Acetal'],match
+S6 2.3,groups,OC1OCCC1,['Hemiacetal'],['Hemiacetal'],match
+S7 2.4,hybridization,CC#CC=C,"['SP3', 'SP', 'SP', 'SP2', 'SP2']","['SP3', 'SP', 'SP', 'SP2', 'SP2']",match
+S7 2.5,name,C1=CC=CC=C1,benzene,benzene,match
+S8 2.6,name,O1CCOCC1,"1,4-dioxane","1,4-dioxane",match
+S9 2.7,hetero_bond_order,O1CCOCC1,"[None, 1, 1, None, 1, 1]","[None, 1.0, 1.0, None, 1.0, 1.0]",match
+S10 2.8,groups,C=CC(=O)NCCC#N,"['Alkene', 'Amide', 'Nitrile']","['Alkene', 'Amide', 'Nitrile']",match
+S10 2.9,groups,CCOC(C)=O,['Ester'],['Ester'],match
+S10 2.9,groups,COCCl,['Ether'],"['Alkyl halide', 'Ether']",match
+S10 2.9,groups,CCCCC#N,['Nitrile'],['Nitrile'],match
+S10 2.9,groups,CC(=O)Nc1ccc(O)cc1,['Phenol'],"['Amide', 'Aromatic ring', 'Phenol']",match
+S11 2.10,formula,O=C1CCCN1,C4H7NO,C4H7NO,match
+S11 2.10,formula,CCOCC#N,C4H7NO,C4H7NO,match
+S11 2.10,formula,CC(O)CC#N,C4H7NO,C4H7NO,match
+S11 2.10,formula,C#CC(O)CN,C4H7NO,C4H7NO,match
+S11 2.10,formula,C=CC(=O)NC,C4H7NO,C4H7NO,match
+S11 2.10,formula,CC=CC(N)=O,C4H7NO,C4H7NO,match
+S14 3.2,carbon signals,CCOC(=O)c1ccccc1,7,7,match
+S14 3.3,carbon-bound H,O=C(O)c1cc(C(=O)O)c2c(n1)C(=O)C(=O)c1cc(C(=O)O)[nH]c1-2,2,2,match
+S16 3.5,derived reduced mass,"('[O]', '[H]')",0.94,0.94,match
+S16 3.5,derived reduced mass,"('[O]', '[2H]')",1.78,1.78,match
+S16 3.5,derived reduced mass,"('[S]', '[H]')",0.97,0.97,match
+S17 3.6,groups,OCCC#N,"['Alcohol', 'Nitrile']","['Alcohol', 'Nitrile']",match
+S17 3.6,groups,C=CC(N)=O,"['Alkene', 'Amide']","['Alkene', 'Amide']",match
+S19 3.8,carbon signals,CC(=O)NC(C)(C)C,4,4,match
+S19 3.8,nominal mass,CC(=O)NC(C)(C)C,115,115,match
+S20 3.9,carbon signals,C1C2CC3CC1CC(C2)C3,2,2,match
+S20 3.9,carbon signals,O=C1C=CC(=O)C=C1,2,2,match
+S20 3.9,carbon signals,c1ccc2ccccc2c1,3,3,match
+S20 3.9,carbon signals,OCCN(CCO)CCO,2,2,match
+S20 3.9,carbon signals,O=C(O)CN(CC(=O)O)CCN(CC(=O)O)CC(=O)O,3,3,match
+S22 3.10,carbon signals,CC(C)(C)c1ccc(C(C)(C)C)cc1,4,4,match
+S22 3.10,nominal mass,CC(C)(C)c1ccc(C(C)(C)C)cc1,190,190,match
+S22 3.10,carbon signals,CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1,4,4,match
+S22 3.10,nominal mass,CC(C)(C)c1cc(C(C)(C)C)cc(C(C)(C)C)c1,246,246,match
+S25 4.1,balanced,"(['[Na]', '[Na]', 'ClCl'], ['[Na+]', '[Na+]', '[Cl-]', '[Cl-]'])",True,True,match
+S25 4.2,lone_pairs,O,[2],[2],match
+S26 4.3,valence_electrons,[He].[He+],3,3,match
+S27 4.4,valence_electrons,[Li+].[H-],2,2,match
+S27 4.5,hybridization,C1CCC=C1C#N,"['SP3', 'SP3', 'SP3', 'SP2', 'SP2', 'SP', 'SP']","['SP3', 'SP3', 'SP3', 'SP2', 'SP2', 'SP', 'SP']",match
+S27 4.5,hybridization,CC=C=O,"['SP3', 'SP2', 'SP', 'SP2']","['SP3', 'SP2', 'SP', 'SP2']",match
+S27 4.5,hybridization,CC(C)=CC(C)=O,"['SP3', 'SP2', 'SP3', 'SP2', 'SP2', 'SP3', 'SP2']","['SP3', 'SP2', 'SP3', 'SP2', 'SP2', 'SP3', 'SP2']",match
+S28 4.6,hybridization,C=C=C,"['SP2', 'SP', 'SP2']","['SP2', 'SP', 'SP2']",match
+S28 4.6,hybridization,O=C=O,"['SP2', 'SP', 'SP2']","['SP2', 'SP', 'SP2']",match
+S29 4.7,hybridization,[N-]=[N+]=[N-],"['SP2', 'SP', 'SP2']","['SP2', 'SP', 'SP2']",match
+S30 4.8,lone_pairs,O,[2],[2],match
+S30 4.8,lone_pairs,CC(C)=O,"[0, 0, 0, 2]","[0, 0, 0, 2]",match
+S30 4.8,lone_pairs,N#N,"[1, 1]","[1, 1]",match
+S486 40.9,vinyl doublets,O=C1C=CC(C)(C)C1,2,2,match

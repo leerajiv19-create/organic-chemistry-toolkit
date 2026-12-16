@@ -1,5 +1,10 @@
 build/
 dist/
+/archive/
+/.opencode/skills/
+/test problems + data/
+/CHMC42H3 W26.pdf
+/*-preview_Guide.pdf
 *.egg-info/
 __pycache__/
 *.py[cod]

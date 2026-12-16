@@ -107,6 +107,11 @@ def _validate_dihedral_atoms(mol, a, b, c, d):
 
 _group_patterns = {
     "Alcohol": "[OX2H][CX4]",
+    "Geminal diol": "[CX4;!$(C(O)(O)[!#6;!#1])]([OH])[OH]",
+    "Carbamate": "[NX3][CX3](=O)[OX2][#6]",
+    "Imine": "[CX3;!$(C([N,O,S])=N)]=[NX2;+0;!$(N-[O,N])]",
+    "Enamine": "[NX3;+0;!$(NC=O);!$(NS=O)]-[CX3]=[CX3]",
+    "Sulfone": "[#6][SX4](=O)(=O)[#6]",
     "Phenol": "[OX2H]c",
     "Alkene": "[CX3]=[CX3]",
     "Alkyne": "[CX2]#[CX2]",
@@ -120,6 +125,8 @@ _group_patterns = {
     "Nitrile": "[CX2]#[NX1]",
     "Nitro": "[NX3+](=O)[O-]",
     "Ether": "[#6][OX2;!$(OC=O)][#6]",
+    "Acetal": "[CX4;!$(C([!#6;!#1])([!#6;!#1])[!#6;!#1])]([OX2H0;!$(OC=O)][#6])[OX2H0;!$(OC=O)][#6]",
+    "Hemiacetal": "[CX4;!$(C([!#6;!#1])([!#6;!#1])[!#6;!#1])]([OX2H])[OX2H0;!$(OC=O)][#6]",
     "Epoxide": "[OX2r3]1[#6r3][#6r3]1",
     "Thiol": "[SX2H][CX4]",
     "Amine": "[NX3;+0;!$(NC=O);!$(N=*);!$([N+](=O)[O-])]",
@@ -211,26 +218,62 @@ def resonance(name, max_display=12):
     )
 
 
-def tautomers(name, max_display=12):
-    """Enumerate and draw tautomers using RDKit's TautomerEnumerator."""
+def _enehydrazines(mol):
+    """One alpha-H shift in a neutral arylhydrazone, without assigning alkene geometry."""
+    pattern = Chem.MolFromSmarts("[CX4;+0;!H0]-[CX3;+0]=[NX2;+0]-[NH;+0]-c")
+    for alpha, carbon, nitrogen, _, _ in mol.GetSubstructMatches(pattern):
+        # Avoid proposing a bridgehead alkene in polycyclic systems.
+        if any(mol.GetRingInfo().NumAtomRings(i) > 1 for i in (alpha, carbon)):
+            continue
+        variant = Chem.RWMol(mol)
+        donor = variant.GetAtomWithIdx(alpha)
+        donor.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        donor.SetNumExplicitHs(donor.GetTotalNumHs() - 1)
+        variant.GetAtomWithIdx(nitrogen).SetNumExplicitHs(1)
+        variant.GetBondBetweenAtoms(alpha, carbon).SetBondType(Chem.BondType.DOUBLE)
+        imine = variant.GetBondBetweenAtoms(carbon, nitrogen)
+        imine.SetBondType(Chem.BondType.SINGLE)
+        imine.SetStereo(Chem.BondStereo.STEREONONE)
+        Chem.SanitizeMol(variant)
+        Chem.AssignStereochemistry(variant, cleanIt=True, force=True)
+        yield variant.GetMol()
+
+
+def tautomers(name, max_display=12, *, return_details=False, retain_stereo=False):
+    """Draw unranked tautomers. Use retain_stereo to keep supplied tags where centres remain tetrahedral."""
     mol = molecule(name)
     enumerator = rdMolStandardize.TautomerEnumerator()
+    # Keep supplied centres on forms where they remain tetrahedral. RDKit's
+    # default can erase them merely because another enumerated form is planar.
+    enumerator.SetRemoveSp3Stereo(not retain_stereo)
     structures = list(enumerator.Enumerate(mol))
+    seen = {Chem.MolToSmiles(m) for m in structures}
+    for variant in _enehydrazines(mol):
+        key = Chem.MolToSmiles(variant)
+        if key not in seen:
+            seen.add(key)
+            structures.append(variant)
     print("Number of tautomers:", len(structures))
 
     shown = structures[:max_display]
     if len(structures) > max_display:
         print(f"Showing first {max_display} of {len(structures)} tautomers.")
-    return Draw.MolsToGridImage(
+    image = Draw.MolsToGridImage(
         shown,
         molsPerRow=3,
         subImgSize=(250, 250),
         legends=[f"Tautomer {i + 1}" for i in range(len(shown))],
     )
+    if return_details:
+        stereo = ("Retaining supplied tags where possible assumes no epimerization."
+                  if retain_stereo else "Potentially labile centres can lose their stereo tags.")
+        return dict(image=image, smiles=[Chem.MolToSmiles(m) for m in structures],
+                    note="Enumeration only; populations are not predicted. " + stereo)
+    return image
 
 
-def stereoisomers(name, include_assigned=True, max_display=12):
-    """Enumerate stereoisomers (tetrahedral and E/Z double-bond centers)."""
+def stereoisomers(name, include_assigned=True, max_display=12, *, return_details=False):
+    """Enumerate tetrahedral and E/Z isomers. Details pair represented tetrahedral mirrors, preserving E/Z."""
     mol = molecule(name)
 
     try:
@@ -255,16 +298,38 @@ def stereoisomers(name, include_assigned=True, max_display=12):
     shown = structures[:max_display]
     if len(structures) > max_display:
         print(f"Showing first {max_display} of {len(structures)} stereoisomers.")
-    return Draw.MolsToGridImage(
+    image = Draw.MolsToGridImage(
         shown,
         molsPerRow=3,
         subImgSize=(250, 250),
         legends=[f"Isomer {i + 1}" for i in range(len(shown))],
     )
+    if not return_details:
+        return image
+    smiles = [Chem.MolToSmiles(m) for m in structures]
+    represented = set(smiles)
+    pairs, self_mirrors, missing = [], [], []
+    for s, structure in zip(smiles, structures):
+        mirror = Chem.Mol(structure)
+        for atom in mirror.GetAtoms():
+            if atom.GetChiralTag() in (Chem.ChiralType.CHI_TETRAHEDRAL_CW,
+                                       Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
+                atom.InvertChirality()
+        other = Chem.MolToSmiles(mirror)
+        if other == s:
+            self_mirrors.append(s)
+        elif other not in represented:
+            missing.append(s)
+        elif s < other:
+            pairs.append((s, other))
+    return dict(image=image, smiles=smiles, enantiomer_pairs=pairs,
+                self_mirrors=self_mirrors, unpaired=missing,
+                note="Only enumerated structures are compared. Fixed assignments or enumeration limits "
+                     "can exclude a mirror. No conformational or axial chirality analysis.")
 
 
-def chirality(name):
-    """Identify R/S/unassigned tetrahedral stereocentres and annotate the 2D drawing."""
+def chirality(name, *, return_details=False):
+    """Label tetrahedral centres. Details list (zero-based atom index, R/S or ? for unspecified)."""
     mol = molecule(name)
     centres = Chem.FindMolChiralCenters(mol, includeUnassigned=True)
 
@@ -273,20 +338,24 @@ def chirality(name):
 
     print("Number of stereocentres:", len(centres))
     print("Configurations:", centres)
-    return Draw.MolToImage(mol, size=(500, 400))
+    image = Draw.MolToImage(mol, size=(500, 400))
+    return dict(image=image, centres=centres) if return_details else image
 
 
 def functional_groups(name):
     """Detect common organic functional groups and highlight matching atoms."""
     mol = molecule(name)
 
-    groups = _group_patterns
+    groups = {label: mol.GetSubstructMatches(Chem.MolFromSmarts(pattern))
+              for label, pattern in _group_patterns.items()}
+    # The two oxygen sites form a single functional group at an acetal center.
+    centers = {match[0] for label in ("Acetal", "Hemiacetal") for match in groups[label]}
     atoms = set()
     found = False
 
-    for group, smarts in groups.items():
-        pattern = Chem.MolFromSmarts(smarts)
-        matches = mol.GetSubstructMatches(pattern)
+    for group, matches in groups.items():
+        if group in ("Ether", "Alcohol"):
+            matches = [match for match in matches if centers.isdisjoint(match)]
         if matches:
             found = True
             print(f"{group}: {len(matches)}")
@@ -327,16 +396,39 @@ def properties(name):
     return Draw.MolToImage(mol, size=(500, 400))
 
 
-def hybridization(name):
-    """Label each heavy atom with its RDKit hybridization state."""
+def hybridization(name, *, return_details=False):
+    """Label hybridization. Request details for zero-based sites, ideal orbital geometry and Lewis lone pairs."""
     mol = molecule(name)
+    rows = []
+    geometry = {"SP": "linear", "SP2": "trigonal planar", "SP3": "tetrahedral"}
     for atom in mol.GetAtoms():
-        atom.SetProp("atomNote", str(atom.GetHybridization()))
-    return Draw.MolToImage(mol, size=(500, 400))
+        state = str(atom.GetHybridization())
+        atom.SetProp("atomNote", state)
+        if not return_details:
+            continue
+        symbol = atom.GetSymbol()
+        pairs = None
+        if symbol in {"B", "C", "N", "O", "F", "P", "S", "Cl", "Br", "I"}:
+            free = (Chem.GetPeriodicTable().GetNOuterElecs(atom.GetAtomicNum())
+                    - atom.GetFormalCharge() - atom.GetTotalValence() - atom.GetNumRadicalElectrons())
+            if free >= 0 and free % 2 == 0:
+                pairs = free // 2
+        order = sum(b.GetBondTypeAsDouble() for b in atom.GetBonds()
+                    if b.GetOtherAtom(atom).GetAtomicNum() not in (1, 6))
+        rows.append(dict(index=atom.GetIdx(), element=symbol, hybridization=state,
+                         orbital_geometry=geometry.get(state), lone_pairs=pairs,
+                         hetero_bond_order=order if symbol == "C" and not atom.GetIsAromatic() else None))
+    image = Draw.MolToImage(mol, size=(500, 400))
+    if not return_details:
+        return image
+    return dict(image=image, atoms=rows,
+                note="Ideal orbital arrangements, not measured angles or molecular shapes. "
+                     "Lewis pairs include delocalized pairs. Carbon–heteroatom bond order "
+                     "excludes aromatic carbons and is not a formal oxidation number.")
 
 
 def aromaticity(name, *, return_details=False):
-    """Highlight RDKit aromatic atoms. Request details for simple monocyclic carbon ring teaching cases."""
+    """Highlight RDKit aromatic atoms. Request details for simple monocyclic and fused systems."""
     mol = molecule(name)
     atoms = [atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIsAromatic()]
     image = Draw.MolToImage(mol, highlightAtoms=atoms, size=(500, 400))
@@ -346,9 +438,19 @@ def aromaticity(name, *, return_details=False):
     label, reason = "unresolved", "Check conjugation and geometry; highlighting is a graph convention."
     if not rings:
         label, reason = "nonaromatic", "No ring."
+    elif (any(len(set(r).intersection(t)) == 2 for i, r in enumerate(rings) for t in rings[:i])
+          and len(Chem.GetMolFrags(mol)) == 1
+          and all(5 <= len(r) <= 7 for r in rings)
+          and all(mol.GetAtomWithIdx(i).GetIsAromatic() for r in rings for i in r)):
+        label = "aromatic"
+        reason = ("The structure contains fused rings and RDKit marks every ring atom aromatic. "
+                  "This does not imply that each ring independently has a closed aromatic circuit.")
     elif len(rings) == 1:
         ring = [mol.GetAtomWithIdx(i) for i in rings[0]]
-        if any(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
+        if (len(ring) == mol.GetNumAtoms() == 8 and Chem.GetFormalCharge(mol) == -2
+                and all(a.GetAtomicNum() == 6 and a.GetTotalNumHs() == 1 and a.GetIsAromatic() for a in ring)):
+            label, reason = "aromatic", "Cyclooctatetraene dianion: 8 + 2 = 10 π electrons in the planar model."
+        elif any(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
                and not a.GetFormalCharge() for a in ring):
             label, reason = "nonaromatic", "A saturated carbon interrupts cyclic conjugation."
         elif (len(ring) == mol.GetNumAtoms() and all(a.GetAtomicNum() == 6 and not a.GetNumRadicalElectrons()
@@ -378,7 +480,8 @@ def partial_charges(name):
 def carbon_nmr(name):
     """Estimate symmetry-distinct ¹³C NMR environments using canonical ranking."""
     mol = molecule(name)
-    ranks = Chem.CanonicalRankAtoms(mol, breakTies=False)
+    from .spectroscopy import _signal_ranks
+    ranks = _signal_ranks(mol)
     environments = {}
     counts = {}
 
@@ -546,14 +649,16 @@ def carbon_types(name):
 
 def hydrogen_nmr(name):
     """Estimate symmetry-distinct ¹H NMR environments and proton counts."""
-    mol = Chem.AddHs(molecule(name))
-    ranks = Chem.CanonicalRankAtoms(mol, breakTies=False)
+    from .spectroscopy import _signal_ranks
+    parent = molecule(name)
+    ranks = _signal_ranks(parent)
+    mol = Chem.AddHs(parent)
     environments = {}
     counts = {}
 
     for atom in mol.GetAtoms():
         if atom.GetSymbol() == "H":
-            rank = ranks[atom.GetIdx()]
+            rank = ranks[atom.GetIdx()] if atom.GetIdx() < len(ranks) else ranks[atom.GetNeighbors()[0].GetIdx()]
             if rank not in environments:
                 label = len(environments) + 1
                 environments[rank] = label

@@ -1,0 +1,74 @@
+reference,metric,input,expected,actual,status
+S378 34.2,conjugated spans,C=CC(=C)CCCCC(=O)C=C,"[4, 4]","[4, 4]",match
+S378 34.2,conjugated spans,C=CC(=C)CCc1ccccc1C(=O)C=C,"[4, 10]","[4, 10]",match
+S379 34.3,conjugated spans,C/C=C/C=C/COC(=O)/C=C(\C(=O)O)C,"[4, 8]","[4, 8]",match
+S380 34.4,guided,"('C=C/C=C/CO', [('Diels-Alder', 'O=C1C=C(OC)C(=O)C(CCOCc2ccccc2)=C1')])",O=C1C=C(OC)C(=O)[C@]2(CCOCc3ccccc3)[C@H]1CC=C[C@@H]2CO,"['COC1=CC(=O)[C@@H]2C(CO)C=CC[C@]2(CCOCc2ccccc2)C1=O', 'COC1=CC(=O)[C@@H]2CC=CC(CO)[C@]2(CCOCc2ccccc2)C1=O', 'COC1=CC(=O)[C@H]2C(CO)C=CC[C@@]2(CCOCc2ccccc2)C1=O', 'COC1=CC(=O)[C@H]2CC=CC(CO)[C@@]2(CCOCc2ccccc2)C1=O', 'CO[C@@]12C(=O)C(CCOCc3ccccc3)=CC(=O)[C@@H]1CC=CC2CO', 'CO[C@@]12CC=CC(CO)[C@@H]1C(=O)C=C(CCOCc1ccccc1)C2=O', 'CO[C@]12C(=O)C(CCOCc3ccccc3)=CC(=O)[C@H]1CC=CC2CO', 'CO[C@]12CC=CC(CO)[C@H]1C(=O)C=C(CCOCc1ccccc1)C2=O']",review
+S381 34.5,guided,"('C=C(C)C=C', [('Diels-Alder', 'C=CC=O')])",CC1=CCC(C=O)CC1,"['CC1=CCC(C=O)CC1', 'CC1=CCCC(C=O)C1']",match
+S381 34.5,guided,"('CC(=O)CC1(C#N)CC=C(C)CC1', [('DIBAL-H nitrile reduction', None)])",CC(=O)CC1(C=O)CC=C(C)CC1,['CC(=O)CC1(C=O)CC=C(C)CC1'],match
+S383 34.6,allowed,"('cycloaddition', 6, 'thermal', 0)",True,True,match
+S383 34.6,guided,"('C[C@H]1[C@@H](C)C(c2ccccc2)=NO1', [('imine reduction', None)])",C[C@H]1[C@@H](C)[C@@H](c2ccccc2)NO1,['C[C@@H]1ONC(c2ccccc2)[C@@H]1C'],review
+S384 34.7,guided,"('N1CCCC[C@H]1CC(O)/C=C/c1ccccc1', [('allylic alcohol oxidation', None)])",N1CCCC[C@H]1CC(=O)/C=C/c1ccccc1,['O=C(/C=C/c1ccccc1)C[C@@H]1CCCCN1'],match
+S385 34.8,tautomer inclusion,CC1=CCC(=O)CC1,CC1=CC=C(O)CC1,"['CC1=CC=C(O)CC1', 'CC1=CCC(=O)CC1', 'CC1=CCC(O)=CC1', 'CC1C=CC(=O)CC1', 'CC1C=CC(O)=CC1']",match
+S385 34.8,balanced,"(['COC(=O)C1=CC=COC1=O', 'CC1=CCC(=O)CC1'], ['COC(=O)C1=CC=CC2(C)CCC(=O)CC12', 'O=C=O'])",True,True,match
+S387 34.10,aromatic atoms,[S-][C+]1C=CC=CC=C1,"[1, 2, 3, 4, 5, 6, 7]","[1, 2, 3, 4, 5, 6, 7]",match
+S387 34.10,allowed,"('cycloaddition', 10, 'thermal', 0)",True,True,match
+S388 34.11,guided,"('C=C/C=C/CCCC(O)C=C', [('Jones secondary alcohol oxidation', None)])",C=C/C=C/CCCC(=O)C=C,['C=C/C=C/CCCC(=O)C=C'],match
+S389 34.12,allowed,"('cycloaddition', 4, 'thermal', 1)",True,True,match
+S389 34.12,balanced,"(['C=C(C)CCCCC(=O)Cl', 'O1C=CCCC1', 'CCN(CC)CC'], ['C=C(C)CCCC1C(=O)C2CCCOC12', 'CC[NH+](CC)CC', '[Cl-]'])",True,True,match
+S391 35.1,guided,"('CC1(C)CCC=C1C=O', [('Grignard addition', 'C=C[Mg]Br'), ('allylic alcohol oxidation', None)])",CC1(C)CCC=C1C(=O)C=C,['C=CC(=O)C1=CCCC1(C)C'],match
+S391 35.1,guided,"('O=C1CCC2=C1C(C)(C)CC2', [('conjugate methyl addition', None)])",O=C1CC[C@@]2(C)CCC(C)(C)[C@@H]12,['CC1(C)CCC2(C)CCC(=O)C12'],review
+S393 35.3,conjugated spans,CC(C)=CC(=O)C1=CCCC1,[6],[6],match
+S393 35.3,motion,"('electrocyclic', 4, 'thermal')",conrotatory,conrotatory,match
+S394 35.4,aromaticity,[CH-]1C=CC=C1,aromatic,aromatic,match
+S394 35.4,allowed,"('sigmatropic', 6, 'thermal', 0)",True,True,match
+S395 35.5,guided,"('CC(=O)O[C@H]1C=C[C@@H]1Sc1ccccc1', [('4pi ring opening', None)])",CC(=O)O/C=C/C=C/Sc1ccccc1,['CC(=O)OC=CC=CSc1ccccc1'],review
+S395 35.5,vinyl doublets,CC(=O)O/C=C/C=C/Sc1ccccc1,2,2,match
+S396 35.6,conjugated spans,c1ccccc1/C=N/[C-](c1ccccc1)/N=C/c1ccccc1,[23],[23],match
+S396 35.6,motion,"('electrocyclic', 6, 'thermal')",disrotatory,disrotatory,match
+S397 35.7,motion,"('electrocyclic', 8, 'photochemical')",disrotatory,disrotatory,match
+S397 35.7,motion,"('electrocyclic', 6, 'thermal')",disrotatory,disrotatory,match
+S397 35.7,guided,"('CCOC(=O)N1C=CC=CC=CC=C1', [('thermal 6pi closure', None)])",CCOC(=O)N1C=C[C@H]2C=CC=C[C@@H]12,[],review
+S398 35.8,motion,"('electrocyclic', 4, 'thermal')",conrotatory,conrotatory,match
+S398 35.8,meso,c1ccccc1N1[C@H](c2ccccc2)[C@@H]1c1ccccc1,True,True,match
+S398 35.8,meso,c1ccccc1N1[C@H](c2ccccc2)[C@H](C(=O)OCC)[C@H](C(=O)OCC)[C@H]1c1ccccc1,False,False,match
+S398 35.9,meso,CN1c2ccccc2[C@H]2Cc3ccccc3[C@@H]12,False,False,match
+S398 35.9,motion,"('electrocyclic', 6, 'thermal')",disrotatory,disrotatory,match
+S400 35.10,allowed,"('cycloaddition', 4, 'photochemical', 0)",True,True,match
+S400 35.10,guided,"('C#C', [('photochemical 2+2', 'O=C1OC(=O)C=C1')])",O=C1OC(=O)C2C=CC12,[],review
+S400 35.10,guided,"('O=C(O)[C@H]1C=C[C@H]1C(=O)OCCCC', [('4pi ring opening', None)])",O=C(O)/C=C/C=C\C(=O)OCCCC,['CCCCOC(=O)C=CC=CC(=O)O'],review
+S400 35.10,guided,"('O=C(O)[C@H]1C=C[C@H]1C(=O)OCCCC', [('4pi ring opening', None)])",O=C(O)/C=C\C=C\C(=O)OCCCC,['CCCCOC(=O)C=CC=CC(=O)O'],review
+S401 35.11,guided,"('O=CC1=C[C@]23C[C@]2(CCCC3(C)C)C=C1O', [('6pi ring opening', None)])",O=CC1=C(O)C=C2CC(=C1)C(C)(C)CCC2,['CC1(C)CCCC2=CC(O)=C(C=O)C=C1C2'],match
+S402 35.12,guided,"('Oc1cccc([C@H]2C[C@H]2C=C)c1', [('Cope rearrangement', None)])",OC1=CC=CC2=CCC=CCC12,[],review
+S402 35.12,allowed,"('sigmatropic', 4, 'thermal', 0)",False,False,match
+S403 35.13,guided,"('O=C1CCCC(=O)C1', [('enamine formation', 'NCC#C')])",O=C1CCCC(NCC#C)=C1,[],review
+S403 35.13,tautomer inclusion,O=C1CCCC(=N)C1C=C=C,O=C1CCCC(N)=C1C=C=C,"['C=C=CC1=C(N)CCC=C1O', 'C=C=CC1=C(N)CCCC1=O', 'C=C=CC1=C(O)CCC=C1N', 'C=C=CC1=C(O)CCCC1=N', 'C=C=CC1C(=N)CCC=C1O', 'C=C=CC1C(=N)CCCC1=O', 'C=C=CC1C(=O)CCC=C1N', 'C=C=CC1C(N)=CCC=C1O', 'C=CC=C1C(=N)CCC=C1O', 'C=CC=C1C(=N)CCCC1=O', 'C=CC=C1C(=O)CCC=C1N', 'C=CC=C1C(N)=CCC=C1O']",match
+S405 36.1,balanced,"(['CC(=O)OCC1(C)COC1'], ['CC12OCC(C)(CO1)CO2'])",True,True,match
+S407 36.2,guided,"('O=C1C(c2ccc(C)cc2)CCCC1', [('oxime formation', None)])",O/N=C1/C(c2ccc(C)cc2)CCCC1,['Cc1ccc(C2CCCCC2=NO)cc1'],review
+S407 36.2,guided,"('O/N=C1/C(c2ccc(C)cc2)CCCC1', [('Beckmann rearrangement', None)])",O=C1NC(c2ccc(C)cc2)CCCC1,missing template,unsupported
+S408 36.3,guided,"('CC1=CCCC(C)=CCC1', [('internal alkene hydroboration', None)])",CC1=CCC[C@H](C)[C@@H](O)CC1,['CC1=CCCC(C)C(O)CC1'],review
+S409 36.4,guided,"('CC(C)(C)C(=C=O)C(C)(C)C', [('epoxidation', None)])",CC(C)(C)C1(C(C)(C)C)OC1=O,[],review
+S410 36.5,electrophile,CN1CCCC2(Br)CCCC(C)(C)C12O,[5],[5],match
+S410 36.5,nucleophile,CN1CCCC2(Br)CCCC(C)(C)C12O,"[1, 14]","[1, 14]",match
+S411 36.6,CIP,C[C@@](C=O)(c1ccccc1)C(=O)OCC,"[(1, 'S')]","[(1, 'S')]",match
+S412 36.7,guided,"('OC1(CCC1)C1(O)CCC1', [('pinacol rearrangement', None)])",O=C1CCCC12CCC2,missing template,unsupported
+S412 36.7,guided,"('O=C1CCCC12CCC2', [('carbonyl reduction', None)])",OC1CCCC12CCC2,['OC1CCCC12CCC2'],match
+S413 36.8,guided,"('O=C1CC[C@H]2C(=O)C[C@H]2O1', [('Baeyer-Villiger oxidation', None)])",O=C1CC[C@H]2OC(=O)C[C@H]2O1,"['O=C1CC[C@H]2C(=O)OC[C@H]2O1', 'O=C1C[C@H]2OC(=O)CC[C@H]2O1']",match
+S413 36.8,guided,"('O=Cc1ccc(Cl)cc1', [('Baeyer-Villiger oxidation', None)])",O=COc1ccc(Cl)cc1,[],review
+S413 36.8,guided,"('CC(C)C[C@H](C)C(=O)[C@@H](C)CC(C)C', [('Baeyer-Villiger oxidation', None)])",CC(C)C[C@H](C)C(=O)O[C@@H](C)CC(C)C,['CC(C)C[C@H](C)OC(=O)[C@@H](C)CC(C)C'],match
+S414 36.9,dominant,"('NCCC1(O)c2ccccc2CCC12CCCC2', 1)",[NH3+]CCC1(O)c2ccccc2CCC12CCCC2,[NH3+]CCC1(O)c2ccccc2CCC12CCCC2,match
+S415 36.10,meso,C[C@]1(O)CC[C@@]1(C)O,True,True,match
+S415 36.10,guided,"('C[C@]1(O)CC[C@@]1(C)O', [('pinacol rearrangement', None)])",CC(=O)C1(C)CC1,missing template,unsupported
+S416 36.11,guided,"('CC(C)(C)N1CC1C(=O)O', [('acid chloride formation', None)])",CC(C)(C)N1CC1C(=O)Cl,['CC(C)(C)N1CC1C(=O)Cl'],match
+S416 36.11,balanced,"(['CC(C)(C)N1CC1C(=O)O', 'O=S(Cl)Cl'], ['CC(C)(C)N1CC(Cl)C1=O', 'O=S=O', 'Cl'])",True,True,match
+S417 36.12,guided,"('C[C@]12CCCC[C@@]1(C)CC(=O)CC2O', [('aldol dehydration', None)])",C[C@]12CCCC[C@@]1(C)CC(=O)C=C2,['C[C@@]12CCCC[C@]1(C)C=CC(=O)C2'],match
+S418 36.13,balanced,"(['CC1(O)CCC2CCC(=O)OC2(C(=O)O)C1'], ['CC(=O)CCC(C(=C)C(=O)O)CCC(=O)O'])",True,True,match
+S419 36.14,tautomer inclusion,OC1=CC2CCCC2C(=O)CCC1,O=C1CC2CCCC2C(=O)CCC1,"['O=C1CCC=C(O)C2CCCC2C1', 'O=C1CCC=C(O)CC2CCCC12', 'O=C1CCCC(=O)C2CCCC2C1', 'O=C1CCCC(O)=C2CCCC2C1', 'O=C1CCCC(O)=CC2CCCC12', 'OC1=CC2CCCC2=C(O)CCC1', 'OC1=CC2CCCC2C(O)=CCC1', 'OC1=CCC=C(O)C2CCCC2C1', 'OC1=CCCC(O)=C2CCCC2C1']",match
+S419 36.14,tautomer inclusion,OC1=C2CCCC2CC(=O)CCC1,O=C1CC2CCCC2C(=O)CCC1,"['O=C1CCC=C(O)C2CCCC2C1', 'O=C1CCC=C(O)CC2CCCC12', 'O=C1CCCC(=O)C2CCCC2C1', 'O=C1CCCC(O)=C2CCCC2C1', 'O=C1CCCC(O)=CC2CCCC12', 'OC1=CC2CCCC2=C(O)CCC1', 'OC1=CC2CCCC2C(O)=CCC1', 'OC1=CCC=C(O)C2CCCC2C1', 'OC1=CCCC(O)=C2CCCC2C1']",match
+S421 36.15,balanced,"(['C123OCC(C(=O)[O-])C(O1)CCC2(C)C(OS(=O)(=O)c1ccc(C)cc1)CCC3'], ['O=C1OC/C=C/CC/C(C)=C/CCC1', 'O=C=O', 'Cc1ccc(S(=O)(=O)[O-])cc1'])",True,True,match
+S422 36.16,electrophile,[O-]Cc1ccccc1CC1(C)C(=O)CC(C)(C)CC1=O,"[11, 18]","[11, 18]",match
+S423 36.17,guided,"('O=C1CCCC1', [('enamine formation', 'N1CCCC1')])",C1=C(N2CCCC2)CCC1,['C1=C(N2CCCC2)CCC1'],match
+S423 36.17,guided,"('O=C1CCCC1', [('Michael addition', 'O=CC1=CCCC1')])",O=C1CCCC1C1CCCC1C=O,['O=CC1CCCC1C1CCCC1=O'],match
+S424 36.18,guided,"('CCC(=O)C1CC1(C)OC(C)=O', [('acetyl alcohol deprotection', None)])",CCC(=O)C1CC1(C)O,['CCC(=O)C1CC1(C)O'],match
+S426 36.19,guided,"('COC(=O)CCC1C(=O)C=CC1(C)C', [('epoxidation', None)])",COC(=O)CCC1C(=O)[C@H]2O[C@H]2C1(C)C,"['COC(=O)CCC1C(=O)[C@@H]2O[C@@H]2C1(C)C', 'COC(=O)CCC1C(=O)[C@H]2O[C@H]2C1(C)C']",match
+S426 36.19,balanced,"(['COC(=O)CCC1C(=N[N-]S(=O)(=O)c2ccc(C)cc2)C2OC2C1(C)C'], ['COC(=O)CCC(C#C)C(C)(C)C=O', 'N#N', 'Cc1ccc(S(=O)[O-])cc1'])",True,True,match
+S427 36.20,connectivity,"('CC12OC1CC1CC2C1(C)C', 'HBr', None)",CC12CC(CC1O)C(C)(C)C2Br,[],review

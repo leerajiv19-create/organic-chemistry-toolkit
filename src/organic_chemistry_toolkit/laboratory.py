@@ -216,13 +216,14 @@ def tlc_plate(lanes, solvent_front, units="cm", *, show=True):
     return table, fig
 
 
-def ir_compare(bands, proposed):
+def ir_compare(bands, proposed, *, absent=None):
     """Compare measured IR bands with approximate regions for a proposed structure.
 
     Pass wavenumbers in cm⁻¹, or dicts with cm1 and an optional note. The
     proposed structure is SMILES, an RDKit molecule, or a PubChem name.
     Returns tables under 'consistent', 'not_observed', 'unassigned' and
-    a 'note' explaining the limits. This is not a structure identification.
+    'conflicts' for explicitly absent features and a 'note' explaining the
+    limits. Unlisted peaks are not treated as measured absences.
     """
     pd = _require_module("pandas", "%pip install pandas")
 
@@ -258,13 +259,14 @@ def ir_compare(bands, proposed):
             raise ValueError(f"Band {i}: wavenumber must be positive (cm⁻¹).")
         note = str(band.get("note") or "") if isinstance(band, Mapping) else ""
         observed.append((value, note))
-    if not observed:
+    if not observed and not absent:
         raise ValueError("Supply at least one measured IR band.")
-    expected = [
-        (name, low, high)
-        for name, smarts, low, high in regions
-        if mol.HasSubstructMatch(Chem.MolFromSmarts(smarts))
-    ]
+    expected, sites = [], {}
+    for name, smarts, low, high in regions:
+        hits = mol.GetSubstructMatches(Chem.MolFromSmarts(smarts))
+        if hits:
+            expected.append((name, low, high))
+            sites[name] = tuple(sorted({i for hit in hits for i in hit}))
     # Illustrative overlapping windows for a single carbonyl. Keep the broad
     # class window for multiple carbonyls where sites may differ.
     carbonyls = mol.GetSubstructMatches(Chem.MolFromSmarts("C=O"))
@@ -304,7 +306,11 @@ def ir_compare(bands, proposed):
         )
         for name, region, i in rows
     ]
+    from ._ir_evidence import _ir_absences
+
     return {
+        "conflicts": _ir_absences(mol, [] if absent is None else absent),
+        "sites": sites,
         "consistent": pd.DataFrame(
             consistent,
             columns=["Possible assignment", "Region (cm⁻¹)", "Observed (cm⁻¹)", "Input note", "Caution"],
@@ -391,6 +397,20 @@ def solution_calculator(name, *, mass_g=None, volume_mL=None, molarity=None):
         volume_mL=v or 1000 * g / (mw * c),
         molarity=c or 1000 * g / (mw * v),
     )
+
+
+def optical_rotation(specific_rotation, path_dm, concentration_g_ml):
+    """Calculate signed rotation in degrees from specific rotation, path in dm and concentration in g/mL.
+
+    Use the same solvent, temperature and wavelength as the reference. The
+    linear concentration model returns the full angle, without wrapping.
+    """
+    rotation = _lab_number(specific_rotation, "specific rotation")
+    path = _lab_number(path_dm, "path length")
+    concentration = _lab_number(concentration_g_ml, "concentration")
+    if path <= 0 or concentration < 0:
+        raise ValueError("Use a positive path length and a nonnegative concentration.")
+    return rotation * path * concentration
 
 
 def dilution(stock_M, final_M, final_mL):

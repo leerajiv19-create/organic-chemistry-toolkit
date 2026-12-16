@@ -189,7 +189,7 @@ def _pucker(m, i):
     return phase, rows
 
 
-def _chair_pair(m, es):
+def _chair_pair(m, es, require_pair=True):
     first = None
     for i, e in sorted(es, key=lambda x: x[1]):
         phase, rows = _pucker(m, i)
@@ -200,13 +200,17 @@ def _chair_pair(m, es):
             first = (i, e, phase, faces)
         elif phase == -first[2] and faces == first[3]:
             return [first[:2], (i, e)]
+    if first is not None and not require_pair:
+        return [first[:2]]
     raise ValueError("No opposite chair pair sampled; increase n or specify stereochemistry.")
 
 
-def chair_analysis(name, n=100):
-    """Compare the lowest sampled opposite chair puckers, preserving substituent faces. Includes explicit hydrogen indices."""
+def chair_analysis(name, n=100, *, require_pair=True):
+    """Compare sampled opposite chairs. Disable require_pair to inspect a lone sampled chair, without a flip energy."""
     m, es = _ensemble(name, n)
-    pair = _chair_pair(m, es)
+    pair = _chair_pair(m, es, require_pair)
+    if len(pair) == 1:
+        print("Only one chair sampled. Its relative zero is a reference, not a measured flip energy.")
     return pd.DataFrame(
         [(i, e - pair[0][1], *row) for i, e in pair for row in _pucker(m, i)[1]],
         columns=["id", "relative_kcal_mol", "ring_atom", "substituent", "element", "position", "face"],

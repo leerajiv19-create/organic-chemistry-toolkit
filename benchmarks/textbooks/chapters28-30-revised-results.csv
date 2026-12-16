@@ -1,0 +1,63 @@
+reference,metric,input,expected,actual,status
+S292 28.2,guided,"('C#Cc1ccccc1', [('acetylide alkylation', 'C/C=C/CCBr')])",C/C=C/CCC#Cc1ccccc1,['C/C=C/CCC#Cc1ccccc1'],match
+S292 28.2,guided,"('CCOC(C)=O', [('ester Grignard acyl substitution', 'CC(C)CC[Mg]Br'), ('Grignard addition', 'CC(C)CC[Mg]Br')])",CC(C)CCC(C)(O)CCC(C)C,['CC(C)CCC(C)(O)CCC(C)C'],match
+S293 28.3,guided,"('CCC(=O)OCC', [('Claisen condensation', 'CCC(=O)OCC'), ('enolate alkylation', 'CI')])",CCC(=O)C(C)(C)C(=O)OCC,"['CCOC(=O)C(C)(C)C(=O)CC', 'CCOC(=O)C(C)C(=O)C(C)C']",match
+S293 28.3,guided,"('CCCC=O', [('Michael addition', 'C=CC(=O)OC')])",CCC(C=O)CCC(=O)OC,['CCC(C=O)CCC(=O)OC'],match
+S293 28.3,guided,"('CCC(C=O)CCC(=O)OC', [('aldehyde dimethyl acetal formation', None), ('LiAlH4 ester reduction', None)])",CCC(C(OC)OC)CCCO,"['CCC(CCCO)C(OC)OC', 'CO']",match
+S296 28.4,guided,"('CCCC(C)=O', [('aldol addition', 'O=C1CCCCC1'), ('aldol dehydration', None)])",CCCC(=O)C=C1CCCCC1,"['CCC(C(C)=O)=C1CCCCC1', 'CCCC(=O)C=C1CCCCC1']",match
+S296 28.4,guided,"('CCOC(=O)CC(=O)OCC', [('Michael addition', 'CC(=O)C=C(C)C')])",CCOC(=O)C(C(=O)OCC)C(C)(C)CC(C)=O,['CCOC(=O)C(C(=O)OCC)C(C)(C)CC(C)=O'],match
+S298 28.5,guided,"('CC(=O)CCC(C)C', [('aldol addition', 'O=Cc1ccccc1'), ('aldol dehydration', None)])",CC(C)CCC(=O)/C=C/c1ccccc1,"['CC(=O)C(=Cc1ccccc1)CC(C)C', 'CC(C)CCC(=O)C=Cc1ccccc1']",review
+S298 28.5,guided,"('O=C1CCCC1', [('aldol addition', 'O=C1CCCC1'), ('aldol dehydration', None)])",O=C1CCCC1=C1CCCC1,['O=C1CCCC1=C1CCCC1'],match
+S298 28.5,guided,"('COC(=O)C1CCCC1=O', [('Michael addition', 'C=CC(C)=O')])",COC(=O)C1(CCC(C)=O)CCCC1=O,"['COC(=O)C1(CCC(C)=O)CCCC1=O', 'COC(=O)C1CCC(CCC(C)=O)C1=O']",match
+S300 28.6,guided,"('BrCCC=O', [('cyclic acetal protection', None), ('Grignard formation', None)])",Br[Mg]CCC1OCCO1,['[Br][Mg][CH2]CC1OCCO1'],match
+S300 28.6,candidate,"('CC(=O)c1ccc(C)cc1', 'Grignard', 'Br[Mg]CCC1OCCO1')",Cc1ccc(C(C)(O)CCC2OCCO2)cc1,['Cc1ccc(C(C)(O)CCC2OCCO2)cc1'],match
+S300 28.6,guided,"('Cc1ccc(/C(C)=C\\CC=O)cc1', [('alkene hydrogenation', None)])",Cc1ccc(C(C)CCC=O)cc1,['Cc1ccc(C(C)CCC=O)cc1'],match
+S300 28.6,guided,"('Cc1ccc(C(C)CCC=O)cc1', [('Wittig reaction', 'O=C[C-](C)[P+](c1ccccc1)(c1ccccc1)c1ccccc1')])",Cc1ccc(C(C)CC/C=C(\C)C=O)cc1,"['CC(C=O)=CCCC(C)c1ccc(C)cc1', 'O=P(c1ccccc1)(c1ccccc1)c1ccccc1']",review
+S302 28.7,guided,"('CC/C=C/C(=O)OCC', [('ester hydrolysis', None)])",CC/C=C/C(=O)O,"['CC/C=C/C(=O)O', 'CCO']",match
+S302 28.7,guided,"('C/C=C/CBr', [('halide to nitrile', None), ('nitrile hydrolysis', None)])",C/C=C/CC(=O)O,['C/C=C/CC(=O)O'],match
+S302 28.7,guided,"('CCOC(=O)CC(=O)OCC', [('malonic ester alkylation', 'C=CCBr'), ('ester hydrolysis', None), ('ester hydrolysis', None), ('malonic acid derivative decarboxylation', None)])",C=CCCC(=O)O,['C=CCCC(=O)O'],match
+S303 28.8,guided,"('O=C1CCCCC1', [('reductive amination', 'NC1CCCCC1')])",C1CCCCC1NC1CCCCC1,['C1CCC(NC2CCCCC2)CC1'],match
+S303 28.8,candidate,"('O=CC1CCCCC1', 'Grignard', 'Br[Mg]C1CCCCC1')",OC(C1CCCCC1)C1CCCCC1,['OC(C1CCCCC1)C1CCCCC1'],match
+S303 28.8,guided,"('OC(C1CCCCC1)C1CCCCC1', [('alcohol tosylation', None), ('sulfonate to azide', None), ('azide reduction', None)])",NC(C1CCCCC1)C1CCCCC1,['NC(C1CCCCC1)C1CCCCC1'],match
+S304 28.9,guided,"('O=C1CCCC1', [('enolate alkylation', 'BrCC(C)=O')])",CC(=O)CC1CCCC1=O,['CC(=O)CC1CCCC1=O'],match
+S304 28.9,guided,"('CCOC(=O)C1CCCC1=O', [('Michael addition', 'C=CC(C)=O'), ('ester hydrolysis', None), ('beta-keto acid decarboxylation', None)])",CC(=O)CCC1CCCC1=O,['CC(=O)CCC1CCCC1=O'],match
+S306 28.10,guided,"('CCC(=O)CC(=O)OCC', [('enolate alkylation', 'CC[C@@H](C)CBr'), ('ester hydrolysis', None), ('beta-keto acid decarboxylation', None)])",CC[C@@H](C)CCC(=O)CC,"['CCC(=O)CC[C@H](C)CC', 'CC[C@@H](C)CC(C)C(C)=O']",match
+S309 29.1,candidate,"('Cc1cc(C)[nH]c1C', 'Br2', None)",Cc1c(Br)c(C)[nH]c1C,['Cc1[nH]c(C)c(Br)c1C'],match
+S309 29.1,candidate,"('c1ccc2ncccc2c1', 'HNO3/H2SO4', None)",O=[N+]([O-])c1cccc2ncccc12,"['O=[N+]([O-])c1ccc2ccccc2n1', 'O=[N+]([O-])c1ccc2cccnc2c1', 'O=[N+]([O-])c1ccc2ncccc2c1', 'O=[N+]([O-])c1cccc2cccnc12', 'O=[N+]([O-])c1cccc2ncccc12', 'O=[N+]([O-])c1ccnc2ccccc12', 'O=[N+]([O-])c1cnc2ccccc2c1']",match
+S309 29.1,candidate,"('c1ccc2ncccc2c1', 'HNO3/H2SO4', None)",O=[N+]([O-])c1cccc2cccnc12,"['O=[N+]([O-])c1ccc2ccccc2n1', 'O=[N+]([O-])c1ccc2cccnc2c1', 'O=[N+]([O-])c1ccc2ncccc2c1', 'O=[N+]([O-])c1cccc2cccnc12', 'O=[N+]([O-])c1cccc2ncccc12', 'O=[N+]([O-])c1ccnc2ccccc12', 'O=[N+]([O-])c1cnc2ccccc2c1']",match
+S309 29.1,guided,"('c1ccsc1', [('Friedel-Crafts acetylation', None)])",CC(=O)c1cccs1,"['CC(=O)c1cccs1', 'CC(=O)c1ccsc1']",match
+S309 29.1,guided,"('Fc1ccc(F)nc1', [('SNAr methoxylation', None)])",COc1ccc(F)cn1,['COc1ccc(F)cn1'],match
+S310 29.2,nucleophile,[CH2-]c1ccncc1C#N,[0],[0],match
+S310 29.2,balanced,"(['[CH2-]c1ccncc1C#N', 'CCOC(=O)OCC'], ['CCOC(=O)Cc1ccncc1C#N', 'CC[O-]'])",True,True,match
+S311 29.3,balanced,"(['OC1C=C(CCCc2ccco2)CCC1'], ['o1ccc2c1CCCC21C=CCCC1', 'O'])",True,True,match
+S311 29.4,candidate,"('c1ccc(-c2ccccn2)cc1', 'HNO3/H2SO4', None)",O=[N+]([O-])c1cccc(-c2ccccn2)c1,"['O=[N+]([O-])c1ccc(-c2ccccc2)nc1', 'O=[N+]([O-])c1ccc(-c2ccccn2)cc1', 'O=[N+]([O-])c1cccc(-c2ccccc2)n1', 'O=[N+]([O-])c1cccc(-c2ccccn2)c1', 'O=[N+]([O-])c1ccccc1-c1ccccn1', 'O=[N+]([O-])c1cccnc1-c1ccccc1', 'O=[N+]([O-])c1ccnc(-c2ccccc2)c1']",match
+S312 29.5,balanced,"(['c1ccc2[nH]cc(Cc3ccccc3)c2c1', 'C=CCBr'], ['c1ccc2[nH]c(Cc3ccccc3)c(CC=C)c2c1', 'Br'])",True,True,match
+S313 29.6,dominant,"('Clc1ccc2ncnc(N3CCNCC3)c2c1', 6)",Clc1ccc2ncnc(N3CC[NH2+]CC3)c2c1,Clc1ccc2ncnc(N3CC[NH2+]CC3)c2c1,match
+S313 29.6,balanced,"(['Clc1ncnc2ccc(Cl)cc12', 'N1CCNCC1'], ['Clc1ccc2ncnc(N3CC[NH2+]CC3)c2c1', '[Cl-]'])",True,True,match
+S314 29.7,candidate,"('CCCNc1ccccn1', 'HNO3/H2SO4', None)",CCCNc1ccc([N+](=O)[O-])cn1,"['CCCNc1cc([N+](=O)[O-])ccn1', 'CCCNc1ccc([N+](=O)[O-])cn1', 'CCCNc1cccc([N+](=O)[O-])n1', 'CCCNc1ncccc1[N+](=O)[O-]']",match
+S314 29.7,integrals,CCCNc1ccc([N+](=O)[O-])cn1,"[1, 1, 1, 1, 2, 2, 3]","[1, 1, 1, 1, 2, 2, 3]",match
+S314 29.7,equal J,"('CCCNc1ccc([N+](=O)[O-])cn1', 1)",sext,sext,match
+S314 29.7,guided,"('CCCN(CCC(=O)OCC)c1ccc([N+](=O)[O-])cn1', [('aromatic nitro reduction', None), ('ester hydrolysis', None)])",CCCN(CCC(=O)O)c1ccc(N)cn1,"['CCCN(CCC(=O)O)c1ccc(N)cn1', 'CCO']",match
+S316 29.8,candidate,"('Cc1nc[nH]c1', 'HNO3/H2SO4', None)",Cc1nc[nH]c1[N+](=O)[O-],"['Cc1c[nH]c([N+](=O)[O-])n1', 'Cc1nc[nH]c1[N+](=O)[O-]']",match
+S316 29.8,guided,"('c1ccccc1/C=C/c1ncn(Cc2ccccc2)c1[N+](=O)[O-]', [('oxidative alkene cleavage', None)])",O=C(O)c1ncn(Cc2ccccc2)c1[N+](=O)[O-],"['O=C(O)c1ccccc1', 'O=C(O)c1ncn(Cc2ccccc2)c1[N+](=O)[O-]']",match
+S318 29.9,aromaticity,C1=C2C=CC=CN2C=C1,aromatic,aromatic,match
+S318 29.9,candidate,"('Cc1cc2ccccn2c1', 'HNO3/H2SO4', None)",Cc1c([N+](=O)[O-])c2ccccn2c1,"['Cc1cc2c([N+](=O)[O-])cccn2c1', 'Cc1cc2cc([N+](=O)[O-])ccn2c1', 'Cc1cc2ccc([N+](=O)[O-])cn2c1', 'Cc1cc2cccc([N+](=O)[O-])n2c1', 'Cc1cc2ccccn2c1[N+](=O)[O-]', 'Cc1cn2ccccc2c1[N+](=O)[O-]']",match
+S318 29.10,guided,"('CC(C)=CCc1occc1Br', [('organolithium formation', None)])",CC(C)=CCc1occc1[Li],['[Li][c]1ccoc1CC=C(C)C'],match
+S321 30.1,tautomer inclusion,Clc1ncccc1N=C1CCCCC1,Clc1ncccc1NC1=CCCCC1,"['Clc1ncccc1N=C1CCCCC1', 'Clc1ncccc1NC1=CCCCC1']",match
+S322 30.2,aromaticity,CC1=CC(=O)OC2=C1C=CC(O)=C2,aromatic,aromatic,match
+S323 30.3,tautomer inclusion,CC(=O)N1CCC(C=NNc2ccccc2)c2ccccc21,CC(=O)N1CC/C(=C\NNc2ccccc2)c2ccccc21,"['C=C(O)N1CCC(C=NNc2ccccc2)c2ccccc21', 'CC(=O)N1CCC(C=NNc2ccccc2)c2ccccc21', 'CC(=O)N1CCC(=CNNc2ccccc2)c2ccccc21']",review
+S324 30.4,candidate,"('COc1ccc(N)cc1NC=O', 'NaNO2/HCl', None)",COc1ccc([N+]#N)cc1NC=O,['COc1ccc([N+]#N)cc1NC=O'],match
+S324 30.4,tautomer inclusion,COC(=O)/C(C)=N\Nc1ccc(OC)c(NC=O)c1,COC(=O)C(=C)NNc1ccc(OC)c(NC=O)c1,"['COC(=O)C(C)=NNc1ccc(OC)c(N=CO)c1', 'COC(=O)C(C)=NNc1ccc(OC)c(NC=O)c1', 'COC(=O)C(C)N=Nc1ccc(OC)c(N=CO)c1', 'COC(=O)C(C)N=Nc1ccc(OC)c(NC=O)c1', 'COC(O)=C(C)N=Nc1ccc(OC)c(N=CO)c1', 'COC(O)=C(C)N=Nc1ccc(OC)c(NC=O)c1', 'C=C(NNc1ccc(OC)c(NC=O)c1)C(=O)OC']",match
+S326 30.5,guided,"('CCC(C)=O', [('imine formation', 'Nc1ccccc1C(=O)c1ccccc1')])",CC/C(C)=N\c1ccccc1C(=O)c1ccccc1,['CCC(C)=Nc1ccccc1C(=O)c1ccccc1'],review
+S326 30.5,tautomer inclusion,CC/C(C)=N\c1ccccc1C(=O)c1ccccc1,CCC(=C)Nc1ccccc1C(=O)c1ccccc1,"['C=C(CC)N=C1C=CC=CC1=C(O)c1ccccc1', 'C=C(CC)N=C1C=CC=CC1C(=O)c1ccccc1', 'C=C(CC)N=C1C=CCC=C1C(=O)c1ccccc1', 'C=C(CC)N=C1CC=CC=C1C(=O)c1ccccc1', 'C=C(CC)Nc1ccccc1C(=O)c1ccccc1', 'CC=C(C)N=C1C=CC=CC1=C(O)c1ccccc1', 'CC=C(C)N=C1C=CC=CC1C(=O)c1ccccc1', 'CC=C(C)N=C1C=CCC=C1C(=O)c1ccccc1', 'CC=C(C)N=C1CC=CC=C1C(=O)c1ccccc1', 'CC=C(C)Nc1ccccc1C(=O)c1ccccc1', 'CCC(C)=Nc1ccccc1C(=O)c1ccccc1']",match
+S326 30.5,tautomer inclusion,CC/C(C)=N\c1ccccc1C(=O)c1ccccc1,C/C=C(C)\Nc1ccccc1C(=O)c1ccccc1,"['C=C(CC)N=C1C=CC=CC1=C(O)c1ccccc1', 'C=C(CC)N=C1C=CC=CC1C(=O)c1ccccc1', 'C=C(CC)N=C1C=CCC=C1C(=O)c1ccccc1', 'C=C(CC)N=C1CC=CC=C1C(=O)c1ccccc1', 'C=C(CC)Nc1ccccc1C(=O)c1ccccc1', 'CC=C(C)N=C1C=CC=CC1=C(O)c1ccccc1', 'CC=C(C)N=C1C=CC=CC1C(=O)c1ccccc1', 'CC=C(C)N=C1C=CCC=C1C(=O)c1ccccc1', 'CC=C(C)N=C1CC=CC=C1C(=O)c1ccccc1', 'CC=C(C)Nc1ccccc1C(=O)c1ccccc1', 'CCC(C)=Nc1ccccc1C(=O)c1ccccc1']",review
+S327 30.6,candidate,"('CN1CC[C@]2(c3ccccc3)CCC(=O)C(CCC3OCCO3)[C@H]12', 'NH2OH', None)",CN1CC[C@]2(c3ccccc3)CC/C(=N\O)C(CCC3OCCO3)[C@H]12,['CN1CC[C@]2(c3ccccc3)CCC(=NO)C(CCC3OCCO3)[C@H]12'],review
+S327 30.6,guided,"('CN1CC[C@]2(c3ccccc3)CC/C(=N\\O)C(CCC3OCCO3)[C@H]12', [('cyclic acetal deprotection', None)])",CN1CC[C@]2(c3ccccc3)CC/C(=N\O)C(CCC=O)[C@H]12,['CN1CC[C@]2(c3ccccc3)CC/C(=N\\O)C(CCC=O)[C@H]12'],match
+S328 30.7,guided,"('O=C1CCCCC1', [('enamine formation', 'N1CCOCC1')])",C1=C(N2CCOCC2)CCCC1,['C1=C(N2CCOCC2)CCCC1'],match
+S328 30.7,formula,[N-]=[N+]=Nc1ccc([N+](=O)[O-])cc1,C6H4N4O2,C6H4N4O2,match
+S328 30.7,formula,C1CCC2N=NN(c3ccc([N+](=O)[O-])cc3)C2(N2CCOCC2)C1,C16H21N5O3,C16H21N5O3,match
+S330 30.8,guided,"('CC(=O)c1ccco1', [('aldol addition', 'COc1ccccc1C=O'), ('aldol dehydration', None)])",COc1ccccc1/C=C/C(=O)c1ccco1,['COc1ccccc1C=CC(=O)c1ccco1'],review
+S330 30.8,guided,"('CC(=O)c1ccco1', [('Michael addition', 'COc1ccccc1/C=C/C(=O)c1ccco1')])",O=C(c1ccco1)CC(c1ccccc1OC)CC(=O)c1ccco1,['COc1ccccc1C(CC(=O)c1ccco1)CC(=O)c1ccco1'],match
+S331 30.9,guided,"('Nc1ccccc1', [('amine alkylation', 'COC(=O)c1[nH]c2cc(OC)c(OC)cc2c1CCCl')])",COC(=O)c1[nH]c2cc(OC)c(OC)cc2c1CCNc1ccccc1,['COC(=O)c1[nH]c2cc(OC)c(OC)cc2c1CCNc1ccccc1'],match
+S332 30.10,guided,"('CC(=O)c1ccccc1', [('enolate alkylation', 'CC(=O)CBr'), ('Paal-Knorr thiophene', None)])",Cc1ccc(-c2ccccc2)s1,['Cc1ccc(-c2ccccc2)s1'],match
+S332 30.10,guided,"('CC(=O)c1ccccc1', [('ketone alpha bromination', None)])",BrCC(=O)c1ccccc1,['O=C(CBr)c1ccccc1'],match

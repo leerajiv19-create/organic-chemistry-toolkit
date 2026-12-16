@@ -86,9 +86,20 @@ def _families():
         ("thiomethylation", "SC", "S[CH3]", "Methanethiolate"),
         ("dimethylamination", "N(C)C", "N([CH3])[CH3]", "Dimethylamine"),
     ):
+        site = activated + "F"
+        scope = "; nitro-activated aryl fluoride only"
+        if name == "amination":
+            # Couple activation and halogen at the same ipso atom. The inverse
+            # remains the original nitroaryl fluoride disconnection.
+            site = ("[$(c1(F)ccc([N+](=O)[O-])cc1),$(c1(F)ccccc1[N+](=O)[O-]),"
+                    "$(c1(Cl)ccccn1),$(c1(Cl)ccncc1):1][F,Cl]")
+            scope = "; ortho/para nitroaryl fluoride or 2-/4-chloropyridine"
+        elif name == "methoxylation":
+            site = activated.replace(":1]", ",$(c1ccccn1),$(c1ccncc1):1]") + "F"
+            scope = "; ortho/para nitroaryl fluoride or 2-/4-fluoropyridine"
         yield (
-            "SNAr " + name, activated + "F>>[c:1]" + fragment,
-            activated + query + ">>[c:1]F", reagent + "; nitro-activated aryl fluoride only",
+            "SNAr " + name, site + ">>[c:1]" + fragment,
+            activated + query + ">>[c:1]F", reagent + scope,
             ("Fc1ccc([N+](=O)[O-])cc1",), ("O=[N+]([O-])c1ccc(" + fragment + ")cc1",),
         )
 
@@ -113,7 +124,7 @@ def _families():
         "Methanol and acid; equilibrium", ("CCC=O",), ("CCC(OC)OC",),
     )
     yield (
-        "dimethyl acetal hydrolysis", "[CH:1]([#6:2])(O[CH3])O[CH3]>>[CH:1]([#6:2])=O",
+        "dimethyl acetal hydrolysis", "[CX4;!$(C(O)(O)[!#6;!#1]):1]([#6:2])(O[CH3])O[CH3]>>[C:1]([#6:2])=O",
         None, "Aqueous acid; carbonyl fragment shown", ("CCC(OC)OC",), ("CCC=O",),
     )
     yield (
@@ -226,13 +237,13 @@ def _families():
         "primary amine epoxide opening", "[O:1]1[CH2:2][CX4:3]1.[NH2:4][CX4:5]"
         ">>[OH:1][C:3][CH2:2][NH:4][C:5]",
         "[OH:1][CX4:3][CH2:2]!@[NH:4][CX4:5]>>[O:1]1[CH2:2][C:3]1.[NH2:4][C:5]",
-        "Amine attack at the terminal epoxide carbon; further alkylation possible",
+        "Terminal attack or secondary sites of an internal epoxide; further alkylation possible",
         ("CC1CO1", "CN"), ("CC(O)CNC",),
     )
     yield (
         "azide epoxide opening", "[O:1]1[CH2:2][CX4:3]1>>[OH:1][C:3][CH2:2]N=[N+]=[N-]",
         "[OH:1][CX4:3][CH2:2]N=[N+]=[N-]>>[O:1]1[CH2:2][C:3]1",
-        "Azide attack at the terminal carbon, protonation", ("CC1CO1",), ("CC(O)CN=[N+]=[N-]",),
+        "Azide attack at terminal or internal secondary carbon, then protonation", ("CC1CO1",), ("CC(O)CN=[N+]=[N-]",),
     )
     yield (
         "terminal epoxide cyanation", "[O:1]1[CH2:2][CX4:3]1>>[OH:1][C:3][CH2:2]C#N",

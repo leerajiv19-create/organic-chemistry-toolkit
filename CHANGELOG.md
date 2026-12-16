@@ -1,5 +1,42 @@
 # Changes
 
+## 1.6.0
+
+- Open the Jupyter dashboard on Home with responsive navigation, global search, favorites, light/dark themes and optional local progress. Add reusable drawing fields, product transfers, reaction and mechanism comparisons, visual route trees, linked NMR and 2D plots, course study hubs and timed exam navigation.
+
+- Expand autonomous stock search with two-level coupling partners, mapped benzylic oxidation, tetralin aromatization, explicit alcohol acylation, malonate ring cuts and temporary protection. Show branch dependencies and competing products. Add template exclusions, a disfavored-step filter, per-gap puzzle answers and exact inventory audits of optional AI suggestions.
+
+- Show expanded first-order ¹H splitting patterns and preserve pasted multiplicities during peak transfer.
+
+- Draw continuous mid-IR transmittance curves, add eight editable examples and support measured %T traces. Keep independent peak lists when switching spectra and reject NMR shifts in the IR viewer.
+
+- Add interactive spectroscopy with editable investigations, drawn candidates, atom and peak highlighting, CSV/TSV peak plots, assignment downloads and reproducible Python calls. Compare partial NMR data, DEPT-135 phases, COSY/HSQC/HMBC cross-peaks, explicitly absent IR patterns and neutral exact mass. Support measured vicinal couplings, multiple aromatic envelopes and corrected cyclic acetal equivalence.
+
+- Compare syn/anti aldol products, enolate faces and dehydration geometry. Model selected Diels–Alder orientations, Claisen geometry, Cope and thermal ring closures, oxime geometries, ketene oxygen transfer and aryl aldehyde migrations.
+- Replay radical HBr propagation with fishhooks, direct and rearranged halide capture and a bridged epoxide expansion. Add aryl organocuprate coupling and crowded para acetylation. The registry now has 419 forward templates.
+
+- Compare ketone Re/Si hydride attack and replay through protonation. Add `enumerate_faces=True` for optional mirror-image candidates and narrow NaBH4 preferences for selected alpha-chloroketones and hydroxymethylcyclopentanones.
+
+- Replay E and Z Wittig candidates with atom origins and phosphine oxide. Preserve existing alkene geometry and targets with unspecified geometry. Leave methyl/formyl ylides unranked.
+
+- Replay cyanide and azide epoxide opening through workup. Favor trans-diaxial opening on simple, stereochemically specified trans-decalins while retaining the alternative site.
+
+- Complete the Phase 2 manual review through chapter 42: 443/444 problems sampled, including 295 checks for chapters 31–42. Add snapshot verification and evidence labels. Add thermal cyclobutene geometry, Beckmann, Curtius and pinacol rearrangements, internal epoxide opening, radical closures, tethered cyclopropanation and acyl Stille coupling.
+- Add optional `tautomers(..., retain_stereo=True)`, arylhydrazone shifts, first-order vinyl dd/dq patterns and selected pyridine pKa trends. Avoid carrying an alpha-carbon configuration through a planar enolate.
+- Add 131 initial Clayden chapter 25–30 checks and audit chapters 19–24. Add stereospecific Peterson eliminations, pyrrole bromination, ketal cleavage with conjugation and broader enamine, alkylation and Claisen coverage.
+
+- Add 95 Clayden chapter 19–24 checks, endo bromoether formation, activated aromatic substitutions, alkoxybenzene Birch candidates, enol shifts and conjugate hydride reduction with arrow replay.
+
+- Audit the original 83 Clayden chapter 13–18 checks and preserve a separate corrected 87-check panel. Add an editable optical rotation calculator, mirror-pair and CIP details, equal-coupling proton NMR estimates, single-chair inspection and cyclic alpha-haloether capture.
+
+- Add 81 Clayden chapter 7–12 checks and expand conjugation, tautomer reporting, fused aromaticity, acidity comparisons, enolate symmetry and lactone Grignard additions.
+
+- Add 79 Clayden probes, optional atom details in `hybridization`, acetal and hemiacetal recognition, reactive sites, 1,4-dioxane naming and first-order vinyl doublets.
+
+- Add Exams with 36 original questions across three courses, optional drawing, timed grading, hints, worked explanations and in-dashboard chapter scores and retries.
+
+- Add CHMB41 and CHMB42 dashboard tabs with 50 editable offline exercises, Python examples and expandable explanations. Book shortcuts switch between the three courses without losing edits.
+
 ## 1.5.8
 
 - Launch the installed drawing editor automatically from the local notebook kernel, using a shared loopback port. No separate terminal command is needed.

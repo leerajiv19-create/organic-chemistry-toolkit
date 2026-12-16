@@ -1,0 +1,3 @@
+substrate,expected,exact_candidate,unique_favored,verified_endpoint
+C[C@@]12CCCC[C@H]1CC[C@@H]3[C@H]2O3,C[C@@]12CCCC[C@H]1CC[C@@H](O)[C@@H]2C#N,True,False,False
+C[C@@]12CCCC[C@H]1CC[C@H]3[C@@H]2O3,C[C@@]12CCCC[C@H]1CC[C@@H](C#N)[C@@H]2O,True,False,False

@@ -7,43 +7,98 @@ import matplotlib.pyplot as plt
 from itertools import product
 from .planning import _syn_size
 from .laboratory import ir_compare
-from .core import molecule
+from .core import _group_patterns, molecule
 
 _shift_rules = [
     ("ester formyl", "[CH](=O)O[#6]", (7.8, 8.6), (155, 164)),
     ("carboxyl derivative", "[C](=O)[O,N]", (8, 8.6), (155, 185)),
     ("aldehyde", "[CH]=O", (9, 10.5), (190, 205)),
+    ("thioester", "[CX3](=O)S[#6]", None, (185, 205)),
+    ("conjugated ketone", "[C](=O)([#6])C=C", None, (185, 205)),
     ("ketone", "[C]=O", None, (195, 220)),
+    ("aryl C–O", "c[OX2]", None, (140, 165)),
     ("aromatic", "c", (6.4, 8.6), (105, 160)),
+    ("vinyl", "[CH,CH2]=C[OH]", (4.0, 6.8), (85, 125)),
     ("vinyl", "C=C", (4.5, 6.8), (100, 155)),
     ("alkynyl", "C#C", (1.8, 3.2), (65, 95)),
     ("nitrile", "C#N", None, (110, 125)),
     ("epoxide carbon", "[CX4;r3]1OC1", (2.2, 3.5), (35, 65)),
+    ("hemiacetal carbon", _group_patterns["Hemiacetal"], (4.2, 6.0), (85, 110)),
+    ("acetal carbon", _group_patterns["Acetal"], (4.2, 6.0), (90, 115)),
     ("ester methoxy", "[CH3]OC=O", (3.5, 4.1), (49, 55)),
     ("cyclic ether methylene", "[CX4H2;r5]@[O;r5]@[CX4]", (3.2, 4.5), (55, 85)),
     ("ether methine", "[CX4H1]O[CX4]", (3.4, 4.2), (60, 90)),
     ("ether methylene", "[CX4H2]O[CX4]", (3.2, 3.8), (55, 80)),
     ("C–O", "[CX4]O", (3.2, 4.5), (50, 90)),
+    ("nitroalkane", "[CX4][N+](=O)[O-]", (4.0, 5.2), (60, 95)),
+    ("arylamine methylene", "[CH2][NX3;!$(NC=O)]c", (2.8, 4.0), (35, 65)),
     ("C–N", "[CX4]N", (2.1, 3.6), (25, 65)),
     ("gem-dichloride", "[CX4H1](Cl)Cl", (5.2, 6.5), (60, 90)),
     ("alkyl fluoride", "[CX4H2]F", (4.1, 4.8), (70, 95)),
     ("alkyl bromide", "[CX4H2]Br", (3.1, 3.7), (20, 45)),
     ("C–halogen", "[CX4][Cl,Br,F,I]", (2.5, 4.8), (10, 95)),
     ("acyl methyl", "[CH3]C=O", (1.9, 2.7), (15, 35)),
+    ("allylic thioester methylene", "[CH2]([SX2]C=O)C=C", (3.0, 4.0), (20, 45)),
     ("allylic methylene", "[CH2]C=C", (1.6, 3.1), (15, 45)),
     ("alpha carbonyl", "[CX4]C=O", (1.9, 2.7), (15, 55)),
     ("benzylic / allylic", "[CX4][$([c]),$(C=C)]", (1.6, 3.1), (15, 50)),
     ("alkyl", "[CX4]", (0.7, 1.9), (5, 55)),
     ("acid OH", "[OH]C=O", (10, 13), None),
+    ("enol OH", "[OH]C=C", (4, 16), None),
     ("OH", "[OH]", (0.5, 7), None),
     ("NH", "[NH,NH2,NH3]", (0.5, 10), None),
     ("SH", "[SH]", (1, 4), None),
 ]
 
 
-def _signals(name, protons):
+def _acetal_ranks(m):
+    """Include mirror symmetry in an achiral medium, retaining local stereo."""
+    pattern = Chem.MolFromSmarts("[CH]1(O[CH]([CH3])C(=O)[CH]([CH3])O1)[#6]")
+    hits = m.GetSubstructMatches(pattern)
+    if len(hits) != 1 or not all(m.GetAtomWithIdx(hits[0][i]).GetChiralTag() for i in (2, 6)):
+        return None
+    # The acetal H and substituent cannot exchange. Pin their orientation
+    # even if the two paths appear equivalent to the graph ranker.
+    probe = Chem.Mol(m)
+    center = probe.GetAtomWithIdx(hits[0][0])
+    if not center.GetChiralTag():
+        center.SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CW)
+    mirror = Chem.Mol(probe)
+    for atom in mirror.GetAtoms():
+        atom.InvertChirality()
+    ranks = list(range(m.GetNumAtoms()))
+    for query in (probe, mirror):
+        maps = probe.GetSubstructMatches(query, uniquify=False, useChirality=True, maxMatches=513)
+        if len(maps) > 512:
+            return None
+        for mapping in maps:
+            for i, j in enumerate(mapping):
+                ranks[i] = min(ranks[i], j)
+    return ranks
+
+
+def _signal_ranks(m):
+    """Merge equivalent sites exchanged by symmetry-related enolate resonance contributors."""
+    ranks = _acetal_ranks(m) or list(Chem.CanonicalRankAtoms(m, breakTies=False))
+    if not m.HasSubstructMatch(Chem.MolFromSmarts("[O-]C=CC=O")):
+        return ranks
+    # Only graph-isomorphic contributors induce permutations of equivalent
+    # sites. This preserves isotope, substituent and stereochemical distinctions.
+    reference = Chem.MolToSmiles(m)
+    classes = {rank: rank for rank in ranks}
+    for form in Chem.ResonanceMolSupplier(m, maxStructs=32):
+        if Chem.MolToSmiles(form) != reference:
+            continue
+        for first, second in zip(ranks, Chem.CanonicalRankAtoms(form, breakTies=False)):
+            left, right = classes[first], classes[second]
+            if left != right:
+                classes = {r: left if group == right else group for r, group in classes.items()}
+    return [classes[r] for r in ranks]
+
+
+def _signals(name, protons, equal_j=False):
     m = molecule(name)
-    ranks = list(Chem.CanonicalRankAtoms(m, breakTies=False))
+    ranks = _signal_ranks(m)
     env = {}
     for label, p, h, c in _shift_rules:
         for match in m.GetSubstructMatches(Chem.MolFromSmarts(p), uniquify=False):
@@ -57,6 +112,12 @@ def _signals(name, protons):
         if (protons and not nh) or (not protons and a.GetAtomicNum() != 6):
             continue
         label, window = env.get(i, ("unmodelled", None))
+        if len(ids) > 1 and any(env.get(j) != env.get(i) for j in ids):
+            # A localized resonance drawing must not select one contributor's
+            # chemical shift for a delocalized, symmetry-equivalent environment.
+            ranges = [env[j][1] for j in ids if j in env and env[j][1]]
+            label = "resonance equivalent"
+            window = (min(lo for lo, _ in ranges), max(hi for _, hi in ranges)) if ranges else None
         multiplicity = "exchange"
         if a.GetAtomicNum() == 6:
             neighbors = [
@@ -65,11 +126,31 @@ def _signals(name, protons):
                 if b.GetAtomicNum() == 6 and ranks[b.GetIdx()] != rank and b.GetTotalNumHs()
             ]
             n = sum(b.GetTotalNumHs() for b in neighbors)
+            combine = (equal_j and a.GetHybridization() == Chem.HybridizationType.SP3
+                       and all(b.GetHybridization() == Chem.HybridizationType.SP3 for b in neighbors))
             multiplicity = (
                 "m"
-                if len({ranks[b.GetIdx()] for b in neighbors}) > 1 or label in ("aromatic", "vinyl")
+                if (not combine and len({ranks[b.GetIdx()] for b in neighbors}) > 1)
+                or label in ("aromatic", "vinyl")
                 else ["s", "d", "t", "q", "quint", "sext", "sept", "oct"][n] if n < 8 else "m"
             )
+            # A single distinct vicinal vinyl H gives a first-order doublet.
+            # Keep terminal CH2 and unresolved allylic methylenes as multiplets.
+            if label == "vinyl" and nh == 1 and n == 0 and any(
+                    b.GetBondType() == Chem.BondType.DOUBLE and b.GetOtherAtom(a).GetTotalNumHs() == 0
+                    for b in a.GetBonds()):
+                multiplicity = "s"
+            elif (label == "vinyl" and nh == n == 1
+                    and m.GetBondBetweenAtoms(i, neighbors[0].GetIdx()).GetBondType() == Chem.BondType.DOUBLE):
+                multiplicity = "d"
+            elif label == "vinyl" and nh == 1 and len(neighbors) == 2 and not a.IsInRing():
+                # First-order approximation: one distinct H across C=C and a
+                # separate vicinal coupling to an sp3 methine or methyl.
+                alkene, alkyl = sorted(neighbors, key=lambda b: b.GetHybridization() == Chem.HybridizationType.SP3)
+                if (m.GetBondBetweenAtoms(i, alkene.GetIdx()).GetBondType() == Chem.BondType.DOUBLE
+                        and alkene.GetTotalNumHs() == 1
+                        and alkyl.GetHybridization() == Chem.HybridizationType.SP3):
+                    multiplicity = {1: "dd", 3: "dq"}.get(alkyl.GetTotalNumHs(), "m")
         rows.append(
             [
                 ids,
@@ -93,9 +174,44 @@ def _signals(name, protons):
     ).sort_values("ppm", ascending=False, ignore_index=True)
 
 
-def predict_h_nmr(name):
-    """Estimate proton ranges, midpoints, integrations and simple first-order splitting by graph environment."""
-    return _signals(name, True)
+def predict_h_nmr(name, *, equal_j=False, couplings=None):
+    """Estimate proton shifts and splitting. Supply resolved (atom, atom, J Hz)
+    triples for adjacent H-bearing sites, indexed from zero. These replace
+    splitting at the listed sites only; include every resolved partner.
+    Use equal_j instead for matching saturated vicinal J values.
+    """
+    mol = molecule(name)
+    table = _signals(mol, True, equal_j)
+    if couplings is None:
+        return table
+    if equal_j or not isinstance(couplings, (list, tuple)) or not couplings:
+        raise ValueError("Supply a nonempty list of coupling triples without equal_j.")
+    sites = {i: row.Index for row in table.itertuples() for i in row.atoms}
+    resolved = {i: Counter() for i in sites}
+    seen = set()
+    for triple in couplings:
+        if not isinstance(triple, (tuple, list)) or len(triple) != 3:
+            raise ValueError("Use (atom, atom, J Hz) triples.")
+        a, b, j = triple
+        if (any(type(i) != int or i not in sites for i in (a, b)) or sites[a] == sites[b]
+                or not mol.GetBondBetweenAtoms(a, b) or frozenset((a, b)) in seen):
+            raise ValueError("Use distinct adjacent proton-bearing environments once per atom pair.")
+        if type(j) not in (int, float) or not np.isfinite(j) or j <= 0:
+            raise ValueError("Use positive finite coupling constants in Hz.")
+        seen.add(frozenset((a, b)))
+        for i, partner in ((a, b), (b, a)):
+            resolved[i][j] += mol.GetAtomWithIdx(partner).GetTotalNumHs()
+    table["resolved_J_Hz"] = [()] * len(table)
+    for row in table.itertuples():
+        patterns = {tuple(sorted(resolved[i].items(), reverse=True)) for i in row.atoms}
+        if len(patterns) != 1:
+            raise ValueError("Specify consistent couplings for every equivalent site.")
+        pattern = patterns.pop()
+        if pattern:
+            labels = ("s", "d", "t", "q", "quint", "sext", "sept", "oct")
+            table.at[row.Index, "splitting"] = "".join(labels[n] if n < 8 else "m" for _, n in pattern)
+            table.at[row.Index, "resolved_J_Hz"] = pattern
+    return table
 
 
 def predict_c_nmr(name):
