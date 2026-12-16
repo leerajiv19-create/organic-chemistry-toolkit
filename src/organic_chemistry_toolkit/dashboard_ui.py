@@ -508,7 +508,7 @@ def dashboard(tab="Home"):
             "not_found": "No route found within the selected steps and templates",
         }[graph.graph["status"]]
 
-    def panel(title, hint, controls, calculate, label="Run", *, routes=None):
+    def panel(title, hint, controls, calculate, label="Run", *, routes=None, reset_inputs=None):
         run = button(label, "play", True)
         reset = button("Reset", "undo")
         save = button("Export HTML", "download")
@@ -563,6 +563,10 @@ def dashboard(tab="Home"):
                     status.value = "Export failed: " + escape(str(exc))
 
         def restore(_):
+            if reset_inputs is not None:
+                reset_inputs()
+                clear_previous()
+                return
             # Rebuild just this panel so dependent dropdowns return to their initial states.
             tabs.children[names.index(title)].children = (factories[title](),)
 
@@ -824,6 +828,7 @@ def dashboard(tab="Home"):
             shared["graph"] = graph
             shared["path"] = None
             origin = graph.graph["start"]
+            products.options = [s for s in graph if s != origin]
             print("Network start:", origin, "· depth", depth.value, "·", view.value)
             print("Templates:", "; ".join(templates()))
             if view.value == "Draw network":
@@ -1063,7 +1068,28 @@ def dashboard(tab="Home"):
             listen(item, arrange)
         switch()
 
+        products = select("Product or intermediate", [])
+        inspect_button = button("Predict spectra", "line-chart")
+        handoff = line(products, inspect_button)
+        visible(handoff, False)
+
+        def update_products(_):
+            visible(handoff, bool(products.options))
+            if products.options:
+                products.index = 0
+
+        products.observe(update_products, names="options")
+        listen(mode, lambda: setattr(products, "options", ()))
+
+        def open_spectra(_):
+            if products.value:
+                shell.go("Spectroscopy")
+                shared["inspect_product"](products.value)
+
+        inspect_button.on_click(open_spectra)
+
         def calculate():
+            products.options = ()
             m = mode.value
             if m == "Reaction network":
                 return network()
@@ -1153,6 +1179,8 @@ def dashboard(tab="Home"):
                     return_details=True,
                 )
                 print("Status:", r["status"], "· last molecule:", r["final_smiles"])
+                products.options = list(dict.fromkeys(step["selected"] for step in r["steps"]
+                                                       if step["selected"]))
                 display(
                     pd.DataFrame(r["steps"])[
                         ["step", "reactant", "reaction", "second", "candidates", "selected"]
@@ -1216,7 +1244,10 @@ def dashboard(tab="Home"):
                 display(pd.DataFrame(r["sites"]), reaction_class(a, rx.value, b))
                 return
             if explain.value:
-                explain_product(a, rx.value, b, major_only=major.value, show=draw.value, max_display=12)
+                from .planning import _display_explanation
+                r = explain_product(a, rx.value, b, major_only=major.value, return_details=True)
+                inputs = [molecule(a)] + ([molecule(b)] if b is not None else [])
+                _display_explanation(r, inputs, 12, draw.value)
             else:
                 r = (
                     reaction_products(a, rx.value, major_only=major.value, return_details=True)
@@ -1237,6 +1268,7 @@ def dashboard(tab="Home"):
                         )
                 else:
                     print("No products. Check the substrate and reactant order.")
+            products.options = list(dict.fromkeys(s for group in r["outcomes"] for s in group))
 
         forms = []
         for item in controls:
@@ -1250,7 +1282,7 @@ def dashboard(tab="Home"):
         return panel(
             "Synthesis",
             "Choose a workflow. For a map of possible products, select <b>Reaction network</b>.",
-            [mode, hint, *forms],
+            [mode, hint, *forms, handoff],
             calculate,
             "Run synthesis",
         )
@@ -1449,6 +1481,7 @@ def dashboard(tab="Home"):
 
     def proton_plot(table, source):
         from ._aromatic_nmr import _ring_lines
+        from ._spin_lab import _diastereotopic_sites
         from ._spectrum_plot import _plot_spectrum, _unplaced_note
         from ._spectra_workspace import _figure_html
 
@@ -1461,7 +1494,11 @@ def dashboard(tab="Home"):
         if peaks:
             note = ("Illustrative shifts: substituent estimates for supported benzene rings, "
                     "range midpoints otherwise.")
-            lines = [] if resolved else _ring_lines(molecule(source), rows, 400)
+            mol = molecule(source)
+            lines = [] if resolved else _ring_lines(mol, rows, 400)
+            if pairs := _diastereotopic_sites(mol):
+                note += (f" Diastereotopic CH₂ at atom indices {', '.join(map(str, pairs))}: "
+                         "the table groups both protons. Use Coupled CH₂ with assigned shifts and J values.")
             if lines:
                 note += (" The second-order trace models supported rings independently, with "
                          "estimated shifts and couplings. It excludes coupling to other groups.")
@@ -1478,6 +1515,18 @@ def dashboard(tab="Home"):
 
     def spectra():
         from ._spectra_workspace import _workbench
+
+        # Convenience for a local checkout, including notebooks run from examples/.
+        data = next((p / "test problems + data" / "Spectra" for p in
+                     (Path.cwd(), Path.cwd().parent, Path(__file__).resolve().parents[2])
+                     if (p / "test problems + data" / "Spectra").is_dir()), None)
+
+        def local_file(control, label, filename):
+            if not data or not (data / filename).is_file():
+                return line(control)
+            load = button(label, "folder-open")
+            load.on_click(lambda _: setattr(control, "value", str(data / filename)))
+            return line(control, load)
 
         def nmr_view(s, hydrogen):
             display(hydrogen_nmr(s) if hydrogen else carbon_nmr(s))
@@ -1521,7 +1570,158 @@ def dashboard(tab="Home"):
                 "Isotope pattern": isotope_pattern,
             },
         )
-        return _workbench(w, field, text, select, button, line, check, shared, ui, prediction)
+        shifts = [field(w.FloatText, f"δ {label} (ppm)", value=x)
+                  for label, x in zip("ABX", (3.68, 3.76, 3.01))]
+        js = [field(w.FloatText, f"J {label} (Hz)", value=x)
+              for label, x in zip(("AB", "AX", "BX"), (-11.5, 6.4, 4.9))]
+        freq = field(w.BoundedIntText, "Field (MHz)", min=1, max=10000, value=400)
+        width = field(w.BoundedFloatText, "FWHM (Hz)", min=.1, max=10, value=.7)
+        defaults = [(item, item.value) for item in (*shifts, *js, freq, width)]
+        fitted = text("GISSMO XML (optional)")
+        defaults.append((fitted, ""))
+
+        def reset_fragment():
+            for item, value in defaults:
+                item.value = value
+
+        def simulate():
+            from ._spin_lab import _abx_plot
+            from ._spectra_workspace import _figure_html
+
+            if fitted.value.strip():
+                from ._spin_lab import _gissmo, _spin_plot
+                label, ppm, pairs = _gissmo(fitted.value.strip())
+                print(f"GISSMO fitted model: {label}. Replaces A/B/X and J fields. Not a measured trace.")
+                print("Shifts (ppm):", ppm, "· J (zero-based pair, Hz):", pairs)
+                figure = _spin_plot(ppm, pairs, freq.value, width.value, "GISSMO fit")
+                display(HTML(_figure_html(figure)))
+                return
+            ppm = [item.value for item in shifts]
+            hz = [item.value for item in js]
+            figure = _abx_plot(ppm, hz, freq.value, width.value)
+            print(f"δ A, B, X (ppm): {ppm} · J AB, AX, BX (Hz): {hz}")
+            print(f"Field: {freq.value} MHz · FWHM: {width.value:g} Hz")
+            print("Illustrative three-spin fragment only. Dotted lines mark input shifts.")
+            display(HTML(_figure_html(figure)))
+
+        coupled = panel(
+            "Coupled CH₂",
+            "A and B are two hydrogens on one carbon. X is a neighboring CH proton. "
+            "Enter assigned shifts and signed couplings. The example assumes negative geminal J "
+            "and positive vicinal J. Try 100 and 600 MHz. Other partners are omitted.",
+            [line(*shifts), line(*js), line(freq, width),
+             local_file(fitted, "Load fitted ethanol", "GISSMO/ethanol.xml"),
+             note("Optional: a local GISSMO XML file replaces the fragment inputs. "
+                  "Use a single proton matrix with up to 8 spins.")], simulate, "Simulate fragment",
+            reset_inputs=reset_fragment,
+        )
+        for item, _ in defaults:
+            listen(item, coupled.clear_previous)
+        query = text("Compound name or CID", "Ethanol")
+        choice = select("Numeric spectrum", [])
+        overlay = check("Compare 1D NMR with prediction")
+        model = text("Local shift model (optional)")
+        row = field(w.BoundedIntText, "Highlight NMR row (0 = off)", value=0, min=0, max=1000)
+
+        def reset_lookup():
+            query.value = "Ethanol"
+            choice.options = ()
+            overlay.value = False
+            model.value = ""
+            row.value = 0
+
+        def fetch_peaks():
+            from ._pubchem_spectra import _fetch_spectra, _peak_figure, _resolve_cid
+            from ._spectra_workspace import _figure_html
+
+            cid = _resolve_cid(query.value)
+            entries = _fetch_spectra(cid)
+            if not entries:
+                raise ValueError(f"No supported numeric peak lists for CID {cid}. Links or images may still exist.")
+            if not choice.options:
+                choice.options = [(f"{i + 1}. " + " · ".join(filter(None, (
+                    entry["experiment"] or entry["technique"], entry["solvent"],
+                    entry["frequency"], entry["source_id"]))), i) for i, entry in enumerate(entries)]
+                choice.index = 0
+            entry = entries[choice.value]
+            print(f"{entry['compound']} · CID {entry['cid']} · {entry['technique']}")
+            for key in ("source", "source_id", "url", "license_url", "experiment", "instrument",
+                        "solvent", "frequency", "ph", "ionization"):
+                if entry[key]:
+                    print(f"{key}: {entry[key]}")
+            print("Reported peak list, not a continuous trace. Intensities are not proton counts.")
+            display(HTML(_figure_html(_peak_figure(entry))))
+            display(pd.DataFrame(entry["peaks"], columns=entry["axes"]))
+            if overlay.value and entry["axes"][0] == "ppm":
+                from ._pubchem_spectra import _cid_structure
+                from ._overlay import _show_overlay
+                kind = entry["technique"].split()[0]
+                _show_overlay(molecule(_cid_structure(cid)), kind, [p[0] for p in entry["peaks"]],
+                              .5 if kind == "1H" else 10, model.value.strip(), row.value)
+
+        lookup = panel("PubChem spectra",
+                       "Online · Enter a name (Ethanol) or CID (702) and click Fetch and plot. Choose another record and click "
+                       "again to compare conditions. Only numeric NMR and MS lists are shown.",
+                       [line(query, choice), overlay, local_file(model, "Use local model", "shift-model.json"), row], fetch_peaks,
+                       "Fetch and plot", reset_inputs=reset_lookup)
+        listen(query, lambda: setattr(choice, "options", ()))
+        for item in (query, choice, overlay, model, row):
+            listen(item, lookup.clear_previous)
+
+        target = text("Compare molecule", "CCO")
+        method = select("Method", ["1H", "13C", "IR", "EI"])
+        positions = text("Observed positions", "1.17, 3.64")
+        tolerance = field(w.FloatText, "Match tolerance", value=.5)
+        local = text("Shift model JSON")
+        model_line = local_file(local, "Load shift estimates", "shift-model.json")
+        jcamp = text("IR or EI JCAMP file")
+        visible(jcamp, False)
+        focus = field(w.BoundedIntText, "Highlight row", value=0, min=0, max=1000)
+
+        def change_method():
+            positions.value = ""
+            jcamp.value = ""
+            visible(jcamp, method.value in ("IR", "EI"))
+            visible(model_line, method.value in ("1H", "13C"))
+            visible(focus, method.value in ("1H", "13C"))
+            focus.value = 0
+            tolerance.value = {"1H": .5, "13C": 10, "IR": 30, "EI": .5}[method.value]
+
+        def reset_overlay():
+            target.value = "CCO"
+            method.value = "1H"
+            change_method()
+            positions.value = "1.17, 3.64"
+            local.value = ""
+
+        def compare_positions():
+            from ._overlay import _show_overlay
+            values = [float(x) for x in positions.value.replace(",", " ").split()]
+            _show_overlay(molecule(compound(target)), method.value, values, tolerance.value,
+                          local.value.strip(), focus.value, jcamp.value.strip())
+
+        compare = panel("Overlay", "Enter shift centres (ppm), IR bands (cm⁻¹) or EI peaks (m/z), "
+                        "separated by commas. Leave blank to predict only. For NMR, enter a table row "
+                        "and rerun to highlight its atoms. Set 0 to clear.",
+                        [line(target, method), structure_picker(target), line(positions, tolerance),
+                         model_line, line(focus, jcamp)], compare_positions, "Compare positions", reset_inputs=reset_overlay)
+        listen(method, change_method)
+        for item in (target, method, positions, tolerance, local, focus, jcamp):
+            listen(item, compare.clear_previous)
+        lab = _workbench(w, field, text, select, button, line, check, shared, ui, prediction, coupled, lookup)
+        lab.children = (*lab.children, compare)
+        lab.set_title(len(lab.children)-1, "Overlay")
+
+        def inspect_product(smiles):
+            target.value = smiles
+            positions.value = ""
+            jcamp.value = ""
+            focus.value = 0
+            lab.selected_index = lab.titles.index("Overlay")
+            compare.run_button.click()
+
+        shared["inspect_product"] = inspect_product
+        return lab
 
     def stereo():
         def rs(s):

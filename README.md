@@ -11,7 +11,7 @@ and stereochemistry against experimental evidence.
 
 Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/examples/Retrosynthesis.ipynb),
 [step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/tools/RETROSYNTHESIS.md) or
-[1.7.1 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/Organic_Chemistry_Toolkit_V1.7.1_Guide.pdf).
+[1.8.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.0/Organic_Chemistry_Toolkit_V1.8.0_Guide.pdf).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
@@ -62,6 +62,41 @@ Try `octk.course_checks()` for practice checks or open the
 [starter notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/examples/Toolkit_Starter.ipynb).
 
 ## Dashboard tour
+
+**New in 1.8.0:** Restart the notebook kernel, open
+`octk.dashboard("Spectroscopy")` and choose **Coupled CH₂ → Simulate fragment**.
+Change **Field (MHz)** from 100 to 600 and rerun. A and B are two different
+hydrogens on the same carbon. X is a proton on the neighboring carbon.
+The three input positions stay fixed in ppm; coupling spacings in ppm
+change with field. Use **Export HTML** to save the parameters and plot.
+See the [experimental example and assumptions](benchmarks/v180/README.md).
+To simulate a fitted system instead, enter a local GISSMO `spin_simulation.xml`
+path. A single, unsplit 1–8 proton matrix replaces the A/B/X inputs.
+
+**PubChem spectra** (online): enter `Ethanol` or its CID `702` and click **Fetch
+and plot**. Select a different record and run again to compare solvents.
+The plot uses the reported peak list. Heights are not proton counts;
+positions without intensities use equal sticks. MS lists show only the
+reported top peaks. See the source and conditions above the graph.
+Check **Compare 1D NMR with prediction** for a mirror plot using the same CID.
+The comparison uses individual lines; a multiplet can supply several lines.
+
+**Overlay** (offline with SMILES): try `CCO`, **1H**, `1.17, 3.64` and
+**Compare positions**. Estimates appear above the axis and observations below.
+Set **Highlight row** to `1` and run again to see the corresponding atoms.
+Change the tolerance to see which positions stay paired. Exchangeable protons
+are shown but left unpaired. The mean distance covers paired positions only;
+these provisional matches do not establish experimental assignments.
+For optional environment estimates load a [local shift model](benchmarks/v180/README.md)
+or leave the JSON field empty for the standard rules. A local model may show
+two different positions for a CH₂ group. It cannot label which H is which.
+
+Choose **IR** or **EI** and enter bands in cm⁻¹ or peaks in m/z. Alternatively
+leave positions blank and enter a local plain JCAMP-DX file (IR `XYDATA`
+or EI `PEAK TABLE`). Check identity, phase and ionization. IR uses a 5%
+prominence threshold; EI shows possible nominal ions, not predicted abundance.
+After **Run synthesis**, select a **Product or intermediate** and click
+**Predict spectra** to open Overlay with that structure.
 
 On panels with **Export HTML**, run the calculation first, then click the
 button and open the file link. The report saves the result, including
@@ -857,7 +892,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.7.1 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/Organic_Chemistry_Toolkit_V1.7.1_Guide.pdf)
+📖 [V1.8.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.0/Organic_Chemistry_Toolkit_V1.8.0_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

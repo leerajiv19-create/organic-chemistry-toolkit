@@ -264,6 +264,14 @@ field("Peak data").value = "1.25,3,triplet\\n2.05,3\\n4.12,2,q"
 field("Plot peaks").click()
 field("Use peak list").click()
 assert field("¹H peaks").value.splitlines() == ["1.25 t 3.0", "2.05 ? 3.0", "4.12 q 2.0"]
+lab = next(t for t in controls(ui) if isinstance(t, widgets.Tab) and "Coupled CH₂" in t.titles)
+lab.selected_index = lab.titles.index("Coupled CH₂")
+fragment = {t.description: t for t in controls(lab.children[lab.selected_index]) if hasattr(t, "description")}
+fragment["Field (MHz)"].value = 600
+fragment["Simulate fragment"].click()
+fragment["Export HTML"].click()
+abx, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic, carbon}
+assert all(key in abx.read_text("utf8") for key in ("600 MHz", "-11.5", "3.68", "data:image/png"))
 tabs.selected_index = 8
 selector.value = "organic_quiz"
 field("Run tool").click()
@@ -272,7 +280,7 @@ choices = next(w for w in controls(quiz) if isinstance(w, widgets.RadioButtons))
 choices.index = 0
 field("Check answer").click()
 field("Export HTML").click()
-quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic, carbon}
+quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic, carbon, abx}
 text = quiz_report.read_text("utf8")
 assert 'alt="Quiz structure"' in text and "(selected)" in text and "Score:" in text
 assert "VBox(" not in text

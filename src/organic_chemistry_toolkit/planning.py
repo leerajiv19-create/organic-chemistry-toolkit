@@ -1264,6 +1264,10 @@ def explain_product(
     if return_details:
         return report
 
+    _display_explanation(report, mols, shown, show)
+
+
+def _display_explanation(report, mols, shown, show):
     print(report["reaction"])
     if not report["ranked_outcomes"]:
         if report["blocked_reasons"]:

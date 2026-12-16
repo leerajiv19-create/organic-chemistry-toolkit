@@ -644,13 +644,21 @@ text(
     "course_checks() tests original revision cases. Dashboard → Synthesis → Validation includes the Chemistry Online exercises. These tests do not grade written reasoning. Check kernel and version if a tool is missing. For notebook export, save the starter after running the tagged cell and supply its path. Online examples need network access. The following examples assume import organic_chemistry_toolkit as octk."
 )
 
-section("1.7.1  /  worked examples")
+section("Spectroscopy and synthesis  /  worked examples")
+sub("Compare predicted and reported spectra")
+text("For reported data, open Spectra → PubChem spectra, enter Ethanol or its CID 702 and click Fetch and plot. Choose a record and run again. Check the source, field and solvent before comparing positions. Peak intensities are not proton counts. Mass lists show only the reported top peaks; some compounds have links but no numeric data.")
+text("Check Compare 1D NMR with prediction to see a mirror plot for the same CID. For offline practice open Overlay, enter CCO, choose 1H, enter 1.17, 3.64 and click Compare positions. Predictions point up. Observations point down. Enter 1 under Highlight row and rerun to see the atoms. After Run synthesis, choose a Product or intermediate and click Predict spectra to use that structure.")
+text("Positions pair at most once within the chosen tolerance. Mean distance covers matched positions only. Extra lines can be multiplet components. Exchangeable H sites stay unpaired. These are tentative matches, not experimental atom assignments. Leave Shift model JSON blank for rules or enter a local model built with benchmarks/v180/assigned.py. Support counts training structures. Separate CH₂ estimates do not identify which H is which.")
+text("For IR or EI, type positions in cm⁻¹ or m/z, or leave the list blank and supply a local numeric JCAMP-DX file. IR uses evenly spaced XYDATA, a 5% prominence cutoff and a free O–H estimate for gas samples. EI uses a PEAK TABLE. Verify ionization and identity. Single cuts give possible ions, not intensities.")
+sub("Compare two protons on the same carbon")
+text("Spectra → Coupled CH₂ → Simulate fragment. A and B are on one carbon and X on the next. Try 100 then 600 MHz. Dotted lines mark supplied shifts. The trace includes only these three spins; other partners are omitted. The example uses H6a, H6b and H5 from Qin and Yu, Alkaloids, compound 2-1-1 (D₂O), with assumed negative geminal and positive vicinal coupling signs. Use Export HTML to keep the settings and plot.")
+text("To use a fitted model instead, supply a local GISSMO spin_simulation.xml file containing one unsplit matrix of 1–8 protons. This replaces A/B/X and J values. Set field and linewidth and rerun. The plotted trace is a simulation, not the original measurement.")
 sub("Read an alcohol spectrum")
 text("Spectra → Predict from structure: enter CCO. CH₃ is a triplet and CH₂ a quartet. The OH proton often exchanges too fast for resolved coupling. In the carbon drawing + shifts view, equal stick heights are schematic, not integrals.")
 text("To try slower exchange, open predict_h_nmr in Tool index, leave equal_j off and enter the triples below in couplings. They give two neighboring atom numbers (starting at zero) and J in Hz. The CH₂ pattern now contains a quartet of doublets. The spacings are supplied; the positions are still illustrative.")
 story.append(snippet('''import organic_chemistry_toolkit as octk
 print(octk.predict_h_nmr("CCO", couplings=[(0, 1, 7), (1, 2, 5)]))'''))
-text("On a selected CDCl₃ development panel, 28 proton and 38 carbon shifts fall within the estimated ranges. Average absolute midpoint errors are 0.153 and 6.804 ppm respectively. Source: Gottlieb et al., DOI 10.1021/jo971176v. These are broad teaching ranges, not fitted spectra.")
+text("On a selected CDCl₃ development panel, 28 proton and 38 carbon shifts fall within the estimated ranges. Average absolute shift errors are 0.148 and 6.804 ppm respectively. Source: Gottlieb et al., DOI 10.1021/jo971176v. These are broad teaching ranges, not fitted spectra.")
 sub("Which molecule opens the bridge?")
 text("In Reactions, use CC=C with Br2. Water gives a halohydrin. Methanol gives a haloether and halide can compete. The bridge blocks one face, so the nucleophile attacks from the opposite face. Follow numbered arrows together within a step. Compare the two mirror products before choosing one.")
 story.append(snippet('''flow = octk.generate_mechanism("CC=C", "Br2", solvent="MeOH", show=False)

@@ -1,5 +1,12 @@
 # Changes
 
+## 1.8.0
+
+- Retrieve numerical NMR and MS lists from PubChem by compound name or CID. Compare 1D NMR with predictions and export the source, conditions and plot.
+- Add offline mirror plots, one-to-one provisional peak matching, atom highlighting, IR and EI JCAMP-DX import, and a synthesis product/intermediate shortcut.
+- Add signed three-spin simulations and local GISSMO matrix support. Screen selected acyclic CH₂ sites and optionally estimate separate shifts using a locally trained nmrshiftdb2 model.
+- Add [assigned-shift and spin benchmarks](benchmarks/v180/README.md). Training files, source spectra and fitted models stay local.
+
 ## 1.7.1
 
 - Fix hidden ¹H and ¹³C labels, combine coincident proton intensities and keep integral traces clear of labels. Identify nuclei without shift estimates.

@@ -216,7 +216,7 @@ def _comparison(result):
     return pd.DataFrame(rows).to_html(index=False, border=0, classes="dataframe")
 
 
-def _workbench(w, field, text, select, button, line, check, shared, ui, prediction):
+def _workbench(w, field, text, select, button, line, check, shared, ui, prediction, coupled, lookup):
     tabs = w.Tab()
     preset = select("Investigation", list(_EXAMPLES))
     restore = button("Restore investigation", "undo")
@@ -470,8 +470,9 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
 
     shared["add_spectral_candidate"] = add_candidate
     viewer = _peak_viewer(w, field, select, button, line, fields, tabs)
-    tabs.children = (editor, viewer, prediction)
-    for i, label in enumerate(("Compare unknowns", "Peak viewer", "Predict from structure")):
+    tabs.children = (editor, viewer, prediction, coupled, lookup)
+    for i, label in enumerate(("Compare unknowns", "Peak viewer", "Predict from structure", "Coupled CH₂",
+                               "PubChem spectra")):
         tabs.set_title(i, label)
     tabs.selected_index = 0
     return tabs
