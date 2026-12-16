@@ -4,9 +4,8 @@ from IPython.display import display
 import inspect
 import pandas as pd
 import random
-from rdkit.Chem import rdFMCS
 from .registry import _cases, _category, reaction_registry
-from .core import _group_patterns, molecule
+from .core import _group_patterns, _require_fmcs, molecule
 from .planning import _syn_size, reaction_outcomes
 from .stereochemistry import assign_ez, assign_rs
 from .mechanisms import mechanism_library
@@ -16,6 +15,7 @@ from .spectroscopy import predict_c_nmr
 def structure_difference(first, second, *, show=True):
     """Highlight atoms and bonds outside one maximum common substructure. Symmetric mappings need not be unique."""
     ms = [molecule(x) for x in (first, second)]
+    rdFMCS = _require_fmcs()
     result = rdFMCS.FindMCS(ms, timeout=5, bondCompare=rdFMCS.BondCompare.CompareOrderExact)
     if result.canceled:
         raise TimeoutError("Common substructure search timed out")

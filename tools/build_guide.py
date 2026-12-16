@@ -645,6 +645,7 @@ text(
 )
 
 section("Spectroscopy and synthesis  /  worked examples")
+text("Windows: If Application Control blocks rdFMCS.pyd, upgrade to 1.8.1 or later and restart the kernel. Only common_structure and structure_difference need this extension. Those two comparisons remain unavailable while it is blocked.")
 sub("Compare predicted and reported spectra")
 text("For reported data, open Spectra → PubChem spectra, enter Ethanol or its CID 702 and click Fetch and plot. Choose a record and run again. Check the source, field and solvent before comparing positions. Peak intensities are not proton counts. Mass lists show only the reported top peaks; some compounds have links but no numeric data.")
 text("Check Compare 1D NMR with prediction to see a mirror plot for the same CID. For offline practice open Overlay, enter CCO, choose 1H, enter 1.17, 3.64 and click Compare positions. Predictions point up. Observations point down. Enter 1 under Highlight row and rerun to see the atoms. After Run synthesis, choose a Product or intermediate and click Predict spectra to use that structure.")

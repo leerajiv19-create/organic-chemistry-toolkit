@@ -31,6 +31,17 @@ def _require_module(module_name, install_hint=None):
         raise ImportError(f"Optional dependency {module_name!r} is required.{hint}") from exc
 
 
+def _require_fmcs():
+    """Load RDKit's native maximum-common-substructure search only on request."""
+    try:
+        return import_module("rdkit.Chem.rdFMCS")
+    except ImportError as exc:
+        raise ImportError(
+            "Only common_structure and structure_difference require RDKit's rdFMCS "
+            f"extension. It could not be loaded: {exc}"
+        ) from exc
+
+
 def _mol_label(name):
     """Return a readable string label for a name, SMILES, CID, or RDKit Mol."""
     if isinstance(name, Chem.Mol):

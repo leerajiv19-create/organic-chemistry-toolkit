@@ -11,7 +11,7 @@ and stereochemistry against experimental evidence.
 
 Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/examples/Retrosynthesis.ipynb),
 [step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/tools/RETROSYNTHESIS.md) or
-[1.8.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.0/Organic_Chemistry_Toolkit_V1.8.0_Guide.pdf).
+[1.8.1 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.1/Organic_Chemistry_Toolkit_V1.8.1_Guide.pdf).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
@@ -41,6 +41,11 @@ In Jupyter, use `%pip install --upgrade "organic-chemistry-toolkit[dashboard]"`
 in a cell. Restart the kernel after installation or updates.
 Use `[all]` for the dashboard and PySCF, `[quantum]` for PySCF and 3D visualization,
 or omit the brackets for core tools. PySCF requires a compatible platform build.
+
+**Windows:** If Application Control blocks `rdFMCS.pyd`, upgrade to 1.8.1
+or later and restart the kernel. Only `common_structure` and
+`structure_difference` need that extension. They remain unavailable while
+it is blocked; the dashboard can start without it.
 
 ## First use
 
@@ -892,7 +897,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.8.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.0/Organic_Chemistry_Toolkit_V1.8.0_Guide.pdf)
+📖 [V1.8.1 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.1/Organic_Chemistry_Toolkit_V1.8.1_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

@@ -9,12 +9,12 @@ from IPython.display import display
 import numpy as np
 import matplotlib.pyplot as plt
 import random
-from rdkit.Chem import rdFMCS
 from rdkit.Chem import rdMolDescriptors
 from rdkit.Chem import rdMolTransforms
 from .core import (
     _embed_3d,
     _mol_label,
+    _require_fmcs,
     _require_module,
     _safe_gasteiger,
     _validate_dihedral_atoms,
@@ -178,7 +178,7 @@ def common_structure(name1, name2):
     mol1 = molecule(name1)
     mol2 = molecule(name2)
 
-    result = rdFMCS.FindMCS(
+    result = _require_fmcs().FindMCS(
         [mol1, mol2],
         ringMatchesRingOnly=True,
         completeRingsOnly=True,

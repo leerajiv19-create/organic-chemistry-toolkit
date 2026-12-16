@@ -1,5 +1,9 @@
 # Changes
 
+## 1.8.1
+
+- Load RDKit's native `rdFMCS` extension only for `common_structure` and `structure_difference`. A Windows Application Control block on this extension no longer prevents toolkit startup.
+
 ## 1.8.0
 
 - Retrieve numerical NMR and MS lists from PubChem by compound name or CID. Compare 1D NMR with predictions and export the source, conditions and plot.
