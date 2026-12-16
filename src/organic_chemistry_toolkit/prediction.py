@@ -176,11 +176,12 @@ _add(
 _add(
     "Br2|bromine",
     "halogenation",
-    "Bromide, water or a tethered alcohol can open the bromonium ion from the opposite face.",
-    "Assumes a non-nucleophilic medium unless water is selected. Radical substitution is excluded.",
+    "Bromide, water, methanol or a tethered alcohol can open the bromonium ion from the opposite face.",
+    "Assumes a non-nucleophilic medium unless water or methanol is selected. Radical substitution is excluded.",
     "C/C=C/C",
     "bromination",
     "alkene bromohydrin formation",
+    "alkene bromomethoxylation",
     "5-membered bromoetherification",
     "6-membered bromoetherification",
     "5-membered endo bromoetherification",
@@ -190,11 +191,12 @@ _add(
 _add(
     "Cl2|chlorine",
     "halogenation",
-    "A bridged halonium intermediate favors anti opening by halide or water.",
+    "A bridged halonium intermediate favors anti opening by halide, water or methanol.",
     "Alkene model only; excludes radical pathways.",
     "C/C=C/C",
     "alkene chlorination",
     "alkene chlorohydrin formation",
+    "alkene chloromethoxylation",
 )
 _add(
     "mCPBA|meta-chloroperbenzoic acid",
@@ -812,7 +814,11 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         branches, allowed = _halide_model(m, key, profile, medium, temperature, notes)
     elif key in {"Br2", "Cl2"}:
         branches = [(profile.templates[int(water)], "halohydrin" if water else profile.family, 0)]
-        branches.extend((rx, "intramolecular bromonium opening", 0) for rx in profile.templates[2:])
+        if medium in {"methanol", "meoh", "ch3oh"}:
+            branches = [(profile.templates[2], "haloether", 0), (profile.templates[0], profile.family, -1)]
+            notes.append("Methanol as bulk solvent favors anti solvent capture at the more substituted "
+                         "carbon. Halide capture can compete. No enantiomer preference is implied.")
+        branches.extend((rx, "intramolecular bromonium opening", 0) for rx in profile.templates[3:])
         if water:
             notes.append("Water opens the halonium ion from the opposite face.")
     elif key == "HBr/ROOR":
@@ -1040,9 +1046,17 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     for r in rows:
         r["top"] = r["priority"] == priority and r["within"] == best[r["template"]]
     unique = sum(r["top"] for r in rows) == 1
+    solvent_capture = (
+        any(r["mechanism"] == "haloether" for r in rows)
+        and all(r["mechanism"] in ("haloether", "halogenation") for r in rows)
+    )
+    competing_sites = solvent_capture and len(m.GetSubstructMatches(Chem.MolFromSmarts("C=C"))) > 1
+    if competing_sites:
+        notes.append("Multiple alkene sites: the solvent model does not decide which reacts first.")
     ranked = (
-        (unique or (len(best) == 1 and any(not r["top"] for r in rows)))
+        (unique or ((len(best) == 1 or solvent_capture) and any(not r["top"] for r in rows)))
         and not incomplete
+        and not competing_sites
         and not shift_risk
         and not (key == "DIBAL-H" and temperature is not None and temperature > -50)
     )

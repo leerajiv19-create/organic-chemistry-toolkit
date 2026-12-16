@@ -34,6 +34,14 @@ def _names():
             add(ring, "cyclo" + root + "ane")
             add(ring + "O", "cyclo" + root + "anol")
             add(ring + "=O", "cyclo" + root + "anone")
+            add("O" + chain + "O", f"{root}ane-1,{n}-diol")
+            add("N" + chain + "N", f"{root}ane-1,{n}-diamine")
+        if n >= 4:
+            for pos in range(2, (n + 1) // 2 + 1):
+                add(chain[:pos] + "(C)" + chain[pos:], f"{pos}-methyl{root}ane")
+                add(chain[:pos] + "(C)(C)" + chain[pos:], f"{pos},{pos}-dimethyl{root}ane")
+        for m, alkyl in enumerate(roots[:min(n, 4)], 1):
+            add("C" * m + "O" + chain, ("" if n < 3 else "1-") + alkyl + "oxy" + root + "ane")
         for m, alkyl in enumerate(roots[:5], 1):
             add(chain + "(=O)O" + "C" * m, alkyl + " " + root + "anoate")
         for pos in range(1, (n + 1) // 2 + 1):
@@ -59,7 +67,27 @@ def _names():
             if left:
                 for slash, geom in [("/", "E"), ("\\", "Z")]:
                     add(left + "/C=C" + slash + right, f"({pos}{geom})-{prefix}ene")
+    for suffix, parent in (("O", "phenol"), ("N", "aniline"), ("C=O", "benzaldehyde"),
+                           ("C(=O)O", "benzoic acid"), ("C", "methylbenzene")):
+        for group, prefix in (("Cl", "chloro"), ("Br", "bromo"), ("F", "fluoro"),
+                              ("[N+](=O)[O-]", "nitro"), ("C", "methyl")):
+            for loc in (2, 3, 4):
+                ring = f"c1({suffix})" + "c" * (loc - 1) + f"({group})" + "c" * (6 - loc) + "1"
+                name = f"{loc}-{prefix}{parent}"
+                if suffix == "C":
+                    name = (f"1,{loc}-dimethylbenzene" if group == "C"
+                            else f"1-{prefix}-{loc}-methylbenzene" if prefix < "methyl"
+                            else f"1-methyl-{loc}-{prefix}benzene")
+                add(ring, name)
     for smiles, name, common in [
+        ("ClCCl", "dichloromethane", "methylene chloride"),
+        ("ClC(Cl)Cl", "trichloromethane", "chloroform"),
+        ("CS(C)=O", "methylsulfinylmethane", "dimethyl sulfoxide"),
+        ("CCN(CC)CC", "N,N-diethylethanamine", "triethylamine"),
+        ("CC(C)(C)OC", "2-methoxy-2-methylpropane", "MTBE"),
+        ("CC(C)CO", "2-methylpropan-1-ol", "isobutanol"),
+        ("C1CCOC1", "oxolane", "tetrahydrofuran"),
+        ("CC(C)(C)C", "2,2-dimethylpropane", "neopentane"),
         ("CC(=O)O", "ethanoic acid", "acetic acid"),
         ("CC(C)=O", "propan-2-one", "acetone"),
         ("CCOC(C)=O", "ethyl ethanoate", "ethyl acetate"),

@@ -12,4 +12,5 @@ recursive-include benchmarks/transfer *.py *.csv *.md
 recursive-include benchmarks/chemistry_steps *.py *.txt *.csv *.md
 recursive-include benchmarks/textbooks *.py *.csv *.md
 recursive-include benchmarks/phase5 *.py *.csv *.md
+recursive-include benchmarks/v170 *.py *.csv *.md
 recursive-include tests *.py

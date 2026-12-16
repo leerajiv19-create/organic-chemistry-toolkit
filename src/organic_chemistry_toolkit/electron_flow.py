@@ -32,8 +32,13 @@ _donors = {
     "MeOH": "OC.OC",
     "EtOH": "OCC.OCC",
     "Br2": "BrBr",
+    "Cl2": "ClCl",
     "H2O/H+": "[OH3+].O.O",
 }
+
+
+def _point(site):
+    return f"bond {site[0]}–{site[1]}" if isinstance(site, tuple) else f"atom {site}"
 
 
 def _inventory(m):
@@ -111,19 +116,27 @@ def _propagate(m, moves):
     return out.GetMol()
 
 
-def _path(m, key, row):
+def _path(m, key, row, face=0):
     kind = row.mechanism
     sites = {k: v[1] for k, v in row.sites.items()}
     d = m.GetNumAtoms()
     params = Chem.SmilesParserParams()
     params.removeHs = False
     donor = Chem.MolFromSmiles(_donors[key], params)
+    capture = kind in ("halohydrin", "haloether")
+    if capture:
+        solvent = Chem.MolFromSmiles("O" if kind == "halohydrin" else "OC")
+        oxygen = d + 2
+        base = oxygen + solvent.GetNumAtoms()
+        donor = Chem.CombineMols(donor, Chem.CombineMols(solvent, solvent))
     if kind == "epoxide opening":
         water = d + donor.GetNumAtoms()
         donor = Chem.CombineMols(donor, Chem.MolFromSmiles("O"))
     state = Chem.CombineMols(m, donor)
     # Freeze implicit hydrogens, exposing only transferred ones in drawings.
     expose = []
+    if capture:
+        expose.append(oxygen)
     if kind == "epoxide opening":
         expose.append(water)
     if key in {"NaBH4", "LiAlH4"}:
@@ -256,6 +269,34 @@ def _path(m, key, row):
         step("Water leaves; form a planar carbocation", ((a, oxygen), oxygen, -0.35))
         state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
         step("Bromide captures the carbocation", (d + 1, (d + 1, a), 0.35))
+    elif capture or kind == "halogenation":
+        from .planning import _stereospecific_alkene_addition
+
+        inner, outer = sites[1], sites[2]
+        step("Form a bridged halonium ion", ((inner, outer), (outer, d), 0.35),
+             ((d, d + 1), d + 1, -0.4), (d, (d, inner), 0.35))
+        # The two bridge bonds approach the same face. Try each face and
+        # require the final stereoisomer to match the independent prediction.
+        bridge = Chem.Mol(state)
+        for i in range(d):
+            bridge.GetAtomWithIdx(i).SetIntProp("react_atom_idx", i)
+        for n, i in enumerate((inner, outer), 1):
+            bridge.GetAtomWithIdx(i).SetIntProp("old_mapno", n)
+        variants = _stereospecific_alkene_addition(
+            m, bridge, atomic_num=state.GetAtomWithIdx(d).GetAtomicNum(), anti=False
+        )
+        for i in (inner, outer):
+            state.GetAtomWithIdx(i).SetChiralTag(variants[face].GetAtomWithIdx(i).GetChiralTag())
+        nucleophile = oxygen if capture else d + 1
+        attack = "Solvent" if capture else "Halide"
+        step(f"{attack} attacks opposite the bridge", (nucleophile, (nucleophile, inner), 0.35),
+             ((inner, d), d, -0.4))
+        # The leaving bridge and incoming atom are both last in neighbor order.
+        state.GetAtomWithIdx(inner).InvertChirality()
+        if capture:
+            h = hydrogen(oxygen)
+            step("A second solvent molecule removes the oxonium proton",
+                 (base, (base, h), 0.35), ((oxygen, h), oxygen, -0.4))
     elif row.template.endswith("bromoetherification"):
         oxygen, inner, outer = sites[1], sites[2], sites[7]
         step("Form a bridged bromonium ion", ((inner, outer), (outer, d), 0.35),
@@ -364,6 +405,8 @@ def _path(m, key, row):
         raise ValueError("No verified arrow sequence for this transformation.")
     products = Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")
     if not Counter(row.products) <= Counter(products):
+        if (capture or kind == "halogenation") and not face and len(variants) == 2:
+            return _path(m, key, row, face=1)
         raise ValueError("Arrow product differs from the predicted structure.")
     return steps
 
@@ -374,7 +417,8 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     NaCN and NaN3 open epoxides. NaBH4 and LiAlH4 cover aldehydes and ketones.
     HBr/ROOR shows one radical propagation cycle with single-electron arrows.
     Set enumerate_faces=True to compare both ketone faces even without a supplied
-    stereocentre. Br2 supports tethered bromoethers. Read paths separately;
+    stereocentre. Br2 and Cl2 support solvent capture in water or methanol.
+    Br2 also supports tethered bromoethers. Read paths separately;
     atom numbers start at zero.
     """
     m = molecule(substrate)
@@ -382,9 +426,14 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     key = report["reagent"]
     if key not in _donors:
         raise ValueError("Supported reagents: " + ", ".join(_donors))
-    if key == "Br2" and not any(t.endswith("bromoetherification") for t in report["candidates"].template):
-        raise ValueError("Br2 arrow replay requires an alkenol forming a five- or six-membered ether.")
+    if key in ("Br2", "Cl2") and not any(
+        t.endswith(("bromoetherification", "halohydrin", "haloether")) for t in report["candidates"].mechanism
+    ):
+        raise ValueError("Choose water or methanol for solvent capture, or a supported tethered bromoether.")
     notes = list(report["notes"])
+    if key in ("Br2", "Cl2"):
+        notes.append("The bridge shields one face. Backside attack breaks the carbon–halogen bond "
+                     "at the attacked site. Inversion is spatial; a CIP letter need not change.")
     radical = key == "HBr/ROOR"
     if radical:
         notes.append("Fishhooks move one electron each. Starts after initiation and shows one propagation cycle; termination omitted.")
@@ -401,6 +450,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     rows = []
     candidates = report["candidates"]
     for path, r in enumerate(candidates.itertuples(), 1):
+        if r.mechanism == "halogenation" and "haloether" not in candidates.mechanism.values:
+            notes.append(f"Path {path} withheld: only tethered opening is replayed in this medium.")
+            continue
         try:
             steps = _path(m, key, r)
         except (ValueError, KeyError, StopIteration) as exc:
@@ -431,6 +483,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                     after=Chem.MolToSmiles(after),
                     mapped_before=Chem.MolToSmiles(indexed),
                     transfers=[(s, t) for s, t, _ in moves],
+                    arrow_guide="; ".join(
+                        f"{j}: {_point(s)} → {_point(t)}" for j, (s, t, _) in enumerate(moves, 1)
+                    ),
                     electrons_per_arrow=1 if radical else 2,
                     charge=charge,
                     electrons=electrons,

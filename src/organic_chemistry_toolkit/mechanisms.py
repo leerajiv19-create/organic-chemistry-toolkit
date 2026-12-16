@@ -51,7 +51,8 @@ def draw_mechanism(
         raise ValueError("Use an atom index or a 2-tuple bond (a, b).")
 
     if arrows is not None:
-        for source, target, curvature in arrows:
+        for number, (source, target, curvature) in enumerate(arrows, 1):
+            color = ("#155e75", "#a43270", "#854d0e", "#4338ca")[(number - 1) % 4]
             arrow = FancyArrowPatch(
                 position(source),
                 position(target),
@@ -59,7 +60,7 @@ def draw_mechanism(
                 arrowstyle="->",
                 mutation_scale=20,
                 linewidth=1.8,
-                color="blue",
+                color=color,
                 shrinkA=10,
                 shrinkB=10,
             )
@@ -78,6 +79,13 @@ def draw_mechanism(
 
                 arrow.set_arrowstyle(Fishhook())
             ax.add_patch(arrow)
+            if numbering:
+                # Number near the bend of the quadratic arc, away from atom labels.
+                a, b = position(source), position(target)
+                dx, dy = b - a
+                bend = (a + b) / 2 + curvature * np.array([-dy, dx]) / 2
+                ax.annotate(str(number), bend, ha="center", va="center", color=color,
+                            fontsize=8, bbox=dict(boxstyle="circle,pad=.18", fc="white", ec=color))
 
     if title:
         ax.set_title(title, fontsize=16)

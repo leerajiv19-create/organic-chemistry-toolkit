@@ -33,7 +33,11 @@ _shift_rules = [
     ("nitroalkane", "[CX4][N+](=O)[O-]", (4.0, 5.2), (60, 95)),
     ("arylamine methylene", "[CH2][NX3;!$(NC=O)]c", (2.8, 4.0), (35, 65)),
     ("C–N", "[CX4]N", (2.1, 3.6), (25, 65)),
+    ("trichloromethyl H", "[CX4H1](Cl)(Cl)Cl", (7.0, 7.6), (74, 82)),
+    ("dichloromethane", "[CX4H2](Cl)Cl", (5.0, 5.6), (50, 57)),
     ("gem-dichloride", "[CX4H1](Cl)Cl", (5.2, 6.5), (60, 90)),
+    ("alpha nitrile", "[CX4]C#N", (1.9, 2.8), (0, 40)),
+    ("alpha sulfoxide", "[CX4][SX3](=O)[#6]", (2.3, 3.3), (30, 65)),
     ("alkyl fluoride", "[CX4H2]F", (4.1, 4.8), (70, 95)),
     ("alkyl bromide", "[CX4H2]Br", (3.1, 3.7), (20, 45)),
     ("C–halogen", "[CX4][Cl,Br,F,I]", (2.5, 4.8), (10, 95)),
@@ -126,12 +130,17 @@ def _signals(name, protons, equal_j=False):
                 if b.GetAtomicNum() == 6 and ranks[b.GetIdx()] != rank and b.GetTotalNumHs()
             ]
             n = sum(b.GetTotalNumHs() for b in neighbors)
+            # One symmetry class of ring H (e.g. benzene) cannot split itself.
+            aromatic_partners = label == "aromatic" and any(
+                b.GetIsAromatic() and b.GetTotalNumHs() and ranks[b.GetIdx()] != rank
+                for b in m.GetAtoms()
+            )
             combine = (equal_j and a.GetHybridization() == Chem.HybridizationType.SP3
                        and all(b.GetHybridization() == Chem.HybridizationType.SP3 for b in neighbors))
             multiplicity = (
                 "m"
                 if (not combine and len({ranks[b.GetIdx()] for b in neighbors}) > 1)
-                or label in ("aromatic", "vinyl")
+                or label == "vinyl" or aromatic_partners
                 else ["s", "d", "t", "q", "quint", "sext", "sept", "oct"][n] if n < 8 else "m"
             )
             # A single distinct vicinal vinyl H gives a first-order doublet.

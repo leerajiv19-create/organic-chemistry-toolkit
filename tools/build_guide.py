@@ -33,8 +33,8 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--preview", action="store_true", help="Write a separate unreleased guide")
 preview = parser.parse_args().preview
 version = octk.__version__ + ("-preview" if preview else "")
-if not preview and tuple(map(int, version.split(".")[:2])) < (1, 6):
-    raise SystemExit("Install this checkout before building the 1.6.0 guide.")
+if not preview and tuple(map(int, version.split(".")[:2])) < (1, 7):
+    raise SystemExit("Install this checkout before building the 1.7.0 guide.")
 root = Path(__file__).resolve().parents[1]
 path = root / f"Organic_Chemistry_Toolkit_V{version}_Guide.pdf"
 fonts = Path(get_data_path()) / "fonts" / "ttf"
@@ -609,7 +609,7 @@ print(octk.reaction_outcomes("CC(C)(O)C(C)(C)O", "pinacol rearrangement")["outco
 print(octk.reaction_outcomes("CC(=O)N=[N+]=[N-]", "Curtius rearrangement")["outcomes"])'''))
     text(r"In tautomers try CCC(C)=NNc1ccccc1. Compare both possible alpha-H shifts without assuming which form dominates. In predict_h_nmr try C/C=C\C(C)C. The vinyl protons couple to each other and to a methyl or methine, giving estimated dq and dd patterns.")
     sub("Compare rings and stereo assumptions")
-    text("Version 1.6.0 samples 443 of 444 Clayden problems. A check can test one supplied intermediate or equation. For a ring-size comparison, use reaction_outcomes in Index. Supply the radical shown here. Both pathways include hydrogen capture, without ranking their rates.")
+    text("The toolkit samples 443 of 444 Clayden problems. A check can test one supplied intermediate or equation. For a ring-size comparison, use reaction_outcomes in Index. Supply the radical shown here. Both pathways include hydrogen capture, without ranking their rates.")
     story.append(snippet('''radical = "C=CCCC[C](C#N)C(=O)OCC"
 for mode in ("5-exo", "6-endo"):
     print(octk.reaction_outcomes(radical, f"{mode} radical cyclization")["outcomes"])
@@ -642,6 +642,26 @@ sub("Checks and troubleshooting")
 text(
     "course_checks() tests original revision cases. Dashboard → Synthesis → Validation includes the Chemistry Online exercises. These tests do not grade written reasoning. Check kernel and version if a tool is missing. For notebook export, save the starter after running the tagged cell and supply its path. Online examples need network access. The following examples assume import organic_chemistry_toolkit as octk."
 )
+
+section("1.7.0  /  worked examples")
+sub("Read an alcohol spectrum")
+text("Spectra → Predict from structure: enter CCO. CH₃ is a triplet and CH₂ a quartet. The OH proton often exchanges too fast for resolved coupling. In the carbon drawing + shifts view, equal stick heights are schematic, not integrals.")
+text("To try slower exchange, open predict_h_nmr in Tool index, leave equal_j off and enter the triples below in couplings. They give two neighboring atom numbers (starting at zero) and J in Hz. The CH₂ pattern now contains a quartet of doublets. The spacings are supplied; the positions are still illustrative.")
+story.append(snippet('''import organic_chemistry_toolkit as octk
+print(octk.predict_h_nmr("CCO", couplings=[(0, 1, 7), (1, 2, 5)]))'''))
+text("On a selected CDCl₃ development panel, 28 proton and 38 carbon shifts fall within the estimated ranges. Average absolute midpoint errors are 0.153 and 6.804 ppm respectively. Source: Gottlieb et al., DOI 10.1021/jo971176v. These are broad teaching ranges, not fitted spectra.")
+sub("Which molecule opens the bridge?")
+text("In Reactions, use CC=C with Br2. Water gives a halohydrin. Methanol gives a haloether and halide can compete. The bridge blocks one face, so the nucleophile attacks from the opposite face. Follow numbered arrows together within a step. Compare the two mirror products before choosing one.")
+story.append(snippet('''flow = octk.generate_mechanism("CC=C", "Br2", solvent="MeOH", show=False)
+print(flow["steps"][["path", "action", "arrow_guide"]])'''))
+sub("Work backward and check the geometry")
+text("Compare routes → Recover alkene from a bromoether → Load route example. Switch stock from E to Z: anti addition gives the wrong relative configuration. Methanol supplies the extra carbon, so tracing all carbon to the alkene alone also fails.")
+story.append(snippet('''r = octk.plan_retrosynthesis("CO[C@@H](C)[C@@H](C)Br", ["C/C=C/C"],
+    max_steps=1, stock_only=True, show=False)
+print(r["status"], r["steps"][["reaction", "check"]])'''))
+sub("Save your drawings and report")
+text("Draw & name → Use drawing → Name structure. Try COCC (methoxyethane). Save structure adds it to your library. Under Structure projects add notes, choose Save project, then download the JSON. Open file merges saved structures and replaces the active drawing and notes. It also accepts a single .mol file.")
+text("Run a calculation, export HTML and open the file in a browser. Choose Print / Save PDF, select Save as PDF and check the preview. Keep HTML for interactive 3D models; PDF is static.")
 
 groups = defaultdict(list)
 for row in tools.itertuples():

@@ -24,7 +24,7 @@
 
 3. Commit the package, tests, workflows and versioned PDF. Review the staged file
    list before pushing. Open **Actions → Tests** and check both Python versions.
-4. On GitHub → **Releases → Draft a new release**, create a tag such as `v1.6.1`
+4. On GitHub → **Releases → Draft a new release**, create a tag such as `v1.7.0`
    at the tested commit. Paste the changelog and publish the release.
 
 Only publishing a non-prerelease GitHub release triggers PyPI publication.
@@ -36,6 +36,6 @@ also upload the same filenames manually.
 After publication, verify the version in a new environment:
 
 ```sh
-python -m pip install "organic-chemistry-toolkit[dashboard]==1.6.1"
+python -m pip install "organic-chemistry-toolkit[dashboard]==1.7.0"
 python -c "import organic_chemistry_toolkit as octk; print(octk.__version__)"
 ```

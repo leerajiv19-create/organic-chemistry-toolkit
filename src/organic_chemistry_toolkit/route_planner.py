@@ -686,6 +686,7 @@ def plan_retrosynthesis(
     seen = set()
     routes = []
     discarded = 0
+    extra_stereo = set()
     excluded_carbon = 0
     while queue:
         _, _, leaves, backward = heappop(queue)
@@ -698,6 +699,8 @@ def plan_retrosynthesis(
                     continue
                 if strict_stereo and any(s["check"] not in ("exact_match", "target_variant") for s in block):
                     discarded += 1
+                    if goal == root and block[-1]["stereo_scope"] == "additional product stereo":
+                        extra_stereo.add((block[-1]["reaction"], block[-1]["forward_product"]))
                     continue
                 products = {s["product"] for s in block}
                 required = {x for s in block for x in s["inputs"]} - products
@@ -776,6 +779,11 @@ def plan_retrosynthesis(
         _draw_routes(selected)
     if discarded:
         issues.add("Strict stereo excluded proposals with unspecified configurations.")
+    if extra_stereo:
+        examples = "; ".join(f"{rx}: {s}" for rx, s in sorted(extra_stereo)[:3])
+        issues.add("Some final steps add stereochemistry absent from the target. "
+                   "These are step proposals, not verified routes. Review with Allow extra final stereo "
+                   f"(allow_target_variants=True) or specify the intended target. Examples: {examples}")
     if any(summary["target_variants"] for summary, _ in selected):
         issues.add("Target variants specify additional stereochemistry. Inspect forward_product; these are not exact matches.")
     if excluded_carbon:

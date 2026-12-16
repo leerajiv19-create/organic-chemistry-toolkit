@@ -1,5 +1,13 @@
 # Changes
 
+## 1.7.0
+
+- Compare ¹H and ¹³C shift ranges against 66 published assignments. Improve nitrile, sulfoxide and chlorinated environments and symmetric aromatic splitting. Plot supplied site-specific J values in the tool index and include a decoupled ¹³C diagram in Spectroscopy.
+- Model Br₂ and Cl₂ in methanol, including competing halide capture. Show numbered curved arrows and a transfer key for verified mechanisms, including water and methanol opening of halonium ions.
+- Recover alkene geometry from vicinal haloethers and verify the forward stereochemistry. Explain rejected final stereo variants without counting them as exact routes.
+- Extend offline structure naming. Open Molfiles and save portable JSON projects with the active molecule, library and notes. Print or save a PDF from exported HTML.
+- [Benchmark report](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/benchmarks/v170/README.md): Chemistry Steps remains at 37/41 strict reverse targets. The NMR comparison is a development panel, not a blind test.
+
 ## 1.6.1
 
 - Separate nearby proton labels and show exchangeable OH/NH as illustrative unsplit envelopes under fast exchange. The default ethanol quartet and triplet are unchanged.

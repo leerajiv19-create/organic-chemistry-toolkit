@@ -157,7 +157,7 @@ def _integral(ax, sticks):
     scale.tick_params(axis="y", colors=color)
 
 
-def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False, exchange_sites=None,
+def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False, exchange_sites=None, resolved_j=None,
                    couplings=(7, 2), linewidth=0.7, integrate=False, expand=True, window=None, zoom=1):
     """Return a Figure of relative sticks; selected indexes the original rows.
 
@@ -213,7 +213,14 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         caption = f"{x:g}"
         lines = [(x, y)]
         if len(row) == 3:
-            label, lines = _multiplet(x, y, row[2], frequency, couplings)
+            if resolved_j and index in resolved_j:
+                from .visualization import _multiplet_lines
+
+                label = row[2]
+                pattern = [(n, j) for j, n in resolved_j[index]]
+                lines = [(x + hz / frequency, y * weight) for hz, weight in _multiplet_lines(pattern)]
+            else:
+                label, lines = _multiplet(x, y, row[2], frequency, couplings)
             split_labels.add(label)
             if label == "exchange":
                 exchange.add(index)
@@ -240,7 +247,9 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     else:
         ax = fig.subplots()
     title = titles[kind]
-    if split_labels - _UNRESOLVED - {"s"}:
+    if resolved_j:
+        title += f"  ·  {frequency:g} MHz  ·  supplied J where listed; other spacings illustrative"
+    elif split_labels - _UNRESOLVED - {"s"}:
         title += f"  ·  {frequency:g} MHz  ·  illustrative J = {couplings[0]:g} Hz"
         if split_labels & _COMPOUND:
             title += f" and {couplings[1]:g} Hz"

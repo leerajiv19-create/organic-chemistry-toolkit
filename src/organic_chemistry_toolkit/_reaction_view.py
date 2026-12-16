@@ -167,7 +167,8 @@ def _reaction_view(w, shared, use_structure, send_to):
         replay.value = f"<b>Arrow replay · {escape(flow['status'])}</b>" + _notes(flow)
         if not flow["steps"].empty:
             replay.value += "<ol>" + "".join(
-                f"<li>Path {step.path}, step {step.step}: {escape(step.action)}</li>"
+                f"<li>Path {step.path}, step {step.step}: {escape(step.action)}"
+                f"<br><small>{escape(step.arrow_guide)}</small></li>"
                 for step in flow["steps"].itertuples()
             ) + "</ol>"
 

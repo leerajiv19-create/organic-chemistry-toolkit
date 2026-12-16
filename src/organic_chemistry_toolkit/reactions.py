@@ -413,7 +413,7 @@ def _reverse_rule(smarts):
     return rdChemReactions.ReactionFromSmarts(smarts)
 
 
-def _cycloaddition_geometries(target, mol):
+def _precursor_geometries(target, mol):
     """Vary only reconstructed pi bonds whose product centres are configured."""
     atoms = {a.GetIntProp("old_mapno"): a for a in mol.GetAtoms() if a.HasProp("old_mapno")}
     pairs = ((1, 2), (3, 4)) if 1 in atoms else ((5, 6),)
@@ -473,9 +473,9 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
             continue
         groups, _, capped = _syn_groups(rxn, [mol])
         keys = set(groups)
-        if forward_name == "Diels-Alder" and check_forward:
+        if forward_name in ("Diels-Alder", "alkene chloromethoxylation", "alkene bromomethoxylation") and check_forward:
             for key, precursors in groups.items():
-                options = [{s, *_cycloaddition_geometries(mol, p)} for s, p in zip(key, precursors)]
+                options = [{s, *_precursor_geometries(mol, p)} for s, p in zip(key, precursors)]
                 keys.update(tuple(sorted(pair)) for pair in _cartesian_product(*options))
         for key in sorted(keys):
             dedup_key = (description, forward_name, key)

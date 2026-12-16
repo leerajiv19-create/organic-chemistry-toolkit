@@ -173,6 +173,7 @@ exported, = Path().glob("toolkit-*.html")
 html = exported.read_text("utf8")
 assert "<svg" in html and "esterification" in html and "<details" in html
 assert "Search notes and ranking" in html and "<th>...</th>" not in html
+assert "Print / Save PDF" in html and "@media print" in html
 field("Reverse search").value = "Precursor tree"
 assert field("Build tree").description == "Build tree"
 shortcut("Draw & name")
@@ -220,6 +221,12 @@ from io import BytesIO
 from PIL import Image
 plot = snapshot.split('alt="Spectral peak diagram" src="data:image/png;base64,')[1].split('"')[0]
 Image.open(BytesIO(b64decode(plot))).verify()
+field("Analysis").value = "¹³C NMR · drawing + shifts"
+field("Run").click()
+field("Export HTML").click()
+carbon, = set(Path().glob("toolkit-*.html")) - {exported, report}
+carbon_html = carbon.read_text("utf8")
+assert "proton-decoupled" in carbon_html and carbon_html.count("data:image/png;base64,") == 2
 field("Investigation").value = "CHMB42 · alcohol IR choices"
 field("Compare structures").click()
 assert ui.last_result["status"] == "tie"
@@ -258,7 +265,7 @@ choices = next(w for w in controls(quiz) if isinstance(w, widgets.RadioButtons))
 choices.index = 0
 field("Check answer").click()
 field("Export HTML").click()
-quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report}
+quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, carbon}
 text = quiz_report.read_text("utf8")
 assert 'alt="Quiz structure"' in text and "(selected)" in text and "Score:" in text
 assert "VBox(" not in text

@@ -112,6 +112,14 @@ def test_fast_exchange_is_separate_from_ethyl_quartet(smiles, site, count):
     assert sum((y[1:-1] > y[:-2]) & (y[1:-1] > y[2:])) == 1
 
 
+def test_supplied_couplings_replace_illustrative_spacings_per_signal():
+    fig = _plot_spectrum("1H", [(4, 2, "qd"), (1, 3, "t")],
+                         resolved_j={0: ((7, 3), (5, 1)), 1: ((7, 2),)})
+    lines = fig.axes[0].collections[0].get_segments()
+    assert sorted(round((line[0, 0] - 4) * 400) for line in lines[:8]) == [-13, -8, -6, -1, 1, 6, 8, 13]
+    assert len(lines) == 11
+
+
 def test_compound_and_unresolved_splitting():
     ax = _plot_spectrum("1H", [(3, 1, "dq"), (6, 1, "m"), (8, 1, "exchange")], selected=0).axes[0]
     unresolved, resolved = ax.collections

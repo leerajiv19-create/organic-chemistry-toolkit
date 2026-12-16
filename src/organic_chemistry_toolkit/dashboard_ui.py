@@ -332,7 +332,14 @@ def _dashboard_report(title, captured, status="", snapshot=""):
         "<style>body{max-width:1050px;margin:3em auto;font:16px system-ui;color:#17324a}"
         "h1{color:#006f68}pre,td{white-space:pre-wrap;overflow-wrap:anywhere}"
         "table{border-collapse:collapse}td,th{padding:.5em;border:1px solid #ccc}"
-        "img,svg{max-width:100%;height:auto}</style>",
+        "img,svg{max-width:100%;height:auto}"
+        "@media print{@page{size:landscape;margin:12mm}body{margin:0;font-size:10pt}"
+        "button{display:none}div{max-height:none!important;overflow:visible!important}"
+        "table{table-layout:fixed;width:100%;font-size:8pt}td,th{white-space:normal!important;"
+        "overflow-wrap:anywhere;padding:2px!important;position:static!important}"
+        "img,svg,tr{break-inside:avoid}img{max-height:155mm;object-fit:contain}}</style>",
+        """<button style="float:right" onclick="document.querySelectorAll('details').forEach(
+        d=>d.open=true);window.print()">Print / Save PDF</button>""",
         f"<small>ORGANIC CHEMISTRY TOOLKIT · {__version__}</small>",
         f"<h1>{escape(title)}</h1>",
         status,
@@ -1305,6 +1312,7 @@ def dashboard(tab="Home"):
             "Check E/Z geometry": ("C/C=C/C", "CC#CC", 1),
             "Move a terminal double bond": ("C/C=C/CC", "C=CCCC", 1),
             "Recover dienophile geometry": ("C[C@H]1CC=CC[C@@H]1C", "C=CC=C; C/C=C/C", 1),
+            "Recover alkene from a bromoether": ("CO[C@@H](C)[C@@H](C)Br", "C/C=C/C", 1),
             "Recover both alkene partners": (
                 "C[C@@H]1[C@@H](C)[C@@H](C)C=C[C@H]1C", "C/C=C/C=C/C; C/C=C/C", 1
             ),
@@ -1327,7 +1335,8 @@ def dashboard(tab="Home"):
             avoid_minor.value, exclude.value = False, ""
             if preset.value == "Prepare the amine partner":
                 ahead.value = 2
-            if preset.value in ("Recover dienophile geometry", "Recover both alkene partners"):
+            if preset.value in ("Recover dienophile geometry", "Recover both alkene partners",
+                                "Recover alkene from a bromoether"):
                 ahead.value = 0
 
         load.on_click(load_example)
@@ -1438,26 +1447,39 @@ def dashboard(tab="Home"):
         show_settings()
         return frame
 
+    def proton_plot(table):
+        from ._spectrum_plot import _plot_spectrum
+        from ._spectra_workspace import _figure_html
+
+        rows = list(table.dropna(subset=["ppm"]).itertuples())
+        peaks = [(r.ppm, r.H, r.splitting) for r in rows]
+        sites = {i: r.environment for i, r in enumerate(rows) if r.splitting == "exchange"}
+        resolved = {i: r.resolved_J_Hz for i, r in enumerate(rows) if getattr(r, "resolved_J_Hz", ())}
+        if peaks:
+            note = "Illustrative shift midpoints only. Signals without shift estimates are omitted."
+            if sites:
+                note += " Exchangeable H is shown as one illustrative broad peak; its position and width vary."
+            fig = _plot_spectrum("1H", peaks, exchange_sites=sites, resolved_j=resolved)
+            display(HTML(note + _figure_html(fig)))
+
     def spectra():
         from ._spectra_workspace import _workbench
 
         def nmr_view(s, hydrogen):
             display(hydrogen_nmr(s) if hydrogen else carbon_nmr(s))
             if not hydrogen:
-                return predict_c_nmr(s)
-            from ._spectrum_plot import _plot_spectrum
-            from ._spectra_workspace import _figure_html
+                from ._spectrum_plot import _plot_spectrum
+                from ._spectra_workspace import _figure_html
 
+                table = predict_c_nmr(s)
+                peaks = [(r.ppm, 1) for r in table.dropna(subset=["ppm"]).itertuples()]
+                if peaks:
+                    display(HTML("Illustrative proton-decoupled ¹³C midpoints. Equal heights are not "
+                                 "integrals. Overlapping estimates can share a line; see the table."
+                                 + _figure_html(_plot_spectrum("13C", peaks))))
+                return table
             table = predict_h_nmr(s)
-            rows = list(table.dropna(subset=["ppm"]).itertuples())
-            peaks = [(r.ppm, r.H, r.splitting) for r in rows]
-            sites = {i: r.environment for i, r in enumerate(rows) if r.splitting == "exchange"}
-            if peaks:
-                # Emit static text/html so Export HTML captures the embedded spectrum.
-                note = "Illustrative shift midpoints only. Signals without shift estimates are omitted."
-                if sites:
-                    note += " Exchangeable H is shown as one illustrative broad peak; its position and width vary."
-                display(HTML(note + _figure_html(_plot_spectrum("1H", peaks, exchange_sites=sites))))
+            proton_plot(table)
             return table
 
         prediction = analysis(
@@ -2025,6 +2047,8 @@ def dashboard(tab="Home"):
             if name == "find_synthesis":
                 shared["graph"] = args["G"]
                 shared["path"] = value
+            if name == "predict_h_nmr":
+                proton_plot(value)
             _show_tool_value(name, value)
             if name == "solve_synthesis_puzzle":
                 for answer in value["answers"].head(3).itertuples():
@@ -2223,13 +2247,15 @@ def dashboard(tab="Home"):
             if not load.disabled:
                 edit(load)
         shared["load_structure"] = load_structure
+        from ._project import _project_panel
+        project = _project_panel(w, active, saved, load_structure)
         refresh()
         frame = panel(
             "Workspace",
             "Draw, then click <b>Use drawing</b> to update the active structure. "
             "Naming and transfers use the preview below. The local editor starts automatically.",
             [canvas, line(active, load), preview, line(saved, keep, recall, remove),
-             line(destination, position, send), message, online],
+             line(destination, position, send), message, project, online],
             identify, "Name structure",
         )
         listen(active, frame.clear_previous)

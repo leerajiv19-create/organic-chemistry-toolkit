@@ -1060,7 +1060,12 @@ def _extend_transformations():
         "[C:1]=[C:2]>>[C:1](OC)[C:2]Cl",
         "Chlorination in methanol; anti addition",
     )
-    for n in ("alkene chlorohydrin formation", "alkene chloromethoxylation"):
+    add(
+        "alkene bromomethoxylation",
+        "[CX3:1]=[CX3:2]>>[C:1](OC)[C:2]Br",
+        "Bromination in methanol; anti addition",
+    )
+    for n in ("alkene chlorohydrin formation", "alkene chloromethoxylation", "alkene bromomethoxylation"):
         reaction_selectivity_notes[n] = (
             "Oxygen preferentially bonds at the more substituted alkene carbon."
         )
@@ -1294,6 +1299,13 @@ def _course_templates():
 _course_templates()
 _RETRO_TEMPLATES.extend(_route_rules())
 _RETRO_TEMPLATES.extend(_ADVANCED_CUTS)
+for _element, _prefix in (("Cl", "chloro"), ("Br", "bromo")):
+    _RETRO_TEMPLATES.append((
+        f"Vicinal {_prefix}ether from an alkene",
+        f"[CH3]O[CX4:5]-[CX4:6]{_element}>>[C:5]=[C:6]",
+        f"alkene {_prefix}methoxylation",
+        "Addition",
+    ))
 
 
 def _paired_rules():

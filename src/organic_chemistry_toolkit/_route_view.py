@@ -100,6 +100,9 @@ def _sources(step):
 
 
 def _guidance(reaction):
+    if reaction in ("alkene bromomethoxylation", "alkene chloromethoxylation"):
+        return ("Bridge the double bond with a halonium ion → methanol opens it from the opposite "
+                "face → deprotonate. The methoxy carbon comes from solvent. Check both alkene geometries.")
     family = {
         "halide to nitrile": "SN2", "halide to alcohol": "SN2",
         "dehydrohalogenation": "E2", "esterification": "Fischer esterification",
