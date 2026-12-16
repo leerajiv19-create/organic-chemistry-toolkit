@@ -1,5 +1,6 @@
 """Offline challenge benchmark. Run with the installed distribution, no website access."""
 
+import argparse
 import csv
 import io
 from collections import Counter
@@ -48,6 +49,7 @@ def predict(s, action):
             r["hit_match_cap"] or bool(r["invalid_outcomes"]),
             "",
             top,
+            [smi for g in r["ranked_outcomes"] for smi in g.get("geometry_options", ())],
         )
     name, temp, solvent = (label[1:].split(":") + ["", ""])[:3]
     args = dict(temperature=int(temp) if temp else None, solvent=solvent)
@@ -72,10 +74,70 @@ def predict(s, action):
             mech = "none"
         else:
             mech = ",".join(sorted(set(flow["steps"].mechanism)))
-    return list(r["candidates"].products), r["favored_groups"], r["status"] == "incomplete", mech, []
+    drawings = [smi for group in r["candidates"].get("geometry_options", ()) for smi in group]
+    return list(r["candidates"].products), r["favored_groups"], r["status"] == "incomplete", mech, [], drawings
 
 
-def evaluate(row):
+def audit_plans(row, result):
+    """Reconstruct each displayed strict plan from stock, ignoring planner verdicts."""
+    stock = {key(s) for s in row["inputs"].split(",")}
+    limit = int(row["operation"][1:])
+    target = key(row["expected"])
+    if not result["found"]:
+        return
+    if result["routes"].empty or result["steps"].empty:
+        raise ValueError("Planner counted a route without displaying its steps.")
+    for route in result["routes"].itertuples():
+        steps = result["steps"][result["steps"].route == route.route]
+        available = set(stock)
+        used = set()
+        made = set()
+        if not 1 <= len(steps) == route.steps <= limit:
+            raise ValueError("Route length differs from summary or exceeds budget.")
+        required = {target}
+        for step in reversed(list(steps.itertuples())):
+            if step.product not in required:
+                raise ValueError(f"Disconnected or duplicate preparation: {step.product}")
+            required.remove(step.product)
+            required.update(step.inputs)
+        if not required <= stock or required != set(route.starting_materials):
+            raise ValueError("Route leaves differ from inventory or summary.")
+        for number, step in enumerate(steps.itertuples(), 1):
+            if step.step != number or not set(step.inputs) <= available or step.product in available:
+                raise ValueError(f"Invalid ordering, cycle or missing input at step {number}")
+            replay = octk.reaction_outcomes(step.inputs[0], step.reaction, *step.inputs[1:])
+            if replay["blocked"] or replay["invalid_outcomes"] or replay["hit_match_cap"]:
+                raise ValueError(f"Incomplete or blocked replay at step {number}")
+            if step.product != step.forward_product or not any(
+                step.product in group for group in replay["outcomes"]
+            ):
+                raise ValueError(f"Exact product not reproduced at step {number}")
+            used.update(stock.intersection(step.inputs))
+            made.add(step.product)
+            available.add(step.product)
+        if steps.iloc[-1]["product"] != target or used != required:
+            raise ValueError("Target or starting materials disagree with replay.")
+        origins = steps.iloc[-1].route_origins
+        carbons = {a.GetIdx() for a in Chem.MolFromSmiles(target).GetAtoms() if a.GetAtomicNum() == 6}
+        traced = 0
+        for idx, ref in origins.items():
+            if idx not in carbons:
+                raise ValueError("Carbon mapping references a non-carbon.")
+            if ref and ref[0] == "starting material":
+                _, s, atom = ref
+                if s not in used or Chem.MolFromSmiles(s).GetAtomWithIdx(atom).GetAtomicNum() != 6:
+                    raise ValueError("Invalid stock carbon reference.")
+                traced += 1
+        yield dict(
+            page=row["page"], case=row["case"], route=route.route, steps=len(made),
+            stock_carbons=traced, target_carbons=len(carbons),
+            all_carbon_traced=traced == len(carbons), minor_steps=route.minor_steps,
+            competing_steps=route.competing_steps, cautions=route.caution_count,
+            reactions="; ".join(steps.reaction),
+        )
+
+
+def evaluate(row, audit=None):
     inputs, action, target = row["inputs"].split(","), row["operation"], row["expected"]
     stereo = any(c in target for c in "@/\\")
     row.update(
@@ -83,6 +145,7 @@ def evaluate(row):
         result="",
         rank="",
         stereo="",
+        geometry_options="",
         mechanisms="",
         limited=False,
         observed="",
@@ -109,6 +172,8 @@ def evaluate(row):
             show=False,
         )
         row.update(expanded=r["expanded"], status=r["status"])
+        if audit is not None:
+            audit.extend(audit_plans(row, r))
         row.update(
             limited=r["limited"],
             result="found" if r["found"] else "not found",
@@ -151,7 +216,10 @@ def evaluate(row):
         groups = set()
         major = set()
         for s in sorted(current):
-            outcomes, favored, limited, mech, top = predict(s, operation)
+            outcomes, favored, limited, mech, top, drawings = predict(s, operation)
+            if len(steps) == 1 and drawings:
+                # Do not feed illustrative geometries into sequences or strict stereo scoring.
+                row["geometry_options"] = "; ".join(sorted(set(drawings)))
             if len(steps) == 1 and top:
                 row["highest_score"] = "yes" if any(matches(g, target, stereo) for g in top) else "no"
             row["limited"] |= limited
@@ -185,7 +253,7 @@ def evaluate(row):
         )
 
 
-def supplemental(rows):
+def supplemental(rows, label):
     """Revisit historical gaps with new template names, keeping the fixed panel intact."""
     panel = {(r["page"], r["case"]): r for r in rows}
     extra = []
@@ -200,13 +268,45 @@ def supplemental(rows):
         evaluate(probe)
         extra.append(probe)
     print("Supplemental (separate):", Counter(r["result"] for r in extra))
-    with (HERE / f"extensions-{octk.__version__}.csv").open("w", encoding="utf8", newline="") as f:
+    with (HERE / f"extensions-{label}.csv").open("w", encoding="utf8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(extra[0]))
         writer.writeheader()
         writer.writerows(extra)
 
 
+def target_variants(rows, label):
+    """Separate sensitivity check; never replace strict results with variants."""
+    results = []
+    for row in rows:
+        if row["page"] != "0" or not row["case"].endswith("-endpoint"):
+            continue
+        result = octk.plan_retrosynthesis(
+            row["expected"], row["inputs"].split(","), max_steps=int(row["operation"][1:]),
+            max_nodes=500, stock_only=True, allow_target_variants=True, show=False,
+        )
+        steps = result["steps"]
+        best = steps[steps.route == 1] if result["found"] else steps
+        results.append(dict(
+            case=row["case"], status=result["status"], expanded=result["expanded"],
+            limited=result["limited"], target=row["expected"],
+            actual=best.iloc[-1].forward_product if len(best) else "",
+            reactions="; ".join(best.reaction) if len(best) else "",
+            cautions="; ".join(result["routes"].iloc[0].review) if len(best) else "",
+        ))
+    with (HERE / f"variants-{label}.csv").open("w", encoding="utf8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(results[0]))
+        writer.writeheader()
+        writer.writerows(results)
+    print("Advanced, additional final stereo allowed:", Counter(r["status"] for r in results))
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--preview", action="store_true", help="Keep the published baseline CSVs intact")
+    parser.add_argument("--variants", action="store_true", help="Run the separate six-target stereo review")
+    args = parser.parse_args()
+    label = "1.6.0-preview" if args.preview else octk.__version__
+    audit = []
     rows = []
     for line in (HERE / "cases.txt").read_text(encoding="utf8").splitlines():
         if not line or line.startswith("#"):
@@ -222,20 +322,26 @@ def main():
         row = dict(
             page=page, case=case, basis=basis, inputs=inputs, operation=operation, expected=expected
         )
+        if args.variants:
+            rows.append(row)
+            continue
         try:
-            evaluate(row)
+            evaluate(row, audit)
         except Exception as exc:
             row.update(result="error", observed=f"{type(exc).__name__}: {exc}")
             print(page, case, row["observed"])
         rows.append(row)
+    if args.variants:
+        target_variants(rows, label)
+        return
     assert set(EXPECTED_FLOW) == {r["page"] + ":" + r["case"] for r in rows if r["mechanisms"]}
     assert len({(r["inputs"], r["operation"], r["expected"]) for r in rows}) == len(rows)
-    with (HERE / f"results-{octk.__version__}.csv").open("w", encoding="utf8", newline="") as f:
+    with (HERE / f"results-{label}.csv").open("w", encoding="utf8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
     print(
-        octk.__version__,
+        label,
         rdBase.rdkitVersion,
         len(rows),
         "rows",
@@ -254,8 +360,14 @@ def main():
     print("stereo", Counter(r["stereo"] for r in rows if r["stereo"]))
     if any(r["result"] == "error" for r in rows):
         raise SystemExit(1)
+    if audit:
+        print("Strict stock replay:", len(audit), "plans,", sum(r["steps"] for r in audit), "steps")
+        with (HERE / f"replay-{label}.csv").open("w", encoding="utf8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=list(audit[0]))
+            writer.writeheader()
+            writer.writerows(audit)
     if "Gilman" in set(octk.reagent_reference().reagent):
-        supplemental(rows)
+        supplemental(rows, label)
 
 
 if __name__ == "__main__":

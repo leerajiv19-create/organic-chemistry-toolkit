@@ -11,7 +11,7 @@ from IPython.display import display
 
 from .core import molecule
 from .chmc42 import trans_diaxial
-from .planning import reaction_outcomes
+from .planning import _alkene_substitution_score, reaction_outcomes
 from .templates import reaction_conditions
 from .composition import verify_smiles
 
@@ -79,23 +79,54 @@ for label, rx in (
         "halide to " + rx,
         "sulfonate to " + rx,
     )
+for key, group in (("NaSMe|NaSCH3|sodium methanethiolate", "methyl"),
+                   ("NaSPh|PhSNa|sodium thiophenolate", "phenyl")):
+    _add(key, "SN2", "Thiolate displaces a leaving group by backside attack.",
+         "Prefers accessible sites; no rate estimates. Elimination may compete.",
+         "C[C@H](Br)CC", f"halide to {group} sulfide", f"sulfonate to {group} sulfide")
+for key, solvent in (("EtOH|ethanol", "ethanol"), ("MeOH|methanol", "methanol")):
+    _add(key, "solvent capture", "Alcohol traps an ionized halide; a 1,2 hydride shift can precede capture.",
+         "Heat can favor elimination. E1 covers the initial acyclic cation only. No product ratios.",
+         "CC(Br)C(C)C", f"{solvent} solvolysis", f"{solvent} hydride shift capture",
+         f"{solvent} allylic substitution", f"{solvent} allylic transposition", _E2)
+_add("NaOCl/AcOH|NaOCl/CH3COOH|HOCl", "oxidation",
+     "Controlled hypochlorite oxidation converts an alcohol to a carbonyl.",
+     "Assumes cold buffered conditions. Aldehydes can oxidize further.", "CC(O)C",
+     "hypochlorite primary alcohol oxidation", "hypochlorite secondary alcohol oxidation")
+_add("Hg(OAc)2/MeOH/NaBH4|Hg(OAc)2/CH3OH/NaBH4", "alkoxymercuration",
+     "Methanol opens a mercurinium ion before demercuration.",
+     "Regioisomers are candidates; no facial or site preference assigned.", "CC=C",
+     "alkene methoxymercuration")
+_add("HCl|hydrogen chloride", "polar addition", "Protonation precedes chloride capture.",
+     "Conjugated dienes can give 1,2 and 1,4 products. No kinetic or equilibrium ratio.",
+     "CC=C", "HCl addition", "conjugated diene 1,4 HCl addition")
+for acid, direct in (("HCl", "HCl addition"), ("HBr", "alkene hydrohalogenation")):
+    _add(f"{acid} (thermodynamic)", "polar addition",
+         "Assume reversible addition to a simple conjugated diene. Compare residual alkene substitution.",
+         "One equivalent; no quantitative equilibrium, ring strain or E/Z energy model. Equal substitution is unresolved.",
+         "C=CC=C", direct, f"conjugated diene 1,4 {acid} addition")
 _add(
     "H2O|water",
     "solvolysis",
-    "Ionization of a tertiary halide can give a planar carbocation; trapping competes with beta deprotonation.",
-    "Rearrangements, ion-pair effects and stereoisomer ratios are unresolved.",
+    "Ionization can give a planar carbocation; water trapping competes with beta deprotonation.",
+    "Includes one secondary-to-tertiary hydride migration. Ion pairs and ratios are unresolved.",
     "CC(C)(C)Br",
     "tertiary halide solvolysis",
     _E2,
+    "water hydride shift capture",
 )
 _add(
     "HBr|hydrogen bromide",
     "polar addition",
     "Protonation favoring a more substituted carbocation directs bromide capture.",
-    "No rearrangements or solvent trapping. Use HBr/ROOR for the radical pathway.",
+    "Dienes may undergo 1,4 addition. No ratio or solvent trapping. Use HBr/ROOR for the radical pathway.",
     "CC=C",
     "alkene hydrohalogenation",
+    "terminal alkyne hydrobromination",
+    "internal alkyne hydrobromination",
+    "secondary alcohol bromination",
     "tertiary alcohol bromination",
+    "conjugated diene 1,4 HBr addition",
 )
 _add(
     "HBr/ROOR|HBr + peroxide|HBr peroxide",
@@ -109,7 +140,7 @@ _add(
     "H2O/H+|acid hydration|H3O+",
     "polar addition",
     "Water can trap a protonated alkene or hydrolyze an acid-sensitive functional group.",
-    "No rearrangements or equilibrium estimates.",
+    "Includes a possible 1,2 methyl shift and tethered epoxide opening; no equilibrium estimates.",
     "CC=C",
     "alkene hydration",
     "imine hydrolysis",
@@ -118,6 +149,9 @@ _add(
     "cyclic acetal deprotection",
     "cyclic ketal deprotection",
     "six-membered acetal deprotection",
+    "alkene hydration with methyl shift",
+    "5-membered epoxyalkene cyclization",
+    "6-membered epoxyalkene cyclization",
 )
 _add(
     "BH3|hydroboration oxidation|BH3/THF",
@@ -136,6 +170,8 @@ _add(
     "C/C=C/C",
     "bromination",
     "alkene bromohydrin formation",
+    "5-membered bromoetherification",
+    "6-membered bromoetherification",
 )
 _add(
     "Cl2|chlorine",
@@ -316,6 +352,67 @@ _add(
     "CCC(C)CC",
     "radical chlorination",
 )
+for label, substrate, template, reason in (
+    ("HNO3/H2SO4|mixed acid", "Cc1ccccc1", "aromatic nitration", "Nitronium attacks the aromatic ring."),
+    ("Br2/FeBr3", "Cc1ccccc1", "aromatic bromination", "Lewis acid activates bromine for ring substitution."),
+    ("Cl2/FeCl3", "Cc1ccccc1", "aromatic chlorination", "Lewis acid activates chlorine for ring substitution."),
+    ("I2/oxidant", "c1ccccc1", "aromatic iodination", "An oxidant assists electrophilic iodination."),
+    ("SO3/H2SO4", "c1ccccc1", "aromatic sulfonation", "Sulfur trioxide installs a reversible sulfonic acid group."),
+    ("CH3Cl/AlCl3", "c1ccccc1", "Friedel-Crafts methylation", "An activated methyl donor introduces one methyl group."),
+    ("EtCl/AlCl3", "c1ccccc1", "Friedel-Crafts ethylation", "An activated ethyl donor substitutes a ring hydrogen."),
+    ("CH3COCl/AlCl3|AcCl/AlCl3", "c1ccccc1", "Friedel-Crafts acetylation", "Acetyl transfer installs a methyl ketone."),
+    ("EtCOCl/AlCl3|propionyl chloride/AlCl3", "c1ccccc1", "Friedel-Crafts propionylation", "Acylium transfer builds a straight three-carbon side chain without alkyl shifts."),
+    ("PhCOCl/AlCl3", "c1ccccc1", "Friedel-Crafts benzoylation", "Benzoyl transfer forms a diaryl ketone."),
+    ("CO/HCl/AlCl3", "c1ccccc1", "Gattermann-Koch formylation", "Formylation introduces an aldehyde on a simple arene."),
+):
+    _add(label, "electrophilic aromatic substitution", reason,
+         "Single ring substitution. Check activation, directing groups, steric effects and further substitution.",
+         substrate, template)
+
+for label, substrate, template, reason, limit in (
+    ("Fe/HCl", "O=[N+]([O-])c1ccccc1", "aromatic nitro reduction", "Reduce a nitro group to an aniline.", "Neutral workup; check acid-sensitive groups."),
+    ("NaNO2/HCl", "Nc1ccccc1", "aniline diazotization", "Convert the primary aromatic amine into a diazonium ion.", "Transient ion; subsequent capture is a separate event."),
+    ("CuCl", "N#[N+]c1ccccc1", "Sandmeyer chlorination", "Replace diazonium with chloride.", "Aryl diazonium substrates only."),
+    ("CuBr", "N#[N+]c1ccccc1", "Sandmeyer bromination", "Replace diazonium with bromide.", "Aryl diazonium substrates only."),
+    ("KI", "N#[N+]c1ccccc1", "diazonium iodination", "Loss of nitrogen permits iodide substitution.", "Aryl diazonium substrates only."),
+    ("HBF4/heat", "N#[N+]c1ccccc1", "Balz-Schiemann reaction", "Replace the diazonium group with fluorine.", "Formal net transformation only."),
+    ("H3PO2", "N#[N+]c1ccccc1", "diazonium reduction", "Replace the diazonium group with hydrogen.", "Aryl diazonium substrates only."),
+    ("KMnO4/heat", "CCc1ccccc1", "benzylic oxidation", "Oxidize a side chain with a benzylic hydrogen to an acid.", "Only benzylic sites shown; other groups may oxidize."),
+    ("Zn(Hg)/HCl", "CC(=O)c1ccccc1", "Clemmensen reduction", "Replace ketone oxygen with two hydrogens.", "Ketones only; strongly acidic model."),
+    ("NH2NH2/KOH/heat", "CCC(C)=O", "Wolff-Kishner reduction", "Hydrazone formation and nitrogen loss give a methylene.", "Ketones only; check base and heat sensitivity."),
+    ("H2/Pd-BaSO4", "CCC(=O)Cl", "Rosenmund reduction", "A moderated catalyst allows acid chloride reduction to an aldehyde.", "Other reducible groups are not assessed."),
+    ("NaBH4/CeCl3|Luche", "C=CC(C)=O", "Luche reduction", "Carbonyl coordination promotes 1,2 reduction of an enone.", "Competing 1,4 products are not enumerated."),
+    ("O3/Me2S", "CC=CC", "reductive ozonolysis", "Split the alkene into two carbonyl sites.", "Reductive workup; one double bond per event."),
+    ("O3/H2O2", "CC=CC", "oxidative alkene cleavage", "Cleavage with oxidative workup further oxidizes aldehyde sites.", "One double bond per event."),
+    ("HgSO4/H2SO4/H2O", "CCC#C", "terminal alkyne hydration", "Markovnikov hydration and tautomerization produce a methyl ketone.", "Substituted terminal alkynes only."),
+    ("9-BBN/H2O2", "CCC#C", "terminal alkyne hydroboration", "Anti-Markovnikov hydration gives an aldehyde after tautomerization.", "Terminal alkyne model; competing alkenes are not assessed."),
+    ("NaNH2", "CCC#C", "terminal acetylide formation", "Remove the acidic terminal alkyne proton.", "No alkylation or halide elimination in this profile."),
+    ("NaI/acetone", "CCBr", "alkyl bromide iodide exchange", "Iodide displaces bromide by backside attack.", "Primary and methyl bromides only."),
+    ("MsCl/base", "CCCO", "alcohol mesylation", "Activate the alcohol at oxygen while retaining its C-O bond.", "Substitution and elimination are separate steps."),
+    ("PBr3", "CCCO", "PBr3 alcohol substitution", "Bromide displaces the activated alcohol with inversion.", "Methyl, primary and secondary alcohols only; competing elimination is not ranked."),
+    ("SOCl2/acid", "CCC(=O)O", "acid chloride formation", "Exchange carboxyl OH for chloride.", "Carboxylic acid profile only; excludes alcohol chlorination."),
+    ("TBSCl/imidazole", "CCCO", "TBS alcohol protection", "Mask an alcohol as a silyl ether.", "No preference between different alcohols is assumed."),
+    ("ethylene glycol/H+", "CCC=O", "cyclic acetal protection", "Capture an aldehyde as a five-membered acetal.", "Equilibrium and selectivity are not guaranteed."),
+    ("PPh3/H2O", "CCN=[N+]=[N-]", "azide reduction", "Staudinger reduction converts an organic azide to an amine.", "Alkyl azide sites only."),
+    ("Mg/ether", "CCCBr", "Grignard formation", "Magnesium insertion creates a carbon nucleophile.", "Requires compatible groups and a nonprotic medium."),
+    ("CO2/H3O+", "CC[Mg]Br", "Grignard carboxylation", "Carbon dioxide extends the chain by one carbon.", "Grignard input; acid is added only at workup."),
+    ("MeOH/H+", "CCC(=O)O", "methyl ester formation", "Alcohol addition and water loss form the methyl ester.", "Acid substrate only; equilibrium unresolved."),
+    ("EtOH/H+", "CCC(=O)O", "ethyl ester formation", "Alcohol addition and water loss form the ethyl ester.", "Acid substrate only; equilibrium unresolved."),
+):
+    _add(label, template, reason, limit, substrate, template)
+
+_add("CuCN", "aryl cyanation", "Introduce a nitrile at a diazonium or aryl halide site.",
+     "The two substrate classes require different conditions; competing sites are not ranked.",
+     "N#[N+]c1ccccc1", "Sandmeyer cyanation", "aryl halide cyanation")
+_add("NBS/hv", "resonance-stabilized radical substitution",
+     "Allylic or benzylic H abstraction gives a resonance-stabilized radical.",
+     "No selectivity between sites or allylic transposition model.",
+     "C=CC", "allylic bromination", "benzylic bromination")
+_add("MnO2", "activated alcohol oxidation",
+     "Oxidize an alcohol adjacent to a ring or alkene to a carbonyl.",
+     "Only benzylic primary and allylic primary or secondary alcohols are included.",
+     "C=CCO", "benzyl alcohol oxidation", "allylic alcohol oxidation")
+
 _partners = {
     "Grignard": "C[Mg]Br",
     "RLi": "C[Li]",
@@ -421,10 +518,16 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
     if degree == 3:
         notes.append("A tertiary carbon blocks backside displacement.")
     if key == "H2O":
+        if degree == 2 and not alpha.IsInRing() and any(
+            m.GetAtomWithIdx(i).GetTotalNumHs() == 1 and not m.GetAtomWithIdx(i).IsInRing()
+            and all(a.GetAtomicNum() == 6 for a in m.GetAtomWithIdx(i).GetNeighbors()) for i in beta
+        ):
+            notes.append("Possible 1,2 hydride shift before water capture. Direct capture and elimination may compete.")
+            return [(profile.templates[2], "SN1 with hydride shift", 0)], None
         if degree != 3:
-            notes.append("Only tertiary solvolysis is modeled.")
+            notes.append("Requires a tertiary halide or a supported hydride migration.")
             return [], None
-        return [(rx, kind, 0) for rx, kind in zip(profile.templates, ("SN1", "E1"))], None
+        return [(profile.templates[0], "SN1", 0), (_E2, "E1", 0)], None
     bulky = key == "KOtBu"
     weak = profile.family == "nucleophile"
     can_sub = degree < 3 and not bulky
@@ -432,7 +535,24 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
     if degree == 1 and any(n.GetAtomicNum() == 6 and n.GetDegree() == 4 for n in alpha.GetNeighbors()):
         notes.append("Neopentyl-like crowding suppresses ordinary backside displacement.")
         can_sub = False
-    if alpha.IsInRing() and can_elim:
+    # An isolated cyclopentane with two beta methylenes can pucker to put
+    # a hydrogen opposite the leaving group. Do not apply a chair test or
+    # extend this shortcut to fused rings, fixed beta sites or exocyclic E2.
+    simple_five = (
+        not sulfonates and alpha.IsInRingSize(5) and len(beta) == 2
+        and any(
+            len(ring) == 5 and alpha.GetIdx() in ring and set(beta) <= set(ring)
+            and all(m.GetRingInfo().NumAtomRings(i) == 1 and m.GetAtomWithIdx(i).GetHybridization()
+                    == Chem.HybridizationType.SP3 and m.GetAtomWithIdx(i).GetAtomicNum() == 6
+                    for i in ring)
+            and all(m.GetAtomWithIdx(i).GetTotalNumHs() == 2 for i in beta)
+            for ring in m.GetRingInfo().AtomRings()
+        )
+    )
+    if simple_five and can_elim:
+        notes.append("Flexible five-membered ring with two beta CH2 sites; E2 is a candidate, not a chair assignment.")
+        allowed = None
+    elif alpha.IsInRing() and can_elim:
         if sulfonates or not alpha.IsInRingSize(6) or alpha.GetTotalNumHs() != 1:
             notes.append("Ring geometry or exocyclic elimination requires a separate analysis.")
             return [], None
@@ -512,7 +632,11 @@ def _second_addition(report, partner):
 
 
 def predict_reaction(substrate, reagent, solvent="", temperature=None, second=None, show=False):
-    """Compare candidates for a reagent profile. Excess Grignard additions include both steps. Use reagent_reference() for names and limits. Temperature is °C. Rankings are qualitative, not yields."""
+    """Compare candidates for a reagent profile. Excess Grignard additions include both steps.
+
+    Use reagent_reference() for names and limits. Temperature is °C. Rankings are qualitative,
+    not yields. geometry_options illustrates possible elimination geometries without ranking them.
+    """
     key = next(
         (
             n
@@ -542,18 +666,38 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     medium = _normalize(solvent)
     water = medium in {"water", "h2o", "aqueous"}
     allowed = None
+    equilibrating = key.endswith(" (thermodynamic)")
     halide = profile.family in {"bulky base", "small base", "nucleophile", "solvolysis"}
     if halide:
         branches, allowed = _halide_model(m, key, profile, medium, temperature, notes)
     elif key in {"Br2", "Cl2"}:
         branches = [(profile.templates[int(water)], "halohydrin" if water else profile.family, 0)]
+        branches.extend((rx, "intramolecular bromonium opening", 0) for rx in profile.templates[2:])
         if water:
             notes.append("Water opens the halonium ion from the opposite face.")
+    elif key in {"MeOH", "EtOH"}:
+        branches = [(rx, "SN1", 0) for rx in profile.templates if rx != _E2]
+        sites = m.GetSubstructMatches(Chem.MolFromSmarts("[CX4][Cl,Br,I]"))
+        if len(sites) == 1:
+            center = m.GetAtomWithIdx(sites[0][0])
+            carbons = sum(n.GetAtomicNum() == 6 for n in center.GetNeighbors())
+            if not center.IsInRing() and carbons >= 2 and carbons + center.GetTotalNumHs() == 3:
+                branches.append((_E2, "E1", 0))
     else:
         branches = [
             (rx, profile.family, int(key == "NaBH4" and "aldehyde" in rx)) for rx in profile.templates
         ]
-    if key in {"Grignard", "Gilman", "RLi", "LiAlH4", "DIBAL-H", "KOtBu", "PCC"} and (
+    if equilibrating and not (
+        len(m.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=[CX3]-[CX3]=[CX3]"))) == 1
+        and len(m.GetSubstructMatches(Chem.MolFromSmarts("C=C"))) == 2
+        and all(a.GetAtomicNum() == 6 and not a.GetIsAromatic() and not a.GetFormalCharge()
+                and not a.GetNumRadicalElectrons() for a in m.GetAtoms())
+        and all(len(ring) >= 5 for ring in m.GetRingInfo().AtomRings())
+    ):
+        notes.append("The equilibrium comparison requires one simple hydrocarbon diene.")
+        branches = []
+    if key in {"Grignard", "Gilman", "RLi", "LiAlH4", "DIBAL-H", "KOtBu", "PCC",
+               "Mg/ether", "CO2/H3O+", "NaNH2"} and (
         water or medium in {"methanol", "ethanol", "meoh", "etoh"}
     ):
         notes.append("Incompatible reaction medium for this model. Do not enter the workup solvent.")
@@ -564,6 +708,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     incomplete = False
     shift_risk = False
     for rx, mechanism, priority in branches:
+        if rx.endswith(("epoxyalkene cyclization", "hydride shift capture", "bromoetherification")):
+            mechanism = rx
         if (
             rx.endswith("hydrolysis")
             or rx.endswith("acetal deprotection")
@@ -576,6 +722,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             mechanism = "acyl substitution then Grignard addition"
         elif rx == "tertiary alcohol bromination":
             mechanism = "SN1"
+        elif rx == "secondary alcohol bromination":
+            mechanism = "alcohol substitution"
+        elif rx.endswith("alkyne hydrobromination"):
+            mechanism = "alkyne addition"
         report = reaction_outcomes(m, rx, partner, explain=True, bulky_base=key == "KOtBu")
         if report["blocked"]:
             notes.extend(report["blocked_reasons"])
@@ -588,6 +738,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         ]
         for row in candidates:
             trace = row["why"]["changes"]
+            if equilibrating and rx == profile.templates[0]:
+                # A direct 1,2 product must arise by terminal protonation,
+                # leaving the halide capture site adjacent to the other C=C.
+                center = trace["template_sites"][1][1]
+                protonated = trace["template_sites"][2][1]
+                if not any(n.GetIdx() != protonated and n.GetHybridization() == Chem.HybridizationType.SP2
+                           for n in m.GetAtomWithIdx(center).GetNeighbors()):
+                    continue
             if rx == "alkene hydration" and any(
                 n.GetAtomicNum() == 7
                 for site in (1, 2)
@@ -602,13 +760,13 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             if row["why"]["site_explanation"]:
                 reason += " " + row["why"]["site_explanation"]
             if (
-                mechanism == "polar addition"
+                mechanism == "polar addition" and rx in {"alkene hydration", "alkene hydrohalogenation", "HCl addition"}
                 and row["label"] != "minor"
                 and _rearrangement_risk(m, trace)
             ):
                 shift_risk = True
                 notes.append(
-                    "Check a possible 1,2 shift to a more substituted carbocation. Only unrearranged candidates shown; ranking withheld."
+                    "Check a possible 1,2 shift to a more substituted carbocation. Rearrangement coverage is limited; ranking withheld."
                 )
             if mechanism == "E2":
                 sites = trace["template_sites"]
@@ -620,6 +778,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 changes = {
                     k: trace.get(k, []) for k in ("formed_bonds", "broken_bonds", "changed_bonds")
                 }
+                if not any(changes.values()) and trace.get("atom_changes"):
+                    changes["atom_changes"] = trace["atom_changes"]
                 sites = trace.get("template_sites", {})
                 if "first" in row:
                     sites = row["first"]["template_sites"]
@@ -632,7 +792,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                     notes.append(
                         "The ketone is an intermediate. The same Grignard reagent adds again before workup."
                     )
-                elif mechanism != profile.family and not halide:
+                elif mechanism != profile.family and not halide and mechanism != "E1":
                     notes.append(reaction_conditions[rx])
                 rows.append(
                     dict(
@@ -641,6 +801,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                         template=rx,
                         selectivity=reason.strip(),
                         stereo=stereo,
+                        geometry_options=row.get("geometry_options", ()),
                         formula=tuple(c["formula"] for c in checks),
                         changes=changes,
                         sites=sites,
@@ -648,8 +809,19 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                         within=(row["score"] or 0) - index,
                     )
                 )
+    if any(r["geometry_options"] for r in rows):
+        notes.append("geometry_options lists possible E/Z drawings. The product ranking does not rank those geometries.")
     if incomplete:
         notes.append("Incomplete or invalid enumeration; rankings withheld.")
+    if equilibrating:
+        # Compare products on a common scale, not the protonation-site score.
+        for r in rows:
+            score = _alkene_substitution_score(Chem.MolFromSmiles(r["products"][0]))
+            r["priority"], r["within"] = score, 0
+            r["selectivity"] = f"Remaining double bond: {score:g} carbon substituents. Equilibrium heuristic only."
+    elif any(r["template"].startswith("conjugated diene 1,4") for r in rows):
+        notes.append("Allylic delocalization permits remote capture. Compare remaining alkene substitution "
+                     "under equilibrating conditions; the product list is not a rate or ratio prediction.")
     if len({r["template"] for r in rows}) > 1 and not halide:
         notes.append(
             "Several sites can react. Candidates represent individual events, not exhaustive conversion."
@@ -715,6 +887,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 "template",
                 "selectivity",
                 "stereo",
+                "geometry_options",
                 "formula",
                 "changes",
                 "sites",

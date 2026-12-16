@@ -231,12 +231,14 @@ def ir_compare(bands, proposed):
         ("Alcohol/phenol O–H", "[OX2H][#6;!$(C=O)]", 3200, 3650),
         ("Carboxylic acid O–H", "[CX3](=O)[OX2H]", 2500, 3300),
         ("Carboxylic acid C=O", "[CX3](=O)[OX2H]", 1680, 1760),
-        ("Ester C=O", "[CX3;!$(C(=O)O[CX3]=O)](=O)[OX2][#6]", 1710, 1780),
+        ("Ester C=O", "[CX3;!r3;!r4;!$(C(=O)O[CX3]=O)](=O)[OX2][#6]", 1710, 1780),
+        ("Strained lactone C=O", "[CX3;r3,r4](=O)@[OX2][#6]", 1800, 1900),
         ("Amide C=O", "[CX3](=O)[NX3]", 1630, 1700),
         ("Amide N–H", "[CX3](=O)[NX3;!H0]", 3100, 3500),
         ("Aldehyde C=O", "[$([CX3H1](=O)[#6]),$([CX3H2]=O)]", 1690, 1750),
         ("Aldehyde C–H", "[$([CX3H1](=O)[#6]),$([CX3H2]=O)]", 2700, 2850),
-        ("Ketone C=O", "[#6][CX3](=O)[#6]", 1680, 1750),
+        ("Ketone C=O", "[#6][CX3;!r3;!r4](=O)[#6]", 1680, 1750),
+        ("Strained cyclic ketone C=O", "[#6][CX3;r3,r4](=O)[#6]", 1760, 1880),
         ("Amine N–H", "[NX3;+0;!H0;!$([N][CX3](=O))]", 3250, 3500),
         ("Nitrile C≡N", "[CX2]#[NX1]", 2210, 2270),
         ("Alkyne C≡C", "[CX2]#[CX2]", 2100, 2260),
@@ -263,6 +265,25 @@ def ir_compare(bands, proposed):
         for name, smarts, low, high in regions
         if mol.HasSubstructMatch(Chem.MolFromSmarts(smarts))
     ]
+    # Illustrative overlapping windows for a single carbonyl. Keep the broad
+    # class window for multiple carbonyls where sites may differ.
+    carbonyls = mol.GetSubstructMatches(Chem.MolFromSmarts("C=O"))
+    if len(carbonyls) == 1:
+        windows = {}
+        if mol.HasSubstructMatch(Chem.MolFromSmarts("O=C1O[#6]~[#6]~[#6]1")):
+            # Conjugation lowers the stretch; a vinyl group on O competes for donation.
+            shift = -20 if mol.HasSubstructMatch(Chem.MolFromSmarts("O=C-C=C")) else 0
+            if mol.HasSubstructMatch(Chem.MolFromSmarts("O=C-O-C=C")):
+                shift += 20
+            windows["Ester C=O"] = (1750 + shift, 1790 + shift)
+        if mol.HasSubstructMatch(Chem.MolFromSmarts("[CX4]C(=O)[CX4]")):
+            center = mol.GetAtomWithIdx(carbonyls[0][0])
+            halogens = [a.GetSymbol() for alpha in center.GetNeighbors() for a in alpha.GetNeighbors()
+                        if a.GetSymbol() in ("F", "Cl")]
+            if 1 <= len(halogens) <= 2:
+                shift = 20 * halogens.count("F") + 10 * halogens.count("Cl")
+                windows["Ketone C=O"] = (1680 + shift, 1750 + shift)
+        expected = [(name, *windows.get(name, (lo, hi))) for name, lo, hi in expected]
     counts = {i: 0 for i in range(len(observed))}
     rows, missing = [], []
     for name, low, high in expected:

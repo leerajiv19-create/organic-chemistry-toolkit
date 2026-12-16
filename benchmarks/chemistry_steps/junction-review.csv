@@ -1,0 +1,5 @@
+page,case,inputs,operation,expected,frozen_target,mode,result,rank,stereo,mechanisms,limited,observed,highest_score,expected_flow,event,expanded,compatible_cuts,status
+0,3-G,C1C=CCC2C1(C(=O)O)c1ccccc1C=C2,@LiAlH4,C1C=CCC2C1(CO)c1ccccc1C=C2,C1C=CCC2C1(CO)C=Cc1ccccc12,profile,match,unranked,,,False,OCC12CC=CCC1C=Cc1ccccc12,,,,,,
+0,3-H,C1C=CCC2C1(CO)c1ccccc1C=C2,@PCC,C1C=CCC2C1(C=O)c1ccccc1C=C2,C1C=CCC2C1(C=O)C=Cc1ccccc12,profile,match,unranked,,,False,O=CC12CC=CCC1C=Cc1ccccc12,,,,,,
+0,3-tail,C1C=CCC2C1(C(=O)O)c1ccccc1C=C2,carboxylic acid reduction;PCC primary alcohol oxidation;imine formation+NC1CCCC1,C1C=CCC2C1(C=NC1CCCC1)c1ccccc1C=C2,C1C=CCC2C1(C=NC1CCCC1)C=Cc1ccccc12,sequence,match,,,,False,C1=CCC2(C=NC3CCCC3)c3ccccc3C=CC2C1,,,,,,
+0,3-endpoint,"c1ccccc1,C=CCCC(=O)Cl,C=CC=C,NC1CCCC1",?8,C1C=CCC2C1(C=NC1CCCC1)c1ccccc1C=C2,C1C=CCC2C1(C=NC1CCCC1)C=Cc1ccccc12,retro,not found,,,,True,no route within limits,,,,293,10,no route within limits

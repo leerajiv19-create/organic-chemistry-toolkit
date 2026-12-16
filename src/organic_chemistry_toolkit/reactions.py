@@ -1,3 +1,5 @@
+from functools import lru_cache
+from itertools import product as _cartesian_product
 from rdkit import Chem
 from rdkit.Chem import Descriptors
 from rdkit.Chem import Draw
@@ -125,7 +127,7 @@ def _retro_forward_check(precursors, reaction, target_key):
 
     if "stereochemistry_unspecified" in comparisons:
         return "stereochemistry_unspecified", [
-            "Connectivity matches; the forward model does not establish the requested configuration."
+            "Connectivity matches but the stereo detail differs. Compare specified configurations in the forward product and target."
         ]
     if errors:
         return "error", [f"Could not complete forward {reaction}: {'; '.join(dict.fromkeys(errors))}"]
@@ -336,13 +338,13 @@ _RETRO_TEMPLATES = [
     ("1,2-Dibromide from alkene", "[C:1](Br)[C:2]Br>>[C:1]=[C:2]", "bromination", "Addition"),
     (
         "(Z)-Alkene from alkyne (Lindlar)",
-        "[#6:1]/[C:2]=[C:3]\\[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
+        "[#6:1]/[C;!r3;!r4;!r5;!r6;!r7:2]=[C:3]\\[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
         "Lindlar reduction",
         "Reduction",
     ),
     (
         "(E)-Alkene from alkyne (dissolving metal)",
-        "[#6:1]/[C:2]=[C:3]/[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
+        "[#6:1]/[C;!r3;!r4;!r5;!r6;!r7:2]=[C:3]/[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
         "dissolving metal reduction",
         "Reduction",
     ),
@@ -367,11 +369,80 @@ _RETRO_TEMPLATES = [
         "aromatic nitro reduction",
         "Aromatic",
     ),
+    ("Diazonium ion from aniline", "[c:1][N+]#N>>[c:1]N", "aniline diazotization", "Aromatic"),
+    *[
+        (f"{group} from an aryl diazonium ion", f"[c:1]{pattern}>>[c:1][N+]#N", name, "Aromatic")
+        for group, pattern, name in (
+            ("Phenol", "[OH]", "diazonium hydrolysis"),
+            ("Fluoroarene", "F", "Balz-Schiemann reaction"),
+            ("Iodoarene", "I", "diazonium iodination"),
+            ("Bromoarene", "Br", "Sandmeyer bromination"),
+            ("Chloroarene", "Cl", "Sandmeyer chlorination"),
+            ("Aryl nitrile", "C#N", "Sandmeyer cyanation"),
+        )
+    ],
+    *[
+        (f"Arene before {name}", f"[c:1]{pattern}>>[cH:1]", name, "Aromatic")
+        for pattern, name in (
+            ("[CH3]", "Friedel-Crafts methylation"),
+            ("[CH2][CH3]", "Friedel-Crafts ethylation"),
+            ("[CH]([CH3])[CH3]", "Friedel-Crafts isopropylation"),
+            ("[CH]([CH3])[CH2][CH3]", "Friedel-Crafts sec-butylation"),
+            ("[CH]1[CH2][CH2][CH2][CH2]1", "Friedel-Crafts cyclopentylation"),
+            ("[CH]1[CH2][CH2][CH2][CH2][CH2]1", "Friedel-Crafts cyclohexylation"),
+            ("S(=O)(=O)[OH]", "aromatic sulfonation"),
+        )
+    ],
+    ("Aryl acid from a methyl group", "[c:1]C(=O)[OH]>>[c:1]C", "benzylic oxidation", "Oxidation"),
+    ("Aryl ether from phenol", "[c:1][O:2][CH3]>>[c:1][OH:2]", "phenol methylation", "Aromatic"),
+    (
+        "Aryl ketone from an arene and acyl chloride",
+        "[c:1]!@[C:2](=[O:3])[#6:4]>>[cH:1].[C:2](=[O:3])([#6:4])Cl",
+        "Friedel-Crafts acylation",
+        "C-C disconnection",
+    ),
     # Alkyl halides from alcohols
     ("Alkyl halide from alcohol", "[CX4:1][Cl]>>[C:1]O", "alcohol to chloride", "FGI"),
     ("Alkyl halide from alcohol", "[CX4:1][Br]>>[C:1]O", "alcohol to bromide", "FGI"),
     ("Alkyl halide from alcohol", "[CX4:1][I]>>[C:1]O", "alcohol to iodide", "FGI"),
 ]
+
+
+@lru_cache(maxsize=512)
+def _reverse_rule(smarts):
+    return rdChemReactions.ReactionFromSmarts(smarts)
+
+
+def _cycloaddition_geometries(target, mol):
+    """Vary only reconstructed pi bonds whose product centres are configured."""
+    atoms = {a.GetIntProp("old_mapno"): a for a in mol.GetAtoms() if a.HasProp("old_mapno")}
+    pairs = ((1, 2), (3, 4)) if 1 in atoms else ((5, 6),)
+    ends = (1, 4) if 1 in atoms else (5, 6)
+    if not all(i in atoms and target.GetAtomWithIdx(atoms[i].GetIntProp("react_atom_idx"))
+               .GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED for i in ends):
+        return
+    bonds = []
+    for i, j in pairs:
+        bond = mol.GetBondBetweenAtoms(atoms[i].GetIdx(), atoms[j].GetIdx())
+        if bond.IsInRing() or bond.GetBondType() != Chem.BondType.DOUBLE:
+            continue
+        a, b = bond.GetBeginAtom(), bond.GetEndAtom()
+        if min(a.GetDegree(), b.GetDegree()) < 2:
+            return
+        refs = [next(n.GetIdx() for n in x.GetNeighbors() if n.GetIdx() != y.GetIdx())
+                for x, y in ((a, b), (b, a))]
+        bonds.append((bond.GetIdx(), refs))
+    if not bonds:
+        return
+    for choices in _cartesian_product((Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ),
+                                      repeat=len(bonds)):
+        variant = Chem.Mol(mol)
+        for (idx, refs), geometry in zip(bonds, choices):
+            alkene = variant.GetBondWithIdx(idx)
+            alkene.SetStereoAtoms(*refs)
+            alkene.SetStereo(geometry)
+        Chem.SetDoubleBondNeighborDirections(variant)
+        yield Chem.MolToSmiles(variant)
 
 
 def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_details=False):
@@ -397,11 +468,16 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
     candidates = []
     seen = set()
     for order_idx, (description, smarts, forward_name, category) in enumerate(_RETRO_TEMPLATES):
-        rxn = rdChemReactions.ReactionFromSmarts(smarts)
+        rxn = _reverse_rule(smarts)
         if rxn is None:
             continue
         groups, _, capped = _syn_groups(rxn, [mol])
-        for key in sorted(groups):
+        keys = set(groups)
+        if forward_name == "Diels-Alder" and check_forward:
+            for key, precursors in groups.items():
+                options = [{s, *_cycloaddition_geometries(mol, p)} for s, p in zip(key, precursors)]
+                keys.update(tuple(sorted(pair)) for pair in _cartesian_product(*options))
+        for key in sorted(keys):
             dedup_key = (description, forward_name, key)
             if dedup_key in seen:
                 continue
@@ -411,6 +487,12 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
                 status, warnings = _retro_forward_check(
                     [Chem.MolFromSmiles(s) for s in key], forward_name, target_key
                 )
+                if forward_name == "Diels-Alder" and status == "connectivity_mismatch" and any(
+                    a.GetIsAromatic() and a.HasProp("old_mapno")
+                    for p in groups.get(key, ()) for a in p.GetAtoms()
+                ):
+                    warnings.append("This cut restores aromaticity. The ordinary Diels-Alder model "
+                                    "does not treat an aromatic bond as an isolated alkene.")
             forward_ok = {
                 "exact_match": True,
                 "blocked": False,

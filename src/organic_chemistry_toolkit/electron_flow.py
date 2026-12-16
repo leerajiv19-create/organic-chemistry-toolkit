@@ -10,6 +10,8 @@ from .mechanisms import draw_mechanism
 from .prediction import predict_reaction
 
 _donors = {
+    "NaBH4": "[B-]([H])([H])([H])[H].O",
+    "LiAlH4": "[Al-]([H])([H])([H])[H].O",
     "NaOH": "[OH-]",
     "NaOMe": "[O-]C",
     "NaOEt": "[O-]CC",
@@ -17,9 +19,17 @@ _donors = {
     "NaN3": "[N-]=[N+]=[N-]",
     "NaCN": "[C-]#N",
     "NaSH": "[SH-]",
+    "NaSMe": "[S-]C",
+    "NaSPh": "[S-]c1ccccc1",
     "NaOAc": "[O-]C(=O)C",
     "H2O": "O.O",
     "HBr": "[H]Br",
+    "HCl": "[H]Cl",
+    "HCl (thermodynamic)": "[H]Cl",
+    "HBr (thermodynamic)": "[H]Br",
+    "MeOH": "OC.OC",
+    "EtOH": "OCC.OCC",
+    "Br2": "BrBr",
     "H2O/H+": "[OH3+].O.O",
 }
 
@@ -70,12 +80,22 @@ def _path(m, key, row):
     state = Chem.CombineMols(m, Chem.MolFromSmiles(_donors[key], params))
     # Freeze implicit hydrogens, exposing only transferred ones in drawings.
     expose = []
+    if key in {"NaBH4", "LiAlH4"}:
+        expose.append(d + 5)
     if kind in ("E1", "E2"):
         expose.append(sites[1])
     if key == "H2O/H+":
         expose.extend([d, d + 1])
     if kind == "SN1" and key == "H2O":
         expose.append(d)
+    if key in {"MeOH", "EtOH"} or row.template.endswith("hydride shift capture"):
+        expose.append(d)
+    if row.template.endswith("hydride shift capture"):
+        expose.append(sites[2])
+    if row.template.endswith("epoxyalkene cyclization"):
+        expose.append(sites[10])
+    if row.template.endswith("bromoetherification"):
+        expose.append(sites[1])
     state = Chem.AddHs(state, onlyOnAtoms=expose) if expose else state
     for atom in state.GetAtoms():
         atom.SetNumExplicitHs(atom.GetTotalNumHs())
@@ -93,7 +113,21 @@ def _path(m, key, row):
         steps.append((title, state, moves, result))
         state = result
 
-    if kind in {"imine hydrolysis", "enamine hydrolysis"}:
+    if key in {"NaBH4", "LiAlH4"}:
+        if row.template == key + " aldehyde reduction":
+            carbon, oxygen = sites[1], sites[2]
+        elif row.template == key + " ketone reduction":
+            carbon, oxygen = sites[2], sites[3]
+        else:
+            raise ValueError("Hydride arrow replay covers aldehydes and ketones only.")
+        h = hydrogen(d)
+        step("Transfer hydride to the carbonyl carbon",
+             ((d, h), (h, carbon), 0.35), ((carbon, oxygen), oxygen, -0.35))
+        water = d + 5
+        h = hydrogen(water)
+        step("Protonate the alkoxide at workup",
+             (oxygen, (oxygen, h), 0.35), ((water, h), water, -0.35))
+    elif kind in {"imine hydrolysis", "enamine hydrolysis"}:
         h = hydrogen(d)
         if kind == "imine hydrolysis":
             carbon, nitrogen = sites[1], sites[2]
@@ -133,15 +167,61 @@ def _path(m, key, row):
         step("Water leaves; form a planar carbocation", ((a, oxygen), oxygen, -0.35))
         state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
         step("Bromide captures the carbocation", (d + 1, (d + 1, a), 0.35))
+    elif row.template.endswith("bromoetherification"):
+        oxygen, inner, outer = sites[1], sites[2], sites[7]
+        step("Form a bridged bromonium ion", ((inner, outer), (outer, d), 0.35),
+             ((d, d + 1), d + 1, -0.4), (d, (d, inner), 0.35))
+        step("Tethered oxygen opens the bromonium ring", (oxygen, (oxygen, inner), 0.35),
+             ((inner, d), d, -0.4))
+        h = hydrogen(oxygen)
+        step("Remove the oxonium proton", (d + 1, (d + 1, h), 0.35), ((oxygen, h), oxygen, -0.4))
+    elif row.template.endswith("epoxyalkene cyclization"):
+        o, c, a, b = sites[1], sites[2], sites[10], sites[11]
+        h = hydrogen(d)
+        step("Protonate the epoxide", (o, (o, h), 0.35), ((d, h), d, -0.4))
+        step("Alkene attacks as the epoxide opens", ((a, b), (a, c), 0.35), ((c, o), o, -0.4))
+        h = hydrogen(a)
+        step("Eliminate to restore the alkene", (d, (d, h), 0.35), ((a, h), (a, b), -0.4))
+    elif row.template.startswith("conjugated diene 1,4"):
+        a, b, c, e = (sites[i] for i in range(1, 5))
+        step("Protonate to form an allylic cation", ((a, b), (a, d), 0.35), ((d, d + 1), d + 1, -0.4))
+        step("Remote halide capture with pi bond shift", ((c, e), (b, c), 0.35),
+             (d + 1, (d + 1, e), -0.35))
+    elif row.template.endswith("hydride shift capture") or (key in {"MeOH", "EtOH"} and kind == "SN1"):
+        a = sites[1]
+        x = next(n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors() if n.GetAtomicNum() in (17, 35, 53))
+        step("Ionize the halide", ((a, x), x, -0.4))
+        state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        if row.template.endswith("hydride shift capture"):
+            donor = sites[2]
+            h = hydrogen(donor)
+            step("1,2 hydride shift to form a tertiary carbocation", ((donor, h), (a, h), 0.35))
+            a = donor
+            state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        if row.template.endswith("allylic transposition"):
+            step("Alternative allylic resonance contributor", ((sites[2], sites[3]), (a, sites[2]), 0.35))
+            a = sites[3]
+        step("Solvent captures the carbocation", (d, (d, a), 0.35))
+        base = d + {"H2O": 1, "MeOH": 2, "EtOH": 3}[key]
+        h = hydrogen(d)
+        step("Solvent deprotonates the oxonium ion", (base, (base, h), 0.35), ((d, h), d, -0.4))
     elif kind == "polar addition":
         a, b = sites[1], sites[2]
-        h, x = (d, d + 1) if key == "HBr" else (hydrogen(d), d)
+        if row.template == "alkene hydration with methyl shift":
+            a, b = b, a
+        acid = key.removesuffix(" (thermodynamic)")
+        h, x = (d, d + 1) if acid in {"HBr", "HCl"} else (hydrogen(d), d)
         step(
             "Protonate the alkene; form a planar carbocation", ((a, b), (b, h), 0.35), ((h, x), x, -0.4)
         )
-        if key == "HBr":
-            step("Bromide captures the carbocation", (x, (x, a), 0.35))
+        if acid in {"HBr", "HCl"}:
+            step("Bromide captures the carbocation" if acid == "HBr" else "Chloride captures the carbocation",
+                 (x, (x, a), 0.35))
         else:
+            if row.template == "alkene hydration with methyl shift":
+                step("1,2 methyl shift to a tertiary carbocation", ((sites[3], sites[4]), (a, sites[4]), 0.35))
+                a = sites[3]
+                state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
             step("Water attacks the carbocation", (d + 1, (d + 1, a), 0.35))
             h = hydrogen(d + 1)
             step(
@@ -190,15 +270,19 @@ def _path(m, key, row):
 
 
 def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True):
-    """Replay arrows for halide or sulfonate substitution/elimination, tertiary alcohol with HBr, polar addition and imine/enamine hydrolysis. Read paths separately; atom numbers start at zero. Counterions omitted."""
+    """Replay arrows for substitution, elimination, polar addition, selected shifts, cyclizations and hydrolyses. NaBH4 and LiAlH4 cover aldehydes and ketones. Br2 supports tethered bromoethers. Read paths separately; atom numbers start at zero."""
     m = molecule(substrate)
     report = predict_reaction(m, reagent, solvent, temperature)
     key = report["reagent"]
     if key not in _donors:
         raise ValueError("Supported reagents: " + ", ".join(_donors))
+    if key == "Br2" and not any(t.endswith("bromoetherification") for t in report["candidates"].template):
+        raise ValueError("Br2 arrow replay requires an alkenol forming a five- or six-membered ether.")
     notes = list(report["notes"])
+    if key in {"NaBH4", "LiAlH4"}:
+        notes.append("Formal single hydride transfer. Water represents later workup only; metal coordination and subsequent inorganic reactions omitted.")
     notes.append(
-        "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Rearrangements and facial selectivity are not modeled. Paths are formal possibilities, not evidence that unstable cations form."
+        "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
     )
     rows = []
     candidates = report["candidates"]

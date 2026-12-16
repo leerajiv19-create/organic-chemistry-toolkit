@@ -8,13 +8,95 @@ def stock(target, inventory, **kwargs):
     return plan_retrosynthesis(target, inventory, stock_only=True, show=False, **kwargs)
 
 
+def test_canonical_carbon_sources_and_new_connections():
+    step = stock("CC(O)CC", ["CC=O", "CC[Mg]Br"], max_steps=1)["steps"].iloc[0]
+    assert len(step.carbon_origins) == 4
+    assert set(step.carbon_origins.values()) == {(0, 0), (0, 1), (1, 0), (1, 1)}
+    (bond,) = step.new_cc_bonds
+    assert {step.carbon_origins[i] for i in bond} == {(0, 1), (1, 1)}
+    product = Chem.MolFromSmiles(step.forward_product)
+    assert product.GetBondBetweenAtoms(*bond)
+    reduction = stock("C/C=C/C", ["CC#CC"], max_steps=1)["steps"].iloc[0]
+    assert not reduction.new_cc_bonds
+
+
+def test_diazonium_route_and_inventory_budget():
+    target = "Fc1ccccc1"
+    assert not stock(target, ["c1ccccc1"], max_steps=3)["found"]
+    steps = stock(target, ["c1ccccc1"], max_steps=4)["steps"]
+    assert steps.reaction.tolist() == [
+        "aromatic nitration", "aromatic nitro reduction",
+        "aniline diazotization", "Balz-Schiemann reaction",
+    ]
+    assert steps.check.eq("exact_match").all()
+    assert not stock("Clc1cccc([N+]#N)c1", ["N#[N+]c1ccccc1"], max_steps=1)["found"]
+
+
+def test_ai_review_requires_matching_precursors_and_target():
+    from organic_chemistry_toolkit._retro_extras import _review_routes
+
+    target = "CCOC(C)=O"
+    routes = [[(target, ["CCO", "CC(O)=O"])], [(target, ["CO", "CCC(=O)O"])]]
+    assert _review_routes(routes, target, 2).exact_replay.tolist() == ["esterification", "unverified"]
+    with pytest.raises(ValueError, match="requested target"):
+        _review_routes(routes, "CCO", 1)
+
+
+def test_ai_forward_only_bridge_is_not_stock(monkeypatch):
+    from organic_chemistry_toolkit import _retro_extras as ai
+
+    def proposals(target, count):
+        return ai._review_routes([[(target, ["C=C"])], [(target, ["CO"])]], target, count)
+
+    monkeypatch.setattr(ai, "_ai_routes", proposals)
+    settings = dict(ai_assist=True, max_steps=1, forward_depth=0, carbon_stock=True)
+    result = stock("CC", ["C=C"], **settings)
+    assert result["ai_review"].all_steps_replayed.tolist() == [True, False]
+    assert result["steps"].iloc[0].ai_supported
+    assert result["routes"].iloc[0].ai_supported_steps == 1
+    assert not stock("CC", ["CO"], **settings)["found"]
+    assert not stock("CC", ["C=C"], max_steps=1, forward_depth=0)["found"]
+
+
+def test_ai_replay_traces_donor_and_rejects_wrong_stereo():
+    from organic_chemistry_toolkit._retro_extras import _review_routes
+
+    target = "CC(=O)Oc1ccccc1C(=O)O"
+    inventory = ["CC(=O)OC(C)=O", "O=C(O)c1ccccc1O"]
+    review = _review_routes([[(target, inventory)]], target, 1)
+    assert review.iloc[0].exact_replay == "phenol acylation with anhydride"
+    result = stock(target, inventory, max_steps=1, carbon_stock=True)
+    assert {ref[1] for ref in result["steps"].iloc[0].route_origins.values()} == set(inventory)
+    chiral = "CC[C@H](C)O"
+    assert not _review_routes([[(chiral, ["CCC(C)=O"])]], chiral, 1).iloc[0].all_steps_replayed
+
+
+def test_ai_unavailable_still_runs_local_search(monkeypatch):
+    from organic_chemistry_toolkit import _retro_extras as ai
+
+    def offline(*args):
+        raise FileNotFoundError("Missing local models")
+
+    monkeypatch.setattr(ai, "_ai_routes", offline)
+    result = stock("CC=O", ["CCO"], ai_assist=True, max_steps=1)
+    assert result["found"] and result["ai_review"].empty
+    assert any("unavailable" in note for note in result["notes"])
+
+
 def test_two_branches_and_budget():
     inventory = ["CCBr", "CC#N"]
     assert not stock("CCOC(C)=O", inventory, max_steps=2)["found"]
-    assert not stock("CCOC(C)=O", ["CCBr"])["found"]
+    assert not stock("CCOC(C)=O", ["CCBr"], max_steps=2)["found"]
+    # The new Jones inverse allows ethanol to supply both branches in three steps.
+    shared = stock("CCOC(C)=O", ["CCBr"])["steps"].query("route == 1")
+    assert shared.reaction.tolist() == [
+        "halide to alcohol", "Jones primary alcohol oxidation", "esterification"
+    ]
     result = stock("CCOC(C)=O", inventory)
     assert result["status"] == "stock matched"
-    steps = result["steps"]
+    branch = result["steps"].query("reaction == 'halide to alcohol'").route
+    other = result["steps"].query("reaction == 'nitrile hydrolysis'").route
+    steps = result["steps"][result["steps"].route.isin(set(branch) & set(other))]
     assert set(steps.reaction) == {"halide to alcohol", "nitrile hydrolysis", "esterification"}
     available = set(inventory)
     for row in steps.itertuples():

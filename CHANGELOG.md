@@ -1,5 +1,25 @@
 # Changes
 
+## 1.5.8
+
+- Launch the installed drawing editor automatically from the local notebook kernel, using a shared loopback port. No separate terminal command is needed.
+- Optionally feed exact AI step replays into regular inventory-aware search. Explain route rankings and competing outcomes, and trace explicit phenol acyl donors.
+
+- Add **Draw & name** with a session collection, Molfile download and transfers to synthesis, retrosynthesis, prediction and puzzles. `structure_name` matches offline structures and optionally checks PubChem records against the full isomeric structure.
+
+- Solve linear synthesis puzzles with missing reagents, intermediates, products or candidate starting structures. Compare alternatives and follow each answer in the dashboard.
+
+- Compare carbon skeletons and first-step cuts against stock. Trace carbon sources across convergent routes and optionally require all final carbons to come from stock.
+- Expand the teaching library to 383 forward templates, 196 reverse rules and 85 reagent profiles. Add cycloalkylation and support elimination on isolated cyclopentanes with two beta methylene sites.
+- Model one-position migration of terminal alkenes with unranked E/Z candidates. Show possible geometries for simple acyclic eliminations separately from regioselectivity and exact product predictions.
+- Screen organometallic partners for acidic sites and internal electrophiles. Withhold selected single-site lithium aluminium hydride predictions when another group could also be reduced.
+- Add [original practice checks](benchmarks/transfer/README.md) and replay every displayed strict Chemistry Steps route from its starting inventory.
+- Recover E/Z proposals for both diene and dienophile from specified cycloadducts and check them together by forward replay. Explain rejected cuts that restore aromaticity. Optionally review extra final stereochemistry separately from strict matches. Flag competing reactions during nitration and annulation.
+- Add guided, A* and breadth search orders, bounded forward expansion from stock, a shared 20-step ceiling and explicit budget reporting. Include a protected ester reduction pathway and flag selected compatibility concerns.
+- Add the [retrosynthesis notebook](examples/Retrosynthesis.ipynb), [PDF guide](Organic_Chemistry_Toolkit_V1.5.8_Guide.pdf) and optional local Ketcher and AiZynthFinder integrations. AI suggestions use a separate inventory and show exact toolkit replays where available.
+- Extend spectral searches, estimate isotope fragments, compare acidities and replay selected hydride reductions, rearrangements and cyclizations.
+- Add CHMB41, CHMB42 and [textbook validation](benchmarks/textbooks/README.md). The paired textbook checks improved from 163 to 181 matches out of 185; the separate extension matched 37/41.
+
 ## 1.5.0
 
 - Expand the catalog from 243 to 280 forward templates and from 31 to 34 reagent profiles. Add Gilman acylation, radical halogenation profiles, nitrile additions, explicit Grignard double addition, sulfonate displacement, acyl derivatives and protecting-group transformations.

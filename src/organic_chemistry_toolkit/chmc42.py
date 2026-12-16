@@ -837,6 +837,7 @@ _course_topics = {
     ),
     "28 · Retrosynthesis and route analysis": (
         "plan_retrosynthesis",
+        "solve_synthesis_puzzle",
         "sequence_review",
         "retrosynthesis",
         "retrosynthesis_tree",

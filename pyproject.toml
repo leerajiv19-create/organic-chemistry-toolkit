@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "organic-chemistry-toolkit"
-version = "1.5.0"
+version = "1.5.8"
 description = "Organic synthesis planning, stereochemistry, spectroscopy and lab calculations with an interactive Jupyter dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dashboard = ["ipywidgets>=8", "py3Dmol>=2", "nbformat>=5", "nbconvert>=7", "ipykernel>=6"]
+dashboard = ["ipywidgets>=8", "anywidget>=0.11", "py3Dmol>=2", "nbformat>=5", "nbconvert>=7", "ipykernel>=6"]
 quantum = ["pyscf>=2.15", "py3Dmol>=2"]
 all = ["organic-chemistry-toolkit[dashboard,quantum]"]
 dev = ["organic-chemistry-toolkit[dashboard]", "pytest>=8", "build>=1", "twine>=6", "nbclient>=0.10"]
@@ -39,7 +39,7 @@ line-length = 105
 
 [project.urls]
 Homepage = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
-Documentation = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.5.0_Guide.pdf"
+Documentation = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.5.8_Guide.pdf"
 Repository = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
 Issues = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/issues"
 

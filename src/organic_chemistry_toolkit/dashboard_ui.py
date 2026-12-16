@@ -244,6 +244,7 @@ def _tool_input(key, raw, shared, default):
         "first",
         "product",
         "smiles",
+        "structure",
         "substrate",
         "formula",
     ):
@@ -306,7 +307,7 @@ def _show_tool_value(name, value):
                 pd.DataFrame.from_dict(value, orient="index").rename_axis("reaction").reset_index()
             )
         )
-    elif isinstance(value, dict) and any(isinstance(x, pd.DataFrame) for x in value.values()):
+    elif isinstance(value, dict) and (name == "aromaticity" or any(isinstance(x, pd.DataFrame) for x in value.values())):
         for key, part in value.items():
             print(key)
             _show_tool_value(name, part)
@@ -490,6 +491,7 @@ def dashboard(tab="Molecules"):
         save.on_click(export)
         frame = w.VBox([note(hint), *controls, line(run, reset, save), status, link, result])
         frame.run_button = run
+        frame.clear_previous = clear_previous
         return frame
 
     def analysis(title, hint, default, actions):
@@ -551,6 +553,8 @@ def dashboard(tab="Molecules"):
         first = text("Starting material", "CC(O)CC")
         second = text("Second reactant", "CCO")
         goal = text("Target", "CCC(C)=O")
+        shared["synthesis_fields"] = {"Starting material": first, "Second reactant": second, "Target": goal}
+        shared["synthesis_mode"] = mode
         category = select(
             "Category", ["All"] + sorted({d["category"] for d in reaction_registry.values()})
         )
@@ -1135,21 +1139,65 @@ def dashboard(tab="Molecules"):
 
     def retro():
         target = text("Target", "CCOC(C)=O")
-        kind = select("Reverse search", ["Precursor tree", "One step", "Compare routes"])
+        ai = "AI proposals · ZINC stock"
+        skeletons = "Skeletons and cuts"
+        modes = ["Precursor tree", "One step", "Compare routes", skeletons]
+        if (Path.home() / ".octk/aizynthfinder/config.yml").is_file():
+            modes.append(ai)
+        kind = select("Reverse search", modes)
+        editor = w.VBox()
+        if (Path.home() / "ketcher-dev/dist/index.html").is_file():
+            draw = button("Draw target", "pencil")
+
+            def toggle_editor(_):
+                from ._retro_extras import _drawing
+
+                if len(editor.children) > 1:
+                    editor.children = (draw,)
+                    draw.description = "Draw target"
+                    return
+                try:
+                    view = _drawing(target)
+                except ImportError:
+                    view = w.HTML("Install anywidget in this kernel to draw targets.")
+                except OSError as exc:
+                    view = note("Could not start the editor: " + escape(str(exc)))
+                editor.children = (draw, view)
+                draw.description = "Close drawing"
+
+            draw.on_click(toggle_editor)
+            editor.children = (draw,)
         depth = field(w.IntSlider, "Depth", min=1, max=4, value=2)
         limit = field(w.IntSlider, "Node limit", min=5, max=100, value=30, step=5)
         stock = text("In stock · separate with ;", "CCO")
+        shared["retro_fields"] = (target, stock, kind)
         verify = check("Check forward reactions", True)
         strict = check("Require exact stereo", True)
+        variants = check("Allow extra final stereo", False)
+        variants.tooltip = "Allow a more specific final stereoisomer, never a conflicting configuration. Keep Require exact stereo on for strict intermediates."
         protect = check("Try protection", True)
         only = check("Only from stock", False)
+        carbon = check("Trace all target carbon to stock", False)
+        assist = check("Use local AI suggestions · exact replay required")
+        method = select("Search order", ["guided", "astar", "breadth"])
+        ahead = field(w.IntSlider, "Forward levels", min=0, max=2, value=1)
+        strategy = line(method, ahead, carbon, assist)
         count = field(w.IntSlider, "Routes to show", min=1, max=15, value=5)
         drawings = check("Draw routes", True)
         presets = {
             "Ester from two branches": ("CCOC(C)=O", "CCBr; CC#N", 3),
+            "Trace a carbon bond": ("CC(O)CC", "CC=O; CCBr", 2),
+            "Meet at a primary alcohol": ("CCC=O", "CCCOC(C)=O", 2),
+            "Protect during ester reduction": ("OCCC=O", "CCOC(=O)CC=O", 3),
             "Protect an alcohol": ("CC(O)CCO", "O=CCCO; C[Mg]Br", 3),
             "Protect an aldehyde": ("CC(O)CC=O", "CC(=O)CC=O", 3),
             "Check E/Z geometry": ("C/C=C/C", "CC#CC", 1),
+            "Move a terminal double bond": ("C/C=C/CC", "C=CCCC", 1),
+            "Recover dienophile geometry": ("C[C@H]1CC=CC[C@@H]1C", "C=CC=C; C/C=C/C", 1),
+            "Recover both alkene partners": (
+                "C[C@@H]1[C@@H](C)[C@@H](C)C=C[C@H]1C", "C/C=C/C=C/C; C/C=C/C", 1
+            ),
+            "Close a ring from a diol": ("CC1(C)CCC(C)(C)c2ccccc21", "c1ccccc1; CC(C)(O)CCC(C)(C)O", 1),
             "Compare ester routes": ("CCOC(C)=O", "CC(=O)O; CCO; CCC(C)=O", 1),
         }
         preset = select("Example", list(presets))
@@ -1158,24 +1206,58 @@ def dashboard(tab="Molecules"):
         def load_example(_):
             target.value, stock.value, depth.value = presets[preset.value]
             only.value = strict.value = protect.value = drawings.value = True
+            method.value, ahead.value, carbon.value = "guided", 1, False
+            variants.value = assist.value = False
+            if preset.value in ("Recover dienophile geometry", "Recover both alkene partners"):
+                ahead.value = 0
 
         load.on_click(load_example)
         examples = line(preset, load)
-        switches = line(strict, protect, only, drawings)
+        switches = line(strict, variants, protect, only, drawings)
 
         def calculate():
             name = compound(target)
             print("Target:", name)
             display(Draw.MolToImage(molecule(name), size=(300, 180)))
+            if kind.value == skeletons:
+                value = plan_retrosynthesis(
+                    name, [s.strip() for s in stock.value.split(";") if s.strip()],
+                    max_steps=1, protection=False, show=False,
+                )
+                shared["result"] = ui.last_result = value
+                indexed = Chem.MolFromSmiles(value["target"])
+                for atom in indexed.GetAtoms():
+                    atom.SetProp("atomNote", str(atom.GetIdx()))
+                display(Draw.MolToImage(indexed, size=(420, 230)))
+                display(value["skeletons"])
+                print("Carbon graphs ignore bond order and heteroatoms. Only exact structures count as stock.")
+                print("Cuts use zero-based forward product indices. Check stereo before using a proposal.")
+                display(value["disconnections"])
+                return f"{len(value['disconnections'])} one-step proposals"
+            if kind.value == ai:
+                from ._retro_extras import _ai_routes
+
+                value = _ai_routes(Chem.MolToSmiles(molecule(name)), count.value)
+                shared["result"] = ui.last_result = value
+                if value.empty:
+                    return "No ZINC-complete proposal returned within the search budget."
+                display(value)
+                return "AI proposals · unverified steps lack an exact toolkit replay. ZINC is a stock snapshot."
             if kind.value == "Compare routes":
                 value = plan_retrosynthesis(
                     name, [v.strip() for v in stock.value.split(";") if v.strip()],
                     depth.value, limit.value, count.value, strict_stereo=strict.value,
                     protection=protect.value, stock_only=only.value, show=drawings.value,
+                    search=method.value, forward_depth=ahead.value, carbon_stock=carbon.value,
+                    ai_assist=assist.value,
+                    allow_target_variants=variants.value,
                 )
                 shared["result"] = ui.last_result = value
                 _show_tool_value("plan_retrosynthesis", value)
-                return f"{value['status']} · {value['found']} routes · {value['expanded']} structures expanded"
+                suffix = " · budget reached" if value["limited"] else ""
+                return (f"{value['status']} · {value['found']} routes · "
+                        f"{value['forward_expanded']} forward / {value['reverse_expanded']} reverse "
+                        f"expansions · {value['meetings']} intersections{suffix}")
             if kind.value == "One step":
                 options = retrosynthesis(name, check_forward=verify.value, return_details=True)
                 if options:
@@ -1199,22 +1281,34 @@ def dashboard(tab="Molecules"):
 
         def show_settings():
             compare = kind.value == "Compare routes"
-            for control in (stock, depth, limit):
-                visible(control, kind.value != "One step")
-            for control in (examples, switches, count):
+            visible(stock, kind.value not in ("One step", ai))
+            for control in (depth, limit):
+                visible(control, kind.value not in ("One step", ai, skeletons))
+            for control in (examples, switches, strategy):
                 visible(control, compare)
-            visible(verify, not compare)
+            visible(count, compare or kind.value == ai)
+            visible(verify, not compare and kind.value not in (ai, skeletons))
+            depth.max = 20 if compare else 4
+            limit.max = 500 if compare else 100
             depth.description = "Total steps" if compare else "Depth"
-            frame.run_button.description = "Compare routes" if compare else "Build tree"
+            frame.run_button.description = {
+                ai: "AI search", "Compare routes": "Compare routes", skeletons: "Analyse cuts"
+            }.get(kind.value, "Build tree")
 
         frame = panel(
             "Retrosynthesis",
-            "Choose <b>Compare routes</b> for ranked, forward-checked plans. Separate stock with semicolons. Expand the triangles for structures. Each coupling needs both inputs.",
-            [kind, examples, target, stock, depth, limit, count, switches, verify],
+            "Choose <b>Skeletons and cuts</b> to compare carbon graphs, or <b>Compare routes</b> for forward-checked plans. Separate stock with semicolons. Carbon tracing requires stock. Set forward levels to 0 for reverse search alone.",
+            [kind, examples, target, editor, stock, depth, limit, count, switches, strategy, verify],
             calculate,
             "Build tree",
         )
         listen(kind, show_settings)
+        def require_stock():
+            if carbon.value:
+                only.value = True
+            only.disabled = carbon.value
+
+        listen(carbon, require_stock)
         show_settings()
         return frame
 
@@ -1472,6 +1566,7 @@ def dashboard(tab="Molecules"):
     def directory(course_mode=False):
         chapter = select("Course topic", list(_course_topics))
         options = {
+            ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth"],
             ("predict_reaction","reagent"):list(_profiles),
             ("generate_mechanism", "reagent"): list(_donors),
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
@@ -1544,6 +1639,8 @@ def dashboard(tab="Molecules"):
                 + "</pre></details>"
             )
             hints = []
+            if name == "solve_synthesis_puzzle":
+                hints.append("Use '?' for a blank. Try ['CC=O', 'CCO'] with ['?'] and choices ['NaBH4', 'LiAlH4']. Clear choices with [] to search reagent profiles.")
             if name == "plan_retrosynthesis":
                 hints.append("Enter inventory as a list, e.g. ['CC=O', 'CCO'], or [] to suggest starting materials. For guided examples use Retro → Compare routes.")
             if "G" in values or "graph" in values:
@@ -1596,7 +1693,7 @@ def dashboard(tab="Molecules"):
                     "Use the brackets and quotes shown in the editable examples. A blank optional field uses the function default."
                 )
             if name == "solve_spectra":
-                hints.append("Enter (ppm, splitting, H count) triples, carbon ppm and IR wavenumbers. Clear unused lists. Optional candidates: ['CCO', 'COC'] for C2H6O.")
+                hints.append("Enter (ppm, splitting, H count) triples, carbon ppm and IR cm⁻¹. Clear unused lists. Try C8H10O with [(7.2,'m',5),(4.15,'exchange',1),(3.7,'t',2),(2.7,'t',2)]. Check scope for the assumed ring system.")
             if name in ("predict_reaction", "generate_mechanism"):
                 hints.append(
                     "Changing reagent loads a matching example. Then edit the substrate, solvent and temperature (°C)."
@@ -1635,6 +1732,8 @@ def dashboard(tab="Molecules"):
                 def load_reagent():
                     key = editors["reagent"].value
                     editors["substrate"].value = _profiles[key].example
+                    if name == "generate_mechanism" and key == "Br2":
+                        editors["substrate"].value = "OCCCC=C"
                     if "second" in editors:
                         editors["second"].value = _partners.get(key, "")
                     editors["temperature"].value = ""
@@ -1714,6 +1813,15 @@ def dashboard(tab="Molecules"):
                 shared["graph"] = args["G"]
                 shared["path"] = value
             _show_tool_value(name, value)
+            if name == "solve_synthesis_puzzle":
+                for answer in value["answers"].head(3).itertuples():
+                    print(f"Answer {answer.answer} · main chain")
+                    display(Draw.MolsToGridImage(
+                        [Chem.MolFromSmiles(s) for s in answer.structures],
+                        legends=["Start", *[f"{i}. {op}" for i, op in enumerate(answer.reagents, 1)]],
+                        molsPerRow=min(4, len(answer.structures)),
+                    ))
+                return f"{value['status']} · {value['checks']} checks"
             if name == "course_checks":
                 return f"{value.passed.sum()} / {len(value)} checks passed · practice only"
             if name == "plan_synthesis":
@@ -1740,6 +1848,7 @@ def dashboard(tab="Molecules"):
                 search.value = ""
                 topic.value = "All"
             tool.value = name
+            return editors
 
         shared["choose_function"] = choose_function
         form = panel(
@@ -1750,6 +1859,145 @@ def dashboard(tab="Molecules"):
             "Run tool",
         )
         return w.VBox([form, line(examples, clear), table])
+
+    def workspace():
+        import ast
+        import base64
+        from .naming import structure_name, _structure_mol
+        from .planning import _syn_key
+
+        active = text("Active SMILES", "CC(=O)Oc1ccccc1C(=O)O")
+        online = check("Try PubChem if unknown (sends InChIKey)")
+        preview = w.HTML()
+        message = w.HTML()
+        canvas = note("Paste SMILES below. To draw, build the local Ketcher editor and install anywidget.")
+        load = button("Load into editor", "pencil")
+        load.disabled = True
+        if (Path.home() / "ketcher-dev/dist/index.html").is_file():
+            try:
+                from ._retro_extras import _drawing
+                canvas = _drawing(active)
+                load.disabled = False
+            except ImportError:
+                canvas = note("Install anywidget in this kernel to draw, or paste SMILES below.")
+            except OSError as exc:
+                canvas = note("Could not start the editor: " + escape(str(exc)))
+
+        saved = select("Saved structures", [])
+        keep = button("Save structure", "plus")
+        recall = button("Recall", "undo")
+        remove = button("Remove", "trash")
+        destination = select("Send to", [
+            "Retrosynthesis · Target", "Retrosynthesis · Add to stock",
+            "Synthesis · Starting material", "Synthesis · Second reactant", "Synthesis · Target",
+            "Prediction · Substrate", "Prediction · Partner", "Puzzle · Structure",
+        ])
+        position = field(w.BoundedIntText, "Puzzle position (start = 1)", min=1, max=21, value=1)
+        send = button("Send structure", "arrow-right", True)
+
+        def refresh():
+            message.value = ""
+            preview.value = ""
+            try:
+                mol = _structure_mol(active.value.strip())
+            except ValueError:
+                preview.value = "Enter a complete structure."
+                return
+            image = Draw.MolsToGridImage([mol], molsPerRow=1, subImgSize=(300, 165), useSVG=True)
+            svg = getattr(image, "data", image)
+            block = base64.b64encode(Chem.MolToMolBlock(mol).encode()).decode()
+            preview.value = (
+                svg[svg.index("<svg"):] + f'<br><a download="structure.mol" '
+                f'href="data:chemical/x-mdl-molfile;base64,{block}">Download active structure (.mol)</a>'
+            )
+
+        def edit(action):
+            try:
+                s = _syn_key(_structure_mol(active.value.strip()))
+                if action is keep:
+                    saved.options = list(dict.fromkeys([*saved.options, s]))
+                    saved.value = s
+                    message.value = "Saved in this dashboard."
+                elif action is load:
+                    canvas.smiles = s
+                    canvas.load_id += 1
+                elif action is send:
+                    tab_name, role = destination.value.split(" · ")
+                    if tab_name == "Synthesis":
+                        tabs.selected_index = names.index(tab_name)
+                        mode = shared["synthesis_mode"]
+                        if role == "Target":
+                            mode.value = "Plan a route"
+                        elif role == "Second reactant":
+                            mode.value = "Coupling"
+                        elif shared["synthesis_fields"][role].layout.display == "none":
+                            mode.value = "Single reaction"
+                        shared["synthesis_fields"][role].value = s
+                    elif tab_name == "Retrosynthesis":
+                        tabs.selected_index = names.index(tab_name)
+                        target, stock, kind = shared["retro_fields"]
+                        kind.value = "Compare routes"
+                        if role == "Target":
+                            target.value = s
+                        else:
+                            items = [v.strip() for v in stock.value.split(";") if v.strip()]
+                            stock.value = "; ".join(dict.fromkeys([*items, s]))
+                    else:
+                        tabs.selected_index = names.index("Tool index")
+                        if tab_name == "Prediction":
+                            controls = shared["choose_function"]("predict_reaction")
+                            if role == "Partner" and controls["reagent"].value not in _partners:
+                                raise ValueError("Choose a two-input reagent such as Grignard in Predict reaction first.")
+                            controls["substrate" if role == "Substrate" else "second"].value = s
+                        else:
+                            controls = shared["choose_function"]("solve_synthesis_puzzle")
+                            entries = ast.literal_eval(controls["structures"].value)
+                            if not isinstance(entries, (list, tuple)) or position.value > len(entries):
+                                raise ValueError("Choose an existing puzzle position. Edit the puzzle list first.")
+                            entries = list(entries)
+                            entries[position.value - 1] = s
+                            controls["structures"].value = repr(entries)
+                    message.value = "Sent to " + escape(destination.value)
+            except (ValueError, SyntaxError) as exc:
+                tabs.selected_index = names.index("Workspace")
+                message.value = escape(str(exc))
+
+        def restore_saved(_):
+            if saved.value:
+                active.value = saved.value
+                if not load.disabled:
+                    edit(load)
+
+        def identify():
+            info = structure_name(active.value.strip(), online=online.value)
+            shared["result"] = ui.last_result = info
+            print("Systematic name:", info["name"] or "No verified name")
+            if info["title"]:
+                print("Also known as:", info["title"])
+            print(info["formula"], "·", info["molar_mass"], "g/mol ·", info["smiles"])
+            if info["cid"]:
+                print("https://pubchem.ncbi.nlm.nih.gov/compound/" + str(info["cid"]))
+            return info["source"] or info["status"]
+
+        for control in (load, keep, send):
+            control.on_click(edit)
+        recall.on_click(restore_saved)
+        remove.on_click(lambda _: setattr(saved, "options", [v for v in saved.options if v != saved.value]))
+        listen(destination, lambda: visible(position, destination.value.startswith("Puzzle")))
+        visible(position, False)
+        listen(active, refresh)
+        refresh()
+        frame = panel(
+            "Workspace",
+            "Draw, then click <b>Use drawing</b> to update the active structure. "
+            "Naming and transfers use the preview below. The local editor starts automatically.",
+            [canvas, line(active, load), preview, line(saved, keep, recall, remove),
+             line(destination, position, send), message, online],
+            identify, "Name structure",
+        )
+        listen(active, frame.clear_previous)
+        listen(online, frame.clear_previous)
+        return frame
 
     factories = {
         "Molecules": molecules,
@@ -1762,6 +2010,7 @@ def dashboard(tab="Molecules"):
         "Practice": practice,
         "Tool index": directory,
         "CHMC42": lambda: directory(True),
+        "Workspace": workspace,
     }
     names = list(factories)
     short = [
@@ -1775,6 +2024,7 @@ def dashboard(tab="Molecules"):
         "Practice",
         "Index",
         "CHMC42",
+        "Draw",
     ]
     aliases = {label.casefold(): i for labels in (names, short) for i, label in enumerate(labels)}
     aliases.update({"network": 1, "reaction network": 1, "tools": 8, "all tools": 8})
@@ -1816,8 +2066,12 @@ def dashboard(tab="Molecules"):
         control.on_click(jump)
         return control
 
+    workspace_button = button("Draw & name", "pencil", True)
+    workspace_button.on_click(lambda _: setattr(tabs, "selected_index", names.index("Workspace")))
     shortcuts = line(
+        workspace_button,
         shortcut("Plan routes", "sitemap", "plan_retrosynthesis"),
+        shortcut("Solve puzzle", "puzzle-piece", "solve_synthesis_puzzle"),
         shortcut("Predict reaction", "flask", "predict_reaction"),
         shortcut("Generate mechanism", "exchange", "generate_mechanism"),
         shortcut("Solve spectra", "line-chart", "solve_spectra"),

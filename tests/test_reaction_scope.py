@@ -10,6 +10,85 @@ def canonical(s):
     return Chem.MolToSmiles(Chem.MolFromSmiles(s))
 
 
+def test_double_bond_migration_preserves_remote_stereo_and_has_no_preference():
+    rx = "terminal alkene isomerization"
+    r = octk.reaction_outcomes("C=CC[C@H](F)C", rx)
+    assert set(r["outcomes"]) == {(canonical(s),) for s in ("C/C=C/[C@H](F)C", r"C/C=C\[C@H](F)C")}
+    assert not r["major_outcomes"]
+    assert octk.reaction_outcomes("C=CCCC", rx, max_outcomes=1)["hit_match_cap"]
+    for s in ("C=CC", "C=CC1CCCC1", "CC=CCC"):
+        assert not octk.reaction_outcomes(s, rx)["outcomes"]
+
+
+def test_migration_replays_both_geometries_from_stock_with_carbon_traces():
+    for target in ("C/C=C/CC", r"C/C=C\CC"):
+        r = octk.plan_retrosynthesis(target, ["C=CCCC"], max_steps=1, forward_depth=0,
+                                    carbon_stock=True, show=False)
+        assert r["status"] == "stock matched"
+        step = r["steps"].iloc[0]
+        assert step.forward_product == canonical(target) and step.alternatives == 1
+        assert step.selectivity == "unranked" and not step.new_cc_bonds
+        assert len(step.route_origins) == 5
+
+
+def test_elimination_drawings_do_not_change_rank_or_assert_a_geometry():
+    r = octk.predict_reaction("CC(Br)CC", "NaOEt", temperature=80)
+    assert r["favored"] == ("CC=CC",)
+    for row in r["candidates"].itertuples():
+        if row.products == ("CC=CC",):
+            assert set(row.geometry_options) == {"C/C=C/C", r"C/C=C\C"}
+        else:
+            assert not row.geometry_options
+    for s in ("OC1CCCCC1", "CC(O)C", "CC(O)C(C)C"):
+        result = octk.reaction_outcomes(s, "alcohol dehydration")
+        assert result["outcomes"] and not any(row["geometry_options"] for row in result["ranked_outcomes"])
+
+
+@pytest.mark.parametrize("reagent,partner", [("Grignard", "CC[Mg]Cl"), ("RLi", "CC[Li]")])
+def test_organometallic_proton_sources_and_control(reagent, partner):
+    for s in ("C#CCCC=O", "O=CCCC(=O)NC", "O=Cc1cc[nH]c1", "O=CCCNS(=O)(=O)C"):
+        assert octk.predict_reaction(s, reagent, second=partner)["candidates"].empty
+    # Moving the triple bond away from the terminus removes the acidic H.
+    result = octk.predict_reaction("CC#CCC=O", reagent, second=partner)
+    assert result["candidates"].products.tolist() == [(canonical("CC#CCC(O)CC"),)]
+
+
+def test_donor_screen_is_local_to_the_reagent():
+    bad = octk.compatibility_report("CCC=O", "Grignard addition", "O=CCC[Mg]Br")
+    assert bad["blocked"] and not bad["outcomes"]
+    assert any("Input 2" in reason and "electrophile" in reason for reason in bad["blocked_reasons"])
+    good = octk.compatibility_report("CCC=O", "Grignard addition", "C#C[Mg]Br")
+    assert not good["blocked"] and good["outcomes"] == [(canonical("CCC(O)C#C"),)]
+
+
+def test_no_single_site_lah_shortcut_in_a_keto_ester():
+    s = "CC(=O)CCC(=O)OCC"
+    assert octk.predict_reaction(s, "LiAlH4")["candidates"].empty
+    assert octk.predict_reaction(s, "NaBH4")["candidates"].products.tolist() == [
+        (canonical("CC(O)CCC(=O)OCC"),)
+    ]
+
+
+def test_five_membered_ring_elimination_is_limited_to_flexible_beta_sites():
+    for s, expected in [("BrC1CCCC1", "C1=CCCC1"), ("ClC1(c2ccccc2)CCCC1", "c1ccccc1C1=CCCC1")]:
+        r = octk.predict_reaction(s, "KOtBu", temperature=80)
+        assert r["candidates"].products.tolist() == [(canonical(expected),)]
+        assert any("five-membered" in note for note in r["notes"])
+    for s in ["CC1(Br)CCCC1", "BrC1C(C)CCC1", "BrC1CC2CCCC2C1"]:
+        assert octk.predict_reaction(s, "KOtBu", temperature=80)["candidates"].empty
+
+
+@pytest.mark.parametrize("ring", ["C1CCCC1", "C1CCCCC1"])
+def test_cycloalkyl_donor_requires_activation_and_is_not_stock_carbon(ring):
+    target = "c1ccccc1" + ring
+    options = dict(inventory=["c1ccccc1"], stock_only=True, max_steps=1, show=False)
+    r = octk.plan_retrosynthesis(target, **options)
+    reaction = r["steps"].iloc[0].reaction
+    assert reaction.startswith("Friedel-Crafts cyclo")
+    assert octk.reaction_outcomes("O=[N+]([O-])c1ccccc1", reaction)["blocked"]
+    assert not octk.plan_retrosynthesis(target, carbon_stock=True, **options)["found"]
+
+
 @pytest.mark.parametrize("chain", ["CCC", "CCCC"])
 def test_ring_opening_and_backside_closure(chain):
     cis = f"O[C@@H]1{chain}[C@@H]1Cl"

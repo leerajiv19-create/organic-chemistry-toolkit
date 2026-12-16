@@ -335,11 +335,35 @@ def hybridization(name):
     return Draw.MolToImage(mol, size=(500, 400))
 
 
-def aromaticity(name):
-    """Highlight aromatic atoms in the 2D molecular drawing."""
+def aromaticity(name, *, return_details=False):
+    """Highlight RDKit aromatic atoms. Request details for simple monocyclic carbon ring teaching cases."""
     mol = molecule(name)
     atoms = [atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIsAromatic()]
-    return Draw.MolToImage(mol, highlightAtoms=atoms, size=(500, 400))
+    image = Draw.MolToImage(mol, highlightAtoms=atoms, size=(500, 400))
+    if not return_details:
+        return image
+    rings = mol.GetRingInfo().AtomRings()
+    label, reason = "unresolved", "Check conjugation and geometry; highlighting is a graph convention."
+    if not rings:
+        label, reason = "nonaromatic", "No ring."
+    elif len(rings) == 1:
+        ring = [mol.GetAtomWithIdx(i) for i in rings[0]]
+        if any(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
+               and not a.GetFormalCharge() for a in ring):
+            label, reason = "nonaromatic", "A saturated carbon interrupts cyclic conjugation."
+        elif (len(ring) == mol.GetNumAtoms() and all(a.GetAtomicNum() == 6 and not a.GetNumRadicalElectrons()
+              and a.GetHybridization() in (Chem.HybridizationType.SP2, Chem.HybridizationType.SP3)
+              for a in ring) and sum(abs(a.GetFormalCharge()) for a in ring) <= 1):
+            electrons = len(ring) - Chem.GetFormalCharge(mol)
+            if len(ring) in (8, 10) and not Chem.GetFormalCharge(mol):
+                label, reason = "nonaromatic", "Ordinary parent annulene assumed nonplanar; no geometry computed."
+            elif len(ring) <= 7 and electrons % 4 == 0:
+                label, reason = "antiaromatic", f"{electrons} π electrons assuming planar continuous conjugation."
+            elif len(ring) <= 7 and electrons % 4 == 2:
+                label, reason = "aromatic", f"{electrons} π electrons assuming planar continuous conjugation."
+        elif len(ring) in (5, 6) and all(a.GetIsAromatic() for a in ring):
+            label, reason = "aromatic", "Small aromatic ring according to RDKit."
+    return {"classification": label, "reason": reason, "image": image, "aromatic_atoms": atoms}
 
 
 def partial_charges(name):

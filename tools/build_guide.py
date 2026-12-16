@@ -1,6 +1,7 @@
 """Build the package PDF from the installed API, examples, and template registry."""
 
 import ast
+import argparse
 import inspect
 import io
 from collections import defaultdict
@@ -28,7 +29,10 @@ import organic_chemistry_toolkit as octk
 from organic_chemistry_toolkit.reactions import _RETRO_TEMPLATES
 
 
-version = octk.__version__
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--preview", action="store_true", help="Write a separate unreleased guide")
+preview = parser.parse_args().preview
+version = "1.6.0-preview" if preview else octk.__version__
 root = Path(__file__).resolve().parents[1]
 path = root / f"Organic_Chemistry_Toolkit_V{version}_Guide.pdf"
 fonts = Path(get_data_path()) / "fonts" / "ttf"
@@ -154,6 +158,8 @@ text(
 )
 toc_position = len(story)
 section("Install and run")
+if preview:
+    text("Development preview. For the new search controls use the editable checkout and the Organic Chemistry Synthesis kernel. Restart your kernel after changes. The published version does not yet include these controls.")
 text(
     "Use Python 3.11 or later on Windows, macOS or Linux. Run the command below in a terminal to install the published dashboard edition. On macOS or Linux, use python3 if needed."
 )
@@ -196,15 +202,87 @@ pics = Draw.MolsToGridImage(
     legends=["Input: acetic acid", "Input: ethanol", "Product: ethyl acetate"],
     molsPerRow=3, subImgSize=(370,255),returnPNG=True)
 story.append(Image(io.BytesIO(pics), width=480, height=110))
-text("3. Find esterification. This disconnection divides the target at the acyl carbon–oxygen bond. Bromoethane supplies ethanol by substitution. Acetonitrile supplies acetic acid by hydrolysis. Both branches are needed. They can be listed in either order before the final step.")
+text("3. Find the route with halide to alcohol, nitrile hydrolysis and esterification. The ester disconnection divides the target at the acyl carbon–oxygen bond. Bromoethane supplies ethanol and acetonitrile supplies acetic acid. Other routes may use a single starting material and reserve part of an intermediate for the last step.")
 text("4. Reduce Total steps to 2 and rerun. The two preparations plus the coupling require three steps. Turn off Only from stock to see which additional materials could shorten the route. Export HTML saves the last result.")
 sub("Run the same exercise in Python")
 story.append(snippet('plan = octk.plan_retrosynthesis("CCOC(C)=O", ["CCBr", "CC#N"],\\n                               max_steps=3, stock_only=True)\\nprint(plan["status"], plan["routes"])\\nprint(plan["steps"][["inputs", "reaction", "product", "check"]])'.replace("\\n", "\n")))
 text("In the Plan routes form use a quoted list like ['CCBr', 'CC#N']. For suggestions without inventory, use [] and leave stock_only unchecked. The stock list covers molecular building blocks, not reagent availability, quantities or workup materials.")
+section("Draw and name a molecule")
+text("Click Draw & name. The local kernel starts the installed Ketcher editor automatically. No extra terminal is needed. Draw a molecule and click Use drawing. Check the preview under Active SMILES, then click Name structure. Without the editor, paste a SMILES directly into that field. Try CC(C)O to see propan-2-ol, also called isopropanol.")
+story.append(snippet("""import organic_chemistry_toolkit as octk
+octk.dashboard("Workspace")"""))
+sub("Does the name include the configuration?")
+story.append(snippet("""for s in ["CC[C@H](C)O", "CC[C@@H](C)O", "CCC(C)O"]:
+    print(s, octk.structure_name(s)["name"])"""))
+text("The first two drawings give (2S)-butan-2-ol and (2R)-butan-2-ol. The last has no configuration specified. The @ sign describes the order of neighbours in SMILES, not a universal R or S label.")
+text("The offline library matches selected structures. For more coverage, choose Try PubChem if unknown and click Name structure again. This sends an InChIKey for lookup. A name is accepted only for a matching isomeric structure. If none matches, use the formula and preview to check the input. A new molecule may have no database name.")
+sub("Use the same drawing in a problem")
+text("Save structure keeps the molecule in this dashboard. Recall brings it back. Download a Molfile for later use. To plan a route, send your first molecule to Synthesis / Starting material. Return to Draw & name, draw the product, click Use drawing and send it to Synthesis / Target. For puzzle questions, position 1 is the starting material. Check the destination before running the calculation.")
+section("Solve a synthesis puzzle")
+text("Click Solve puzzle, then Run tool. The example starts from bromoethane and ends at propanoic acid. Count the carbons: two become three. Which first reagent supplies the extra carbon? A question mark hides the first reagent and the intermediate.")
+story.append(snippet("""p = octk.solve_synthesis_puzzle(
+    ["CCBr", "?", "CCC(=O)O"], ["?", "nitrile hydrolysis"],
+    choices=["NaCN", "NaOH"])
+print(p["status"], p["answers"])
+print(p["steps"][["step", "reagent", "product", "reason"]])"""))
+text("Cyanide substitution gives propanenitrile, CCC#N. Hydrolysis converts the nitrile carbon into the acid carbon. Hydroxide substitution gives ethanol and cannot complete the second arrow. Remove NaCN from choices and run again to see where the chain stops.")
+sub("Can more than one answer fit?")
+story.append(snippet("""p = octk.solve_synthesis_puzzle(["CC=O", "CCO"], ["?"],
+    choices=["NaBH4", "LiAlH4"])
+print(p["answers"])"""))
+text("Both reagents fit. One match means only one answer survived the supplied clues and model. An incomplete search cannot establish uniqueness. Use [] for choices to try all compatible reagent profiles. To test an unknown start, use ? in the first slot and give a list of candidate starts. For a formula clue use formula:C2H4O. For a coupling, give one partner per arrow, using None for arrows without partners.")
+section("Carbon skeletons and search")
+sub("Which carbons come from which starting material?")
+text("In Retrosynthesis choose Compare routes, select Trace a carbon bond and load the example. Switch to Skeletons and cuts and click Analyse cuts. The target CC(O)CC has four connected carbons. Each of CC=O and CCBr has two. Carbon graphs remove heteroatoms and ignore bond orders. Identical carbon graphs are clues, not identical molecules.")
+text("The cuts table prioritizes exact checks and precursor sets close to stock. The cuts column uses zero-based atom indices in forward_product. Switch back to Compare routes and run. The first step can convert the halide to a carbon nucleophile. The next joins the two fragments. Blue and orange show local carbon sources; grey means supplied by the template.")
+story.append(snippet('plan = octk.plan_retrosynthesis("CC(O)CC", ["CC=O", "CCBr"],\\n    max_steps=2, carbon_stock=True, show=False)\\nprint(plan["disconnections"].head())\\nprint(plan["steps"][["reaction", "new_cc_bonds", "route_origins"]])'.replace("\\n", "\n")))
+text("Trace all target carbon to stock requires every final carbon to have a trace back to a listed starting material. In route_origins, starting material entries give the input SMILES and atom index. Temporary masks can add carbons if they are removed. Missing or ambiguous mappings can exclude proposals. Structural matching alone would allow CCBr to make CCC#N with cyanide; tracing excludes the added carbon.")
+sub("Meet in the middle")
+text("Load Meet at a primary alcohol. Forward ester hydrolysis gives a primary alcohol. Working backwards from the aldehyde calls for the same alcohol. The planner can join those exact structures and replay the two steps. Set Forward levels to 0 to disable the stock search. Levels 1 and 2 use selected reactions and at most 24 expansions or one quarter of the node budget, whichever is smaller.")
+story.append(snippet('r = octk.plan_retrosynthesis("CCC=O", ["CCCOC(C)=O"], max_steps=2,\\n    search="astar", forward_depth=1, stock_only=True, show=False)\\nprint(r["status"], r["meetings"], r["limited"])'.replace("\\n", "\n")))
+text("Guided prioritizes carbon graphs near stock. Astar orders partial routes by penalty plus the number of distinct unsolved structures. Breadth explores by steps used. Set 1 to 20 steps and at most 500 expansions. Each branch counts; shared preparations count once. A limited run may have missed routes. A match is a structural proposal, not an experimental guarantee.")
+section("Stereochemistry in reverse search")
+text("Keep Require exact stereo on. In a concerted Diels-Alder addition, substituents that were on opposite faces of the dienophile remain trans in the ring. When both centres are specified, the reverse search tries both alkene geometries and checks them by forward reaction.")
+story.append(snippet("""stock = ["C=CC=C", "C/C=C/C"]
+r = octk.plan_retrosynthesis("C[C@H]1CC=CC[C@@H]1C", stock,
+    max_steps=1, forward_depth=0, stock_only=True, show=False)
+print(r["steps"][["inputs", "check", "forward_product"]])"""))
+text("Try changing the target to CC1CC=CCC1C. The question now leaves the product geometry open. For this case select Allow extra final stereo and use one forward level. The model can show a more specific product but must preserve every configuration that you supplied. The extra detail is permitted only at the final arrow.")
+story.append(snippet("""r = octk.plan_retrosynthesis("CC1CC=CCC1C", stock, max_steps=1,
+    allow_target_variants=True, stock_only=True, show=False)
+print(r["status"])
+print(r["steps"][["product", "forward_product", "stereo_scope"]])"""))
+text("A target variant is a candidate rather than an exact hit. Inspect forward_product and the other outcomes; the drawing does not establish a preferred enantiomer. Turning off Require exact stereo is a broader review mode that also admits unresolved configurations.")
+sub("Check both alkene partners")
+text("Load Recover both alkene partners. The two ends of a diene become ring centres. When both are specified, the planner tries combinations of diene geometries together with the dienophile. The first inventory below matches; changing one double bond in the diene removes that match.")
+story.append(snippet(r'''target = "C[C@@H]1[C@@H](C)[C@@H](C)C=C[C@H]1C"
+for diene in ("C/C=C/C=C/C", r"C/C=C/C=C\C"):
+    r = octk.plan_retrosynthesis(target, [diene, "C/C=C/C"],
+        max_steps=1, forward_depth=0, stock_only=True, show=False)
+    print(diene, r["status"])'''))
+text("A relative configuration may fit several dienes. Check access to the s-cis conformation. If a cut restores an aromatic ring, the ordinary alkene model cannot justify that forward reaction.")
+section("Double-bond position and geometry")
+text("In Compare routes, load Move a terminal double bond. The model moves the double bond of pent-1-ene one position along the chain. It lists both E and Z pent-2-ene without choosing a major product. A matching route can involve a mixture or further migration.")
+story.append(snippet('''shift = octk.reaction_outcomes("C=CCCC", "terminal alkene isomerization")
+print(shift["outcomes"])
+print(shift["major_outcomes"])'''))
+text("Now try Predict reaction with 2-bromobutane, sodium ethoxide and heat. The model favors an internal double bond. That is a preference for its position. The geometry_options column illustrates E and Z without selecting either. These drawings are not used as exact products in later steps.")
+story.append(snippet('''r = octk.predict_reaction("CC(Br)CC", "NaOEt", temperature=80)
+print(r["candidates"][["rank", "products", "geometry_options"]])'''))
+sub("Compare local AI suggestions with your inventory")
+text("In Compare routes, enable Use local AI suggestions. The optional AiZynthFinder worker proposes routes using ZINC. The toolkit tries to reproduce each step from its actual inputs. Only exact matches can enter the search. Your inventory stays separate. If the worker is unavailable, read notes and use the toolkit routes.")
+story.append(snippet("""r = octk.plan_retrosynthesis("CC(=O)Oc1ccccc1C(=O)O",
+    ["O=C(O)c1ccccc1O", "CC(=O)OC(C)=O"], max_steps=1,
+    carbon_stock=True, ai_assist=True, show=False)
+print(r["ai_review"])
+print(r["routes"])"""))
+text("AI route numbers and toolkit route numbers are separate. For aspirin, tracing all final carbons checks whether the acetyl group came from the anhydride in stock. Read comparison for the first difference from route 1 and review for competing products. AI agreement does not improve the ranking or establish a yield.")
+sub("Explore a new reaction")
+story.append(snippet('print(octk.reagent_reference("MnO2"))\\nprint(octk.predict_reaction("OCCC=CCO", "MnO2")["candidates"])\\nprint(octk.reaction_outcomes("CC(=O)CCC(C)=O", "Paal-Knorr furan"))'.replace("\\n", "\n")))
 section("Compare and question a route")
 sub("Which route comes first?")
 text("Select Compare ester routes, load the example and run it. Compare direct esterification with Baeyer–Villiger oxidation. Both match the target, but the oxidation has competing migrations. A match does not establish that the target dominates.")
-text("The routes table counts unresolved steps first, then missing starting materials when inventory is supplied. The next comparison is penalty: one point per step, four more per minor step and one more per step with alternatives. Lower is better. The score does not measure cost, yield or safety.")
+text("The routes table counts unresolved steps first, then missing starting materials when inventory is supplied. The next comparison is penalty: one point per step, four more per minor step and one more per step with alternatives. Lower is better. Fewer cautions break otherwise equal ties. Read the notes about deactivated rings, alkene geometry and cycloaddition partners. These are prompts to check the chemistry, not measurements of yield.")
 sub("Can you trust the configuration?")
 text("Load Check E/Z geometry. The E alkene matches the dissolving-metal model, whereas Lindlar reduction predicts Z. In the steps table, product is required and forward_product is generated. Require exact stereo rejects unresolved matches by default. Even exact_match can be one stereoisomer in a mixture.")
 text("To see a limitation, enter C[C@H](O)CC with stock CCC(C)=O, one step and Only from stock. A ketone reduction alone cannot establish the requested enantiomer. Disable Require exact stereo to inspect the proposal. An unresolved intermediate makes later steps conditional on obtaining that configuration.")
@@ -292,8 +370,12 @@ text(
     "Start with the favored E2 path. Three arrows act together: ethoxide takes a beta hydrogen, its C–H pair forms a double bond, and the C–Br pair leaves with bromide. Another beta site gives another alkene. A separate SN2 path shows attack at carbon instead. The drawing is schematic; it does not establish an anti conformation."
 )
 text(
-    "Try CC(C)(C)Br with H2O to follow a carbocation into competing SN1 and E1 paths. Other choices: NaOH, NaOMe, KOtBu, NaN3, NaCN, NaSH, NaOAc, or HBr and H2O/H+ for alkenes. The generator omits spectator counterions and does not search for shifts."
+    "Try CC(C)(C)Br with H2O to follow a carbocation into competing SN1 and E1 paths. Other choices: NaOH, NaOMe, KOtBu, NaN3, NaCN, NaSH, NaOAc, or HBr and H2O/H+ for alkenes. The generator omits spectator counterions."
 )
+if hasattr(octk, "solve_synthesis_puzzle"):
+    text("CHMB41: try CC(Br)C(C)C with EtOH in Generate mechanism. Compare direct capture, a 1,2 hydride shift and elimination. For a ring closure use OCCCC=C with Br2. Partial means some alternatives have no arrow replay. NaSMe and NaSPh illustrate backside attack.")
+    text("Try O=C1CCC1 with NaBH4 in Generate mechanism. Read the hydride transfer first, then protonation at workup. NaBH4 and LiAlH4 arrows cover aldehydes and ketones only. In Predict reaction try CCC#CC with HBr: one addition can give two positions, without a reliable E/Z ranking.")
+    text("Use Predict reaction for NaOCl/AcOH oxidation or Hg(OAc)2/MeOH/NaBH4 ether formation. Compare C=CC=C with HBr and HBr (thermodynamic). The latter assumes equilibrium and compares residual double bond substitution. It does not estimate ratios.")
 text(
     "Each transfer lists source and destination. An integer is an atom; a pair is a bond. Drawing numbers start at zero; mapped_before uses that number plus one for SMILES atom maps. Verified means electron moves conserve atoms, charge and electron count and reproduce the proposed organic product. Even an implausible intermediate can pass bookkeeping."
 )
@@ -312,6 +394,11 @@ text(
 text(
     "Automatic enumeration covers acyclic C/H/O structures with up to seven heavy atoms, two oxygens and zero or one double bond. It excludes O–O bonds and does not enumerate stereochemistry. For other structures supply candidates, for example octk.solve_spectra('C3H6', c_nmr=[1], candidates=['C1CC1', 'CC=C'])."
 )
+if hasattr(octk, "solve_synthesis_puzzle"):
+    text("Also try saturated acyclic monoamines (up to six carbons), haloalkanes (up to five carbons and three halogens), or one or two separate benzene rings with up to four extra C/O atoms, at most two O and one extra double bond. Read scope to see which structures were assumed.")
+    text("Textbook exercise: clear the proton list, enter C4H6O2, carbon shifts [178, 86, 40, 27] and IR [1770]. Compare the leading lactone with alternatives. At two degrees of unsaturation the search allows up to six C/O atoms, at most two O, and either two double bonds, a triple bond or one ring plus a double bond. Some generated graphs may be unstable. Bicyclics are excluded.")
+    text("In Solve spectra clear unused fields. Enter C8H10O and [(7.2,'m',5),(4.15,'exchange',1),(3.7,'t',2),(2.7,'t',2)]. A single 5H multiplet can cover several aromatic sites. Look for 2-phenylethanol. Separately entered peaks stay separate.")
+    text("In mass_spec turn on fragments for COCCCC: look for the oxonium ion at nominal m/z 45. These are possible electron-ionization cuts, not intensities. In aromaticity turn on return_details for C1=CC=C1 to see why a planar four-electron ring is antiaromatic. The drawing uses graph flags only.")
 section("Stereochemistry and verification")
 sub("Track a center through several steps")
 story.append(
@@ -359,6 +446,12 @@ story.append(
 text(
     "rx is a list of template names. G is the network of structures and transformations. path is an ordered list of structures. A route is a proposal. Check the actual reagents, functional-group compatibility and configurations before interpreting it. A search limit can hide other routes."
 )
+sub("When should the toolkit withhold an answer?")
+text("Compare two aldehydes. The first has an internal triple bond. The second has an acidic terminal alkyne hydrogen that can consume the Grignard reagent. Read the notes before accepting a carbonyl addition.")
+story.append(snippet("""for s in ("CC#CCC=O", "C#CCC=O"):
+    r = octk.predict_reaction(s, "Grignard", second="CC[Mg]Br")
+    print(s, r["status"], r["notes"])"""))
+text("No prediction means that the model does not support a product under these assumptions. For example, a keto ester can undergo reduction at multiple sites with LiAlH4. A single-site answer could wrongly suggest the other group survives.")
 sub("Use the course tools")
 text(
     "Run octk.course_map() to connect each learning outcome to a tool. Compare route proposals in Retro. For electronic and steric competition, try Predict, protection_review and radical_sites. Compare chair_reduction with trans_diaxial. Use carbonyl_faces and acyclic_addition to compare faces rather than assume a universal major isomer."

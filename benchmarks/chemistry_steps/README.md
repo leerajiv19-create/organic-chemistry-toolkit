@@ -1,4 +1,111 @@
-# Chemistry Steps challenge — 1.4.0 vs 1.5.0
+# Chemistry Steps challenge
+
+## 1.6.0 development preview
+
+The [preview results](results-1.6.0-preview.csv) use the same 300 rows and
+per-case budgets as the previous releases. The offline planner found **37/41**
+inventory-constrained routes (90.2%), including **2/6** numbered targets
+(problems 2 and 4). All 37 previous preview successes were retained.
+Six successful and two unsuccessful reverse searches reported a limit.
+Reported routes are structural matches; the stock test allows atoms introduced
+by reagents. It does not require every listed material to be used. The stricter
+`carbon_stock=True` option is separate. No AI or ZINC proposals enter these scores.
+
+Forward search found **13/13** paths, up from 12/13. One successful search
+reported a limit. The other fixed-panel measures below match 1.5.0.
+The [separate supplemental probes](extensions-1.6.0-preview.csv) matched 21/21.
+These are development cases, not unseen exam questions. To repeat with the
+editable checkout and keep the historical CSV files intact:
+
+```sh
+python -X utf8 benchmarks/chemistry_steps/run.py --preview
+```
+
+### Double-bond position versus geometry
+
+For `5:practice-a`, the migration template moves the double bond in but-1-ene
+one position. It produces both (E)- and (Z)-but-2-ene as unranked candidates.
+The forward search can find the requested E structure; it does not establish
+that the reaction gives only E or that it is the major product.
+
+For `0:5-I` and `0:6-H`, the elimination models predict the double-bond
+position but leave the geometry unspecified. `geometry_options` illustrates
+the alternatives for single-step eliminations. These drawings are excluded
+from `observed`, the exact stereo score, ranking and subsequent search steps.
+
+### Replay from stock
+
+The [strict replay report](replay-1.6.0-preview.csv) includes each displayed
+route, so several rows can belong to one problem. The runner works backwards
+to check that all steps contribute to the target, then rebuilds the inventory
+in forward order. It reruns the toolkit's forward templates and requires the
+exact product at each step. This checks the plan against the same chemistry
+model; it does not independently establish experimental feasibility.
+All 573 steps across 138 displayed plans replayed exactly. Of those plans,
+41 across 17 problems traced every target carbon to explicit inventory.
+
+`stock_carbons` counts target carbon positions traced to an explicit starting
+material. For example, cyclopentylation of benzene adds five carbons from
+the implicit reagent. This passes the usual inventory check but fails the
+stricter all-carbon requirement. `all_carbon_traced` describes the displayed
+route, not the result of a new search with that requirement enabled.
+
+**Worked example: page 12, problem 3-d.** The first route installs the
+cyclopentyl ring, brominates and nitrates the arene, then uses benzylic
+bromination and elimination to introduce the alkene. This order avoids
+exposing the final double bond to the aromatic substitution conditions.
+Six of eleven carbons trace to benzene. The search reached its 45-structure
+limit, so the routes shown need not exhaust the alternatives. Check the
+competing substitution sites and elimination geometry before choosing one.
+
+### Separate review of additional stereochemistry
+
+The [six-target review](variants-1.6.0-preview.csv) uses the same starting
+structures, eight total steps and 500-expansion budget. It separately asks
+whether a product specifying **more** stereochemistry than the drawing could
+fit all the drawn constraints. The planner must reproduce every intermediate
+exactly. It cannot omit a requested configuration, substitute its opposite,
+or assume a connectivity match is sufficient. This review does not modify the
+strict CSV, the expectations or the original 300 rows.
+
+| Numbered target | What the review found |
+|---|---|
+| 1 | Additional stereochemistry on the final cycloadduct |
+| 2 | Exact structural match |
+| 3 | No complete route within budget |
+| 4 | Exact structural match through a double ring-forming alkylation |
+| 5, 6 | Additional bridge stereochemistry; dienophile geometry remains unspecified |
+
+“Exact” refers to the drawn structure, not to experimental selectivity.
+Inspect `actual` and `cautions` in the CSV. The illustrated stereoisomers
+are candidates, not assignments of a major product. Target 4's acid-promoted
+ring closure, for example, can compete with elimination and rearrangement.
+
+```sh
+python -X utf8 benchmarks/chemistry_steps/run.py --preview --variants
+```
+
+### Problem 3: ring junction review
+
+In the [public drawing, problem 3](https://www.chemistrysteps.com/organic-chemistry-multistep-synthesis-practice-problems/),
+follow the ring junction bearing the carboxyl group and later the imine
+side chain. It bonds directly to a benzene fusion atom. The frozen transcription
+places that junction next to the nonaromatic double bond instead. These are
+constitutional isomers, not stereochemical variants.
+
+The [separate review](junction-review.csv) compares the original and revised
+targets for `3-G`, `3-H`, `3-tail` and `3-endpoint`. It uses the same operations
+and limits. It is an independent reading of the drawing, not an official answer.
+Both individual product checks and the supplied three-step sequence matched.
+The autonomous search found no full route within the eight-step, 500-structure
+limits. Reproduce with `python -X utf8 benchmarks/chemistry_steps/review_junction.py`.
+
+For the revised acid, one reverse Diels–Alder cut gives 1-naphthoic acid
+and butadiene. That cut restores aromaticity. The ordinary forward template
+cannot use this aromatic bond as an isolated alkene. A match for the final
+three supplied transformations alone cannot validate that earlier step.
+
+## 1.4.0 vs 1.5.0
 
 The 1.5.0 development build reran the **same 300 rows** as 1.4.0.
 These exercises guided development, so the improvements measure regression
@@ -185,7 +292,7 @@ the same version.
 - `?n` uses stock-only reverse search with up to n steps, 500 structures for page 0
   and 45 elsewhere. `>n` uses forward search with 150 structures. Commas separate
   inventory items or forward partners. `observed` shows the first route, not every
-  route. `10:5-auto` found a partial-search path; `5:practice-a` reached the limit
+  route. In the baseline, `10:5-auto` found a partial-search path; `5:practice-a` reached the limit
   without one. Stock choices constrain the comparison, particularly on page 10.
 - RDKit compares canonical structures, ignoring stereo for `result`. Dot-separated
   expected fragments must occur together with the correct multiplicities. Extra

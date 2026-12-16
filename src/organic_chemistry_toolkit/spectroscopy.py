@@ -10,6 +10,7 @@ from .laboratory import ir_compare
 from .core import molecule
 
 _shift_rules = [
+    ("ester formyl", "[CH](=O)O[#6]", (7.8, 8.6), (155, 164)),
     ("carboxyl derivative", "[C](=O)[O,N]", (8, 8.6), (155, 185)),
     ("aldehyde", "[CH]=O", (9, 10.5), (190, 205)),
     ("ketone", "[C]=O", None, (195, 220)),
@@ -17,9 +18,19 @@ _shift_rules = [
     ("vinyl", "C=C", (4.5, 6.8), (100, 155)),
     ("alkynyl", "C#C", (1.8, 3.2), (65, 95)),
     ("nitrile", "C#N", None, (110, 125)),
+    ("epoxide carbon", "[CX4;r3]1OC1", (2.2, 3.5), (35, 65)),
+    ("ester methoxy", "[CH3]OC=O", (3.5, 4.1), (49, 55)),
+    ("cyclic ether methylene", "[CX4H2;r5]@[O;r5]@[CX4]", (3.2, 4.5), (55, 85)),
+    ("ether methine", "[CX4H1]O[CX4]", (3.4, 4.2), (60, 90)),
+    ("ether methylene", "[CX4H2]O[CX4]", (3.2, 3.8), (55, 80)),
     ("C–O", "[CX4]O", (3.2, 4.5), (50, 90)),
     ("C–N", "[CX4]N", (2.1, 3.6), (25, 65)),
+    ("gem-dichloride", "[CX4H1](Cl)Cl", (5.2, 6.5), (60, 90)),
+    ("alkyl fluoride", "[CX4H2]F", (4.1, 4.8), (70, 95)),
+    ("alkyl bromide", "[CX4H2]Br", (3.1, 3.7), (20, 45)),
     ("C–halogen", "[CX4][Cl,Br,F,I]", (2.5, 4.8), (10, 95)),
+    ("acyl methyl", "[CH3]C=O", (1.9, 2.7), (15, 35)),
+    ("allylic methylene", "[CH2]C=C", (1.6, 3.1), (15, 45)),
     ("alpha carbonyl", "[CX4]C=O", (1.9, 2.7), (15, 55)),
     ("benzylic / allylic", "[CX4][$([c]),$(C=C)]", (1.6, 3.1), (15, 50)),
     ("alkyl", "[CX4]", (0.7, 1.9), (5, 55)),

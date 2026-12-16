@@ -1,0 +1,48 @@
+source,measure,expected,observed,status
+Ch1 p35,valence electrons,24,24,match
+Ch2 p29 distance,strict acidity order,True,False,review
+Ch2 p29 count,strict acidity order,True,False,review
+Ch2 p44,strict acidity order,True,False,review
+Ch3 p12,C5H12 distinct graphs,3,3,match
+Ch3 p12,C6H14 distinct graphs,5,5,match
+Ch3 p12,C7H16 distinct graphs,9,9,match
+Ch3 p110,lowest sampled chair @@,"['axial', 'equatorial']","['axial', 'equatorial']",match
+Ch3 p110,lowest sampled chair @,"['equatorial', 'equatorial']","['equatorial', 'equatorial']",match
+Ch4 p45,configuration,S,S,match
+Ch4 p61,meso tartaric acid,True,True,match
+Ch5 p31,alkene geometry,E,E,match
+Ch5 p48 / Ch6 p4,HBr favored,CC(C)Br,CC(C)Br,match
+Ch7 p30,H2/Pd-C connectivity,CCCC,CCCC,match
+Ch7 p30,Lindlar exact,C/C=C\CC,C/C=C\CC,match
+Ch7 p39,guided exact product,CC#CCC,CC#CCC,match
+Ch8 p39,guided exact product,O=C1OC(=O)[C@@H]2CC=CC[C@H]12,O=C1OC(=O)[C@@H]2CC=CC[C@H]12,match
+Ch9 p125,mechanism set,"['E2', 'SN2']","['E2', 'SN2']",match
+Ch9 p126,mechanism set,['E2'],['E2'],match
+Ch9 p126,EtOH connectivity,CCOC(C)(C)C,profile unavailable,review
+Ch10 p40,NaOCl/AcOH connectivity,CC=O,profile unavailable,review
+Ch10 p40,NaOCl/AcOH connectivity,CC(C)=O,profile unavailable,review
+Ch10 p54,epoxide methyl opening regioselectivity,"[('CCC(C)O',)]","[('CCC(C)O',)]",match
+Ch10 p54,epoxide methanol opening regioselectivity,"[('COC(C)CO',)]","[('COC(C)CO',)]",match
+Review p1,MeOH connectivity,COCC1=CCCCC1,profile unavailable,review
+Review p5,NaSMe exact,CS[C@H]1CC[C@H](C)CC1,profile unavailable,review
+Review p7,H2O connectivity,CCCC(C)(C)O,[],review
+Review p8 / Ch7 p42,guided exact product,O=CCCCCO,O=CCCCCO,match
+Review p12,HgSO4/H2SO4/H2O connectivity,CCC(C)=O,CCC(C)=O,match
+Review p12 bulky borane proxy,9-BBN/H2O2 connectivity,CCCC=O,CCCC=O,match
+Review p13,HCl connectivity,CC1=CC(Cl)CCC1,profile unavailable,review
+Review p14,NaN3 exact,CC[C@@H](C)N=[N+]=[N-],CC[C@@H](C)N=[N+]=[N-],match
+"Review p16 1,2",HBr connectivity,CC1C=CC(Br)CC1C,CC1C=CC(Br)CC1C,match
+"Review p16 1,4",HBr connectivity,CC1CC=CC(Br)C1C,"['CC1C=CC(Br)CC1C', 'CC1C=CCC(Br)C1C']",review
+Review p18a,exact stock route with supplied partner,True,True,match
+Review p18b,exact stock route with supplied partner,True,True,match
+Review p22,NaSPh favored,CC(Cl)Cc1cccc(C(=O)CSc2ccccc2)c1,profile unavailable,review
+Review p23.1,H2O/H+ connectivity,CC1CCCCC1(C)O,"['CC1(C)CCCC(O)C1', 'CC1(C)CCCCC1O']",review
+Review p23.2,EtOH connectivity,CCOC(C)C(C)C,profile unavailable,review
+Review p23.2,EtOH connectivity,CCOC(C)(C)CC,profile unavailable,review
+Review p26B,Hg(OAc)2/MeOH/NaBH4 connectivity,COC(c1ccccc1)C(C)C,profile unavailable,review
+Review p26C,mCPBA connectivity,CC1(C)OC1c1ccccc1,CC1(C)OC1c1ccccc1,match
+Review p26D,H2/Pd-C connectivity,CC(C)Cc1ccccc1,CC(C)Cc1ccccc1,match
+Review p27a,MeOH connectivity,CCC(CC)(OC)c1ccccc1,profile unavailable,review
+Review p27b,H2O/H+ favored,CC(C)CC(C)(C)O,CC(C)CC(C)(C)O,match
+Review p28 #26,Br2 connectivity,BrCC1CCCO1,['OCCCC(Br)CBr'],review
+Review p29 #27,H2O/H+ connectivity,CC(C)=C1CCCC(O)C1(C)C,"['CC(C)(O)CCCCC1OC1(C)C', 'CC(C)=CCCCC(O)C(C)(C)O', 'CC(C)C(O)CCCC1OC1(C)C']",review

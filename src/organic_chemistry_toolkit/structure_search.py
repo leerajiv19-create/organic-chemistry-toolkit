@@ -1,4 +1,4 @@
-"""Small acyclic structure search and one-to-one spectral matching."""
+"""Bounded structure generation and assignment of observed spectral signals."""
 
 from math import isfinite
 from functools import lru_cache
@@ -15,47 +15,119 @@ from .spectroscopy import predict_h_nmr, predict_c_nmr
 from .laboratory import ir_compare
 
 
-@lru_cache(maxsize=48)
-def _trees(c, o):
-    """Grow by one leaf, deduplicating constitutional isomers at each size."""
-    if c == 1 and not o:
+@lru_cache(maxsize=96)
+def _trees(c, o, n=0, rings=0):
+    """Grow neutral trees, treating a benzene ring as a six-site building block."""
+    if rings == 1 and not (c or o or n):
+        return frozenset(["c1ccccc1"])
+    if c == 1 and not (o or n or rings):
         return frozenset(["C"])
     structures = set()
-    for element in ("C", "O"):
-        if element == "C" and c == 1 or element == "O" and o == 0:
+    counts = (c, o, n, rings)
+    for i, element in enumerate(("C", "O", "N", "c1ccccc1")):
+        if not counts[i] or (i in (0, 3) and c + rings == 1):
             continue
-        for parent in _trees(c - (element == "C"), o - (element == "O")):
+        remaining = list(counts)
+        remaining[i] -= 1
+        fragment = Chem.MolFromSmiles(element)
+        for parent in _trees(*remaining):
             m = Chem.MolFromSmiles(parent)
             for atom in m.GetAtoms():
-                if not atom.GetTotalNumHs() or atom.GetSymbol() == element == "O":
+                if not atom.GetTotalNumHs() or (atom.GetSymbol() == element == "O"):
                     continue
-                child = Chem.RWMol(m)
-                child.AddBond(atom.GetIdx(), child.AddAtom(Chem.Atom(element)), Chem.BondType.SINGLE)
+                child = Chem.RWMol(Chem.CombineMols(m, fragment))
+                child.AddBond(atom.GetIdx(), m.GetNumAtoms(), Chem.BondType.SINGLE)
                 Chem.SanitizeMol(child)
                 structures.add(Chem.MolToSmiles(child))
     return frozenset(structures)
 
 
-def _enumerate(info):
-    atoms = info["atoms"]
-    c, o = atoms.get("C", 0), atoms.get("O", 0)
-    if set(atoms) - {"C", "H", "O"} or not c or c + o > 7 or o > 2 or info["unsaturation"] not in (0, 1):
-        raise ValueError(
-            "Auto search: C/H/O, ≤7 heavy atoms, ≤2 oxygen atoms and 0–1 unsaturations. Otherwise supply candidates."
-        )
-    trees = _trees(c, o)
-    if not info["unsaturation"]:
-        return trees
+def _halogenate(trees, element):
+    structures = set()
+    for parent in trees:
+        m = Chem.MolFromSmiles(parent)
+        for atom in m.GetAtoms():
+            if atom.GetTotalNumHs() and atom.GetAtomicNum() == 6:
+                child = Chem.RWMol(m)
+                child.AddBond(atom.GetIdx(), child.AddAtom(Chem.Atom(element)), Chem.BondType.SINGLE)
+                Chem.SanitizeMol(child)
+                structures.add(Chem.MolToSmiles(child))
+    return structures
+
+
+def _double_bonds(trees, *, allow_triples=False):
     structures = set()
     for s in trees:
         m = Chem.MolFromSmiles(s)
         for b in m.GetBonds():
+            if b.GetBeginAtom().GetIsAromatic() or b.GetEndAtom().GetIsAromatic():
+                continue
+            order = b.GetBondType()
+            if order != Chem.BondType.SINGLE and not (allow_triples and order == Chem.BondType.DOUBLE):
+                continue
             if b.GetBeginAtom().GetTotalNumHs() and b.GetEndAtom().GetTotalNumHs():
                 child = Chem.Mol(m)
-                child.GetBondWithIdx(b.GetIdx()).SetBondType(Chem.BondType.DOUBLE)
+                child.GetBondWithIdx(b.GetIdx()).SetBondType(
+                    Chem.BondType.TRIPLE if order == Chem.BondType.DOUBLE else Chem.BondType.DOUBLE
+                )
                 Chem.SanitizeMol(child)
                 structures.add(Chem.MolToSmiles(child))
     return structures
+
+
+def _monocycles(trees):
+    rings = set()
+    for s in trees:
+        m = Chem.MolFromSmiles(s)
+        ends = [a.GetIdx() for a in m.GetAtoms() if a.GetTotalNumHs()]
+        for pos, i in enumerate(ends):
+            for j in ends[pos + 1:]:
+                if m.GetBondBetweenAtoms(i, j) or all(m.GetAtomWithIdx(k).GetAtomicNum() == 8 for k in (i, j)):
+                    continue
+                child = Chem.RWMol(m)
+                child.AddBond(i, j, Chem.BondType.SINGLE)
+                Chem.SanitizeMol(child)
+                rings.add(Chem.MolToSmiles(child))
+    return rings
+
+
+def _enumerate(info):
+    atoms, dbe = info["atoms"], info["unsaturation"]
+    c, o, n = (atoms.get(x, 0) for x in ("C", "O", "N"))
+    elements = set(atoms) - {"H"}
+    halogens = ("F", "Cl", "Br", "I")
+    if c and elements <= {"C", "O"} and c + o <= 7 and o <= 2 and dbe in (0, 1):
+        trees = _trees(c, o)
+        return (_double_bonds(trees) if dbe else trees), "Acyclic C/H/O; no O–O bonds."
+    if c and elements <= {"C", "O"} and c + o <= 6 and o <= 2 and dbe == 2:
+        trees = _trees(c, o)
+        acyclic = _double_bonds(_double_bonds(trees), allow_triples=True)
+        return acyclic | _double_bonds(_monocycles(trees)), (
+            "C/H/O: two double bonds, one triple bond or one ring plus a double bond. "
+            "No bicyclics or O–O bonds; formal graphs may be strained or unstable."
+        )
+    if 1 <= c <= 6 and elements == {"C", "N"} and n == 1 and dbe == 0:
+        return _trees(c, 0, 1), "Saturated acyclic monoamines."
+    if (1 <= c <= 5 and elements <= {"C", *halogens} and dbe == 0
+            and 1 <= sum(atoms.get(x, 0) for x in halogens) <= 3):
+        trees = _trees(c, 0)
+        for symbol in halogens:
+            for _ in range(atoms.get(symbol, 0)):
+                trees = _halogenate(trees, symbol)
+        return trees, "Saturated acyclic haloalkanes."
+    if elements <= {"C", "O"} and dbe in (4, 5, 8, 9):
+        rings = int(dbe // 4)
+        side = c - 6 * rings
+        if 0 <= side and side + o <= 4 and o <= 2:
+            trees = _trees(side, o, rings=rings)
+            return (_double_bonds(trees) if dbe % 4 else trees), (
+                f"Assumes {rings} separate benzene ring(s), acyclic side chains, no O–O bonds. "
+                "Other ring systems and unsaturation patterns excluded."
+            )
+    raise ValueError(
+        "Auto search: small C/H/O (0–2 DBE), saturated monoamines or haloalkanes, "
+        "or one/two benzene rings with small C/H/O substituents. Otherwise supply candidates."
+    )
 
 
 _multiplets = dict(
@@ -115,11 +187,23 @@ def _cost(peak, signal, proton):
 def _match(peaks, signals, nucleus):
     # Dummy rows and columns permit both missing and extra signals even
     # when the measured and calculated signal counts happen to coincide.
-    n, k = len(peaks), len(signals)
+    predicted = list(signals.itertuples())
+    if nucleus == "1H":
+        aromatic = [s for s in predicted if s.environment == "aromatic"]
+        region = [p for p in peaks if 6.4 <= p[0] <= 8.6]
+        if (len(aromatic) > 1 and len(region) == 1 and region[0][1] == "m"
+                and abs(sum(s.H for s in aromatic) - region[0][2]) <= 0.25):
+            # Only collapse a single envelope accounting for *all* aromatic H.
+            # The individual predicted environments remain intact in predict_h_nmr.
+            predicted = [s for s in predicted if s.environment != "aromatic"]
+            predicted.append(aromatic[0]._replace(
+                atoms=tuple(sorted(i for s in aromatic for i in s.atoms)),
+                environment="aromatic envelope", H=sum(s.H for s in aromatic), splitting="m",
+            ))
+    n, k = len(peaks), len(predicted)
     matrix = np.zeros((n + k, n + k))
     matrix[:n, k:] = 4
     matrix[n:, :k] = 3
-    predicted = list(signals.itertuples())
     why = {}
     for i, p in enumerate(peaks):
         for j, s in enumerate(predicted):
@@ -140,7 +224,7 @@ def _match(peaks, signals, nucleus):
 
 
 def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, top=5, show=False):
-    """Rank formula-matched structures by spectral penalties (lower is better). Enter 1H triples (ppm, splitting, H count), 13C ppm and IR cm⁻¹. Supply candidate SMILES for rings or larger molecules."""
+    """Rank structures by spectral penalties (lower is better). Enter 1H triples (ppm, splitting, H count), 13C ppm and IR cm⁻¹. Check scope for assumed ring systems. A single aromatic multiplet can cover multiple sites."""
     info = formula_analysis(formula)
     if type(top) != int or not 1 <= top <= 100:
         raise ValueError("Choose top from 1 to 100.")
@@ -152,14 +236,13 @@ def solve_spectra(formula, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, 
     bands = [_number(p) for p in ir or []]
     if not (h or c or bands) or any(p <= 0 for p in bands):
         raise ValueError("Enter spectral data; IR values must be positive.")
-    pool = _enumerate(info) if candidates is None else candidates
+    if candidates is None:
+        pool, scope = _enumerate(info)
+        scope += " No stereoisomer enumeration."
+    else:
+        pool, scope = candidates, "Only supplied candidates were searched."
     if any(not isinstance(s, str) for s in pool):
         raise ValueError("Use SMILES strings for candidate structures.")
-    scope = (
-        "Acyclic C/H/O graphs only; no O–O bonds, rings or stereo enumeration."
-        if candidates is None
-        else "Only supplied candidates were searched."
-    )
     structures = {}
     rejected = []
     for s in sorted(pool):

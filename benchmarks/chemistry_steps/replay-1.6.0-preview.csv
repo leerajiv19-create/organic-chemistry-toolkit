@@ -1,0 +1,139 @@
+page,case,route,steps,stock_carbons,target_carbons,all_carbon_traced,minor_steps,competing_steps,cautions,reactions
+0,2-endpoint,1,7,11,18,False,0,2,3,Friedel-Crafts acetylation; Wittig ethylidenation; allylic bromination; halide to alcohol; PCC primary alcohol oxidation; six-membered acetal protection; Diels-Alder
+0,2-endpoint,2,7,11,18,False,0,2,3,Friedel-Crafts acetylation; Wittig ethylidenation; allylic bromination; halide to alcohol; allylic alcohol oxidation; six-membered acetal protection; Diels-Alder
+0,2-endpoint,3,8,13,18,False,0,1,2,terminal alkene metathesis; terminal alkene hydroboration; PCC primary alcohol oxidation; Friedel-Crafts acetylation; aldol addition; aldol dehydration; six-membered acetal protection; Diels-Alder
+0,2-endpoint,4,8,11,18,False,0,2,3,Friedel-Crafts acryloylation; terminal alkene hydroboration; Wittig methylenation; Markovnikov HBr addition; dehydrohalogenation; PCC primary alcohol oxidation; six-membered acetal protection; Diels-Alder
+0,2-endpoint,5,8,11,18,False,0,2,3,Friedel-Crafts acryloylation; terminal alkene hydroboration; Wittig methylenation; Markovnikov HBr addition; dehydrohalogenation; allylic alcohol oxidation; six-membered acetal protection; Diels-Alder
+0,4-endpoint,1,6,21,21,True,0,1,3,allylic bromination; dehydrohalogenation; Diels-Alder; Grignard addition; TMS deprotection; double Friedel-Crafts annulation
+0,4-endpoint,2,6,21,21,True,0,1,3,radical bromination; dehydrohalogenation; Diels-Alder; Grignard addition; TMS deprotection; double Friedel-Crafts annulation
+0,4-endpoint,3,6,21,21,True,0,1,3,radical bromination; dehydrohalogenation; Diels-Alder; Grignard addition; TMS deprotection; double Friedel-Crafts annulation
+0,4-endpoint,4,6,21,21,True,0,1,4,allylic bromination; dehydrohalogenation; Grignard addition; TMS deprotection; Diels-Alder; double Friedel-Crafts annulation
+0,4-endpoint,5,6,21,21,True,0,1,4,radical bromination; dehydrohalogenation; Grignard addition; TMS deprotection; Diels-Alder; double Friedel-Crafts annulation
+0,benzene-a,1,3,6,6,True,0,1,0,aromatic nitration; aromatic bromination; aromatic nitro reduction
+0,benzene-a,2,3,6,6,True,1,1,0,aromatic bromination; aromatic nitration; aromatic nitro reduction
+0,benzene-a,3,3,6,6,True,1,1,0,aromatic nitration; aromatic nitro reduction; aromatic bromination
+0,benzene-a,4,5,6,6,True,1,1,0,aromatic nitration; aromatic nitro reduction; aniline acetylation; aromatic bromination; acetanilide hydrolysis
+0,benzene-b,1,3,6,9,False,0,1,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic chlorination
+0,benzene-b,2,3,6,9,False,0,1,0,Friedel-Crafts propionylation; Wolff-Kishner reduction; aromatic chlorination
+0,benzene-b,3,3,6,9,False,0,1,1,aromatic chlorination; Friedel-Crafts propionylation; Clemmensen reduction
+0,benzene-b,4,3,6,9,False,0,1,1,aromatic chlorination; Friedel-Crafts propionylation; Wolff-Kishner reduction
+0,benzene-b,5,5,6,9,False,0,1,0,Friedel-Crafts propionylation; NaBH4 ketone reduction; aromatic chlorination; PCC secondary alcohol oxidation; Clemmensen reduction
+0,benzene-c,1,3,6,10,False,0,1,2,Friedel-Crafts acetylation; Wittig ethylidenation; aromatic sulfonation
+0,benzene-c,2,4,6,10,False,0,2,0,Friedel-Crafts sec-butylation; aromatic sulfonation; benzylic bromination; dehydrohalogenation
+0,benzene-c,3,4,6,10,False,0,2,0,Friedel-Crafts sec-butylation; benzylic bromination; aromatic sulfonation; dehydrohalogenation
+0,benzene-c,4,4,6,10,False,0,2,1,Friedel-Crafts sec-butylation; benzylic bromination; dehydrohalogenation; aromatic sulfonation
+0,benzene-c,5,5,6,10,False,0,1,1,Friedel-Crafts acetylation; NaBH4 ketone reduction; aromatic sulfonation; PCC secondary alcohol oxidation; Wittig ethylidenation
+0,benzene-d,1,3,6,6,True,0,1,0,aromatic chlorination; aromatic nitration; aromatic nitro reduction
+0,benzene-d,2,3,6,6,True,0,1,0,aromatic nitration; aromatic nitro reduction; aromatic chlorination
+0,benzene-d,3,5,6,6,True,0,1,0,aromatic nitration; aromatic nitro reduction; aniline acetylation; aromatic chlorination; acetanilide hydrolysis
+0,benzene-d,4,3,6,6,True,1,1,0,aromatic nitration; aromatic chlorination; aromatic nitro reduction
+0,benzene-e,1,4,6,9,False,0,1,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic nitration; aromatic nitro reduction
+0,benzene-e,2,4,6,9,False,0,1,0,Friedel-Crafts propionylation; Wolff-Kishner reduction; aromatic nitration; aromatic nitro reduction
+0,benzene-e,3,4,6,9,False,1,1,0,Friedel-Crafts propionylation; aromatic nitration; Clemmensen reduction; aromatic nitro reduction
+0,benzene-e,4,4,6,9,False,1,1,0,Friedel-Crafts propionylation; aromatic nitration; Wolff-Kishner reduction; aromatic nitro reduction
+0,benzene-e,5,4,6,9,False,1,1,0,Friedel-Crafts propionylation; aromatic nitration; aromatic nitro reduction; Clemmensen reduction
+0,benzene-f,1,3,6,9,False,0,1,0,Friedel-Crafts propionylation; aromatic chlorination; Clemmensen reduction
+0,benzene-f,2,3,6,9,False,0,1,0,Friedel-Crafts propionylation; aromatic chlorination; Wolff-Kishner reduction
+0,benzene-f,3,3,6,9,False,1,1,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic chlorination
+0,benzene-f,4,3,6,9,False,1,1,0,Friedel-Crafts propionylation; Wolff-Kishner reduction; aromatic chlorination
+0,benzene-f,5,3,6,9,False,1,1,1,aromatic chlorination; Friedel-Crafts propionylation; Clemmensen reduction
+0,benzene-g,1,5,6,7,False,0,1,0,Friedel-Crafts methylation; benzylic bromination; benzylic bromination; benzylic bromination; aromatic chlorination
+0,benzene-g,2,5,6,7,False,1,1,0,Friedel-Crafts methylation; aromatic chlorination; benzylic bromination; benzylic bromination; benzylic bromination
+0,benzene-g,3,5,6,7,False,1,1,0,Friedel-Crafts methylation; benzylic bromination; aromatic chlorination; benzylic bromination; benzylic bromination
+0,benzene-g,4,5,6,7,False,1,1,0,Friedel-Crafts methylation; benzylic bromination; benzylic bromination; aromatic chlorination; benzylic bromination
+0,benzene-g,5,5,6,7,False,1,1,1,aromatic chlorination; Friedel-Crafts methylation; benzylic bromination; benzylic bromination; benzylic bromination
+0,benzene-h,1,4,6,8,False,0,1,0,Gattermann-Koch formylation; Wittig methylenation; terminal alkene hydroboration; aromatic chlorination
+0,benzene-h,2,4,6,8,False,0,1,1,aromatic chlorination; Gattermann-Koch formylation; Wittig methylenation; terminal alkene hydroboration
+0,benzene-h,3,4,6,8,False,0,1,1,Gattermann-Koch formylation; Wittig methylenation; aromatic chlorination; terminal alkene hydroboration
+0,benzene-h,4,5,6,8,False,0,1,0,Friedel-Crafts ethylation; aromatic chlorination; benzylic bromination; dehydrohalogenation; terminal alkene hydroboration
+0,benzene-h,5,5,6,8,False,0,1,0,Friedel-Crafts ethylation; benzylic bromination; aromatic chlorination; dehydrohalogenation; terminal alkene hydroboration
+0,benzene-i,1,3,6,7,False,0,1,0,Friedel-Crafts methylation; aromatic bromination; benzylic oxidation
+0,benzene-i,2,3,6,7,False,0,1,1,aromatic bromination; Gattermann-Koch formylation; aldehyde to carboxylic acid
+0,benzene-i,3,3,6,7,False,0,1,1,aromatic bromination; Friedel-Crafts methylation; benzylic oxidation
+0,benzene-i,4,4,6,7,False,0,1,0,aromatic bromination; aromatic bromination; Grignard formation; Grignard carboxylation
+0,benzene-i,5,4,6,7,False,0,1,0,aromatic bromination; aromatic bromination; aryl halide cyanation; nitrile hydrolysis
+0,arene-a,1,5,9,9,True,1,2,0,aromatic nitration; aromatic bromination; aromatic nitro reduction; aniline diazotization; Sandmeyer bromination
+0,arene-a,2,2,9,9,True,2,2,0,aromatic bromination; aromatic bromination
+0,arene-a,3,5,9,9,True,2,2,0,aromatic bromination; aromatic nitration; aromatic nitro reduction; aniline diazotization; Sandmeyer bromination
+0,arene-a,4,5,9,9,True,2,2,0,aromatic nitration; aromatic nitro reduction; aromatic bromination; aniline diazotization; Sandmeyer bromination
+0,arene-a,5,5,9,9,True,2,2,0,aromatic nitration; aromatic nitro reduction; aniline diazotization; Sandmeyer bromination; aromatic bromination
+0,arene-b,1,4,6,7,False,0,2,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts methylation; aryl acetate hydrolysis
+0,arene-b,2,4,6,7,False,0,2,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+0,arene-b,3,4,6,7,False,0,2,1,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis; Friedel-Crafts methylation
+0,arene-b,4,5,6,7,False,0,1,0,aromatic bromination; Grignard formation; aryl boronic acid preparation; Friedel-Crafts methylation; aryl boronic acid oxidation
+0,arene-b,5,5,6,7,False,0,1,0,Friedel-Crafts methylation; aromatic nitration; aromatic nitro reduction; aniline diazotization; diazonium hydrolysis
+0,arene-c,1,5,6,6,True,0,0,0,aromatic dehalogenation; aromatic nitration; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction
+0,arene-d,1,3,6,7,False,0,1,0,Gattermann-Koch formylation; aromatic chlorination; aldehyde to nitrile
+0,arene-d,2,3,6,7,False,0,1,0,Gattermann-Koch formylation; aldehyde to nitrile; aromatic chlorination
+0,arene-d,3,3,6,7,False,0,1,0,aromatic bromination; aryl halide cyanation; aromatic chlorination
+0,arene-d,4,4,6,7,False,0,1,0,Gattermann-Koch formylation; aromatic chlorination; oxime formation; oxime dehydration
+0,arene-d,5,4,6,7,False,0,1,0,Gattermann-Koch formylation; oxime formation; aromatic chlorination; oxime dehydration
+0,arene-e,1,5,6,6,True,0,1,0,aromatic bromination; aromatic nitration; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction
+0,arene-e,2,5,6,6,True,0,1,0,aromatic nitration; aromatic nitro reduction; aromatic bromination; aniline diazotization; Balz-Schiemann reaction
+0,arene-e,3,5,6,6,True,0,1,0,aromatic nitration; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction; aromatic bromination
+0,arene-e,4,5,6,6,True,1,1,0,aromatic nitration; aromatic bromination; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction
+0,arene-f,1,4,8,9,False,0,0,0,aniline diazotization; Sandmeyer cyanation; nitrile hydrolysis; amide formation
+0,arene-f,2,5,8,9,False,0,0,0,aniline diazotization; Sandmeyer bromination; Grignard formation; Grignard carboxylation; amide formation
+0,arene-f,3,5,8,9,False,0,0,0,aniline diazotization; Sandmeyer bromination; aryl halide cyanation; nitrile hydrolysis; amide formation
+0,arene-f,4,5,8,9,False,0,0,0,aniline diazotization; Sandmeyer cyanation; DIBAL-H nitrile reduction; aldehyde to carboxylic acid; amide formation
+0,arene-f,5,5,8,9,False,0,0,0,aniline diazotization; Sandmeyer cyanation; nitrile hydrolysis; acid chloride formation; acid chloride aminolysis
+0,arene-g,1,5,6,7,False,0,3,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts methylation; aromatic chlorination; aryl acetate hydrolysis
+0,arene-g,2,5,6,7,False,0,3,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; aromatic chlorination; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+0,arene-g,3,5,6,7,False,0,3,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aromatic chlorination; aryl acetate hydrolysis
+0,arene-g,4,5,6,7,False,0,3,1,Friedel-Crafts acetylation; aromatic chlorination; Baeyer-Villiger oxidation; Friedel-Crafts methylation; aryl acetate hydrolysis
+0,arene-g,5,5,6,7,False,0,3,1,Friedel-Crafts methylation; aromatic chlorination; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+0,arene-h,1,6,6,6,True,1,3,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts acetylation; aryl acetate hydrolysis; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+0,arene-h,2,6,6,6,True,1,3,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis; aryl acetate hydrolysis
+0,arene-h,3,6,6,6,True,1,3,1,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+0,arene-i,1,4,6,11,False,0,1,0,Friedel-Crafts isobutyrylation; aromatic bromination; Clemmensen reduction; aryl halide cyanation
+0,arene-i,2,4,6,11,False,0,1,0,Friedel-Crafts isobutyrylation; aromatic bromination; Wolff-Kishner reduction; aryl halide cyanation
+0,arene-i,3,4,6,11,False,0,1,0,Friedel-Crafts isobutyrylation; aromatic bromination; aryl halide cyanation; Clemmensen reduction
+0,arene-i,4,4,6,11,False,0,1,0,Friedel-Crafts isobutyrylation; aromatic bromination; aryl halide cyanation; Wolff-Kishner reduction
+0,arene-i,5,5,6,11,False,0,1,0,Gattermann-Koch formylation; oxime formation; Friedel-Crafts isobutyrylation; oxime dehydration; Clemmensen reduction
+0,arene-j,1,5,6,7,False,0,1,0,Friedel-Crafts methylation; aromatic nitration; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction
+0,arene-j,2,5,6,7,False,0,1,1,aromatic nitration; aromatic nitro reduction; aniline diazotization; Balz-Schiemann reaction; Friedel-Crafts methylation
+0,arene-k,1,3,6,7,False,0,1,0,Gattermann-Koch formylation; aromatic chlorination; aldehyde to carboxylic acid
+0,arene-k,2,3,6,7,False,0,1,0,Gattermann-Koch formylation; aldehyde to carboxylic acid; aromatic chlorination
+0,arene-k,3,3,6,7,False,0,1,0,Friedel-Crafts methylation; benzylic oxidation; aromatic chlorination
+0,arene-k,4,4,6,7,False,0,1,0,aromatic bromination; Grignard formation; Grignard carboxylation; aromatic chlorination
+0,arene-k,5,4,6,7,False,0,1,0,Gattermann-Koch formylation; aromatic chlorination; aldehyde to nitrile; nitrile hydrolysis
+0,arene-l,1,5,6,7,False,0,2,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts methylation; aryl acetate hydrolysis; benzylic oxidation
+0,arene-l,2,5,6,7,False,0,2,0,Friedel-Crafts acetylation; Baeyer-Villiger oxidation; Friedel-Crafts methylation; benzylic oxidation; aryl acetate hydrolysis
+0,arene-l,3,5,6,7,False,0,2,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; aryl acetate hydrolysis; benzylic oxidation
+0,arene-l,4,5,6,7,False,0,2,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; Baeyer-Villiger oxidation; benzylic oxidation; aryl acetate hydrolysis
+0,arene-l,5,5,6,7,False,0,2,0,Friedel-Crafts methylation; Friedel-Crafts acetylation; benzylic oxidation; Baeyer-Villiger oxidation; aryl acetate hydrolysis
+2,worked-automatic,1,3,3,3,True,0,0,0,cyclic acetal protection; LiAlH4 ester reduction; cyclic acetal deprotection
+2,practice-b,1,3,7,7,True,0,0,0,TBS alcohol protection; Grignard addition; TBS deprotection
+2,practice-b,2,3,7,7,True,0,0,0,aldol dehydration; Grignard addition; terminal alkene hydroboration
+2,practice-b,3,3,7,7,True,0,0,1,alcohol dehydration; Grignard addition; terminal alkene hydroboration
+2,practice-b,4,3,7,7,True,0,1,0,PCC primary alcohol oxidation; Grignard addition; NaBH4 aldehyde reduction
+2,practice-b,5,3,7,7,True,0,1,0,PBr3 alcohol substitution; Grignard addition; halide to alcohol
+3,2-b,1,1,5,5,True,0,0,0,Williamson ether synthesis
+3,2-h,1,1,6,6,True,0,0,0,acetylide alkylation
+10,6-a,1,1,6,6,True,0,0,0,Grignard addition
+10,6-b,1,1,9,9,True,0,0,0,Grignard addition
+10,6-c,1,1,8,8,True,0,0,0,Grignard addition
+10,6-d,1,1,8,8,True,0,0,0,Grignard addition
+10,6-e,1,1,7,7,True,0,0,0,Grignard addition
+10,6-f,1,2,8,8,True,0,0,0,aldehyde to nitrile; Grignard nitrile addition
+10,6-f,2,2,8,8,True,0,0,0,Grignard addition; PCC secondary alcohol oxidation
+12,3-a,1,4,6,9,False,0,2,0,Friedel-Crafts propionylation; aromatic chlorination; Clemmensen reduction; aromatic nitration
+12,3-a,2,4,6,9,False,0,2,0,Friedel-Crafts propionylation; aromatic chlorination; Wolff-Kishner reduction; aromatic nitration
+12,3-a,3,4,6,9,False,1,2,0,Friedel-Crafts propionylation; aromatic chlorination; aromatic nitration; Clemmensen reduction
+12,3-a,4,4,6,9,False,1,2,0,Friedel-Crafts propionylation; aromatic chlorination; aromatic nitration; Wolff-Kishner reduction
+12,3-a,5,4,6,9,False,1,2,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic chlorination; aromatic nitration
+12,3-b,1,4,6,7,False,0,2,0,Friedel-Crafts methylation; aromatic bromination; aromatic nitration; benzylic oxidation
+12,3-b,2,4,6,7,False,0,2,0,Friedel-Crafts methylation; aromatic nitration; aromatic bromination; benzylic oxidation
+12,3-b,3,4,6,7,False,0,2,0,Friedel-Crafts methylation; aromatic nitration; benzylic oxidation; aromatic bromination
+12,3-b,4,4,6,7,False,0,2,1,aromatic bromination; Friedel-Crafts methylation; aromatic nitration; benzylic oxidation
+12,3-b,5,5,6,7,False,0,2,0,aromatic bromination; aromatic bromination; aromatic nitration; aryl halide cyanation; nitrile hydrolysis
+12,3-c,1,4,6,9,False,0,2,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic sulfonation; aromatic chlorination
+12,3-c,2,4,6,9,False,0,2,0,Friedel-Crafts propionylation; Wolff-Kishner reduction; aromatic sulfonation; aromatic chlorination
+12,3-c,3,4,6,9,False,0,2,0,Friedel-Crafts propionylation; Clemmensen reduction; aromatic chlorination; aromatic sulfonation
+12,3-c,4,4,6,9,False,0,2,0,Friedel-Crafts propionylation; Wolff-Kishner reduction; aromatic chlorination; aromatic sulfonation
+12,3-c,5,4,6,9,False,0,2,1,aromatic chlorination; Friedel-Crafts propionylation; Clemmensen reduction; aromatic sulfonation
+12,3-d,1,5,6,11,False,0,2,2,Friedel-Crafts cyclopentylation; aromatic bromination; aromatic nitration; benzylic bromination; dehydrohalogenation
+12,3-d,2,5,6,11,False,0,2,2,Friedel-Crafts cyclopentylation; aromatic nitration; aromatic bromination; benzylic bromination; dehydrohalogenation
+12,3-d,3,5,6,11,False,0,2,2,Friedel-Crafts cyclopentylation; aromatic bromination; benzylic bromination; aromatic nitration; dehydrohalogenation
+12,3-d,4,5,6,11,False,0,2,2,Friedel-Crafts cyclopentylation; aromatic nitration; benzylic bromination; aromatic bromination; dehydrohalogenation
+12,3-d,5,5,6,11,False,0,2,2,Friedel-Crafts cyclopentylation; benzylic bromination; aromatic bromination; aromatic nitration; dehydrohalogenation

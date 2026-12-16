@@ -9,12 +9,31 @@ from .stereochemistry import _positive
 from .planning import _syn_key, _syn_size
 
 _ion_rules = [
+    # Simple haloalkanoic acids: induction attenuates with distance from COOH.
+    ("acid", "trihaloacetic acid", "[OH]C(=O)C([F,Cl])([F,Cl])[F,Cl]", -0.5, 1.5),
+    ("acid", "alpha,alpha-dihalo acid", "[OH]C(=O)[CX4]([F,Cl])[F,Cl]", 0.5, 2),
+    # Overlapping estimates: the small Cl/Br difference is solvent dependent.
+    ("acid", "fluoroacetic acid", "[OH]C(=O)[CH2]F", 2.4, 2.9),
+    ("acid", "chloroacetic acid", "[OH]C(=O)[CH2]Cl", 2.55, 3.05),
+    ("acid", "bromoacetic acid", "[OH]C(=O)[CH2]Br", 2.6, 3.1),
+    ("acid", "alpha-halo acid", "[OH]C(=O)[CX4][F,Cl,Br,I]", 2, 3.6),
+    ("acid", "beta-halo acid", "[OH]C(=O)[CX4][CX4][F,Cl,Br,I]", 3.4, 4.6),
+    ("acid", "gamma-halo acid", "[OH]C(=O)[CX4][CX4][CX4][F,Cl,Br,I]", 4, 5),
+    ("acid", "alkanoic acid", "[OH]C(=O)[CH2][CX4]", 4.4, 5.2),
     ("acid", "carboxyl", "[OH]C=O", 3, 5),
     ("acid", "phenol", "[OH]c", 8, 11),
     ("acid", "thiol", "[SH]", 8, 11),
     ("acid", "alcohol", "[OH][CX4]", 15, 19),
     ("acid", "terminal alkyne", "[CH]#C", 23, 26),
+    ("acid", "between two ketones", "[CX4;!H0](C(=O)[#6])C(=O)[#6]", 8, 11),
+    ("acid", "alpha aldehyde", "[CX4;!H0][CH]=O", 16, 19),
+    ("acid", "alpha ketone", "[CX4;!H0]C(=O)[#6]", 18, 22),
     ("acid", "alpha carbonyl", "[CX4;!H0]C=O", 17, 30),
+    ("acid", "alpha nitrile", "[CX4;!H0]C#N", 24, 31),
+    ("acid", "indolium C3 (restores aromaticity)", "[CH2]1C=[NH+]c2ccccc21", -4, 0),
+    ("acid", "anilinium", "[NX4+;!H0]c", 3, 6),
+    ("acid", "pyridinium-like", "[nH+]", 3, 8),
+    ("acid", "alkylammonium", "[NX4+;!H0][CX4]", 9, 12),
     ("base", "aniline", "[NX3;+0;!$(NC=O)]c", 3, 6),
     ("base", "amine", "[NX3;+0;!$(NC=O);!$(NS=O);!$(N~[O,N])]", 9, 11),
     ("base", "pyridine-like", "[nH0;+0]", 2, 7),
@@ -22,7 +41,7 @@ _ion_rules = [
 
 
 def pka_estimate(name):
-    """Return first matching class per site and role, approximate pKa bounds and midpoints. Neutral inputs only."""
+    """Estimate class ranges, including protonated nitrogen acids. Midpoints are rough teaching values."""
     m = molecule(name)
     rows = {}
     for role, label, p, lo, hi in _ion_rules:
@@ -42,10 +61,29 @@ def basic_sites(name):
 
 
 def compare_acidity(names):
-    """Sort acid sites by class midpoint; overlapping ranges do not establish an order."""
-    return pd.concat(
-        [acidic_sites(x).assign(compound=_mol_label(x)) for x in names], ignore_index=True
-    ).sort_values("midpoint")
+    """Compare class midpoints including weak alkane and alkylamine donors. Solvent matters; overlapping ranges do not establish an order."""
+    tables = []
+    for x in names:
+        m = molecule(x)
+        sites = acidic_sites(m)
+        # Weak reference acids are not independent ionization sites for aqueous speciation.
+        if sites.empty and all(a.GetAtomicNum() in (6, 7) and not a.GetFormalCharge()
+                               and a.GetHybridization() == Chem.HybridizationType.SP3 for a in m.GetAtoms()):
+            nitrogen = any(a.GetAtomicNum() == 7 for a in m.GetAtoms())
+            label, lo, hi = ("alkylamine N–H", 35, 41) if nitrogen else ("alkane C–H", 45, 55)
+            sites = pd.DataFrame(
+                [(a.GetIdx(), "acid", label, lo, hi, (lo + hi) / 2) for a in m.GetAtoms()
+                 if a.GetTotalNumHs() and a.GetAtomicNum() == (7 if nitrogen else 6)],
+                columns=sites.columns,
+            )
+        elif sites.empty and all(a.GetAtomicNum() == 6 and not a.GetFormalCharge() for a in m.GetAtoms()):
+            sites = pd.DataFrame(
+                [(a.GetIdx(), "acid", "vinylic C–H", 42, 46, 44.0) for a in m.GetAtoms()
+                 if a.GetTotalNumHs() and not a.GetIsAromatic() and a.GetHybridization() == Chem.HybridizationType.SP2],
+                columns=sites.columns,
+            )
+        tables.append(sites.assign(compound=_mol_label(x)))
+    return pd.concat(tables, ignore_index=True).sort_values("midpoint")
 
 
 def protonation_states(name, pH=7, pKas=None):

@@ -37,7 +37,16 @@ _EAS_SELECTIVE_REACTIONS = {
     "Friedel-Crafts acetylation",
     "Friedel-Crafts isopropylation",
     "Friedel-Crafts sec-butylation",
+    "Friedel-Crafts cyclopentylation",
+    "Friedel-Crafts cyclohexylation",
     "Friedel-Crafts acylation",
+    "Friedel-Crafts propionylation",
+    "Friedel-Crafts acryloylation",
+    "Friedel-Crafts butyrylation",
+    "Friedel-Crafts isobutyrylation",
+    "Friedel-Crafts benzoylation",
+    "aromatic iodination",
+    "Gattermann-Koch formylation",
 }
 _LESS_SUBSTITUTED = {"anti-Markovnikov HBr addition", "internal alkene hydroboration"}
 _MARKOVNIKOV_REACTIONS = {
@@ -124,6 +133,20 @@ def _alkene_substitution_score(product):
     return score
 
 
+def _benzylic_preference(mol, reaction, i, j):
+    """Break a secondary/secondary tie for simple Ph–CH=CH–alkyl substrates."""
+    if reaction not in {"HCl addition", "alkene hydrohalogenation", "alkene hydration"}:
+        return 0
+    if any(a.GetAtomicNum() != 6 for a in mol.GetAtoms()) or mol.GetRingInfo().NumRings() != 1:
+        return 0
+    if sum(a.GetIsAromatic() for a in mol.GetAtoms()) != 6:
+        return 0
+    for aryl, alkyl in mol.GetSubstructMatches(Chem.MolFromSmarts("[CH;$(Cc)]=[CH;$(C[CX4])]")):
+        if {i, j} == {aryl, alkyl}:
+            return 1 if i == aryl else -1
+    return 0
+
+
 def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas_scores):
     """Return a heuristic regioselectivity score for one matched product set."""
     if reaction_name in _EAS_SELECTIVE_REACTIONS:
@@ -137,12 +160,18 @@ def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas
         return 0.0
     mol = mols[0]
 
+    if reaction_name in {"halide to methyl sulfide", "halide to phenyl sulfide"}:
+        site = mol.GetAtomWithIdx(map_to_react_idx[1])
+        return float(site.GetTotalNumHs())
+
     if reaction_name in _MARKOVNIKOV_REACTIONS | _LESS_SUBSTITUTED:
         i1 = map_to_react_idx.get(1)
         i2 = map_to_react_idx.get(2)
         if i1 is not None and i2 is not None:
             deg1 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i1).GetNeighbors())
             deg2 = sum(n.GetSymbol() == "C" for n in mol.GetAtomWithIdx(i2).GetNeighbors())
+            if deg1 == deg2 == 2:
+                return float(_benzylic_preference(mol, reaction_name, i1, i2))
             return float(deg2 - deg1 if reaction_name in _LESS_SUBSTITUTED else deg1 - deg2)
         return 0.0
 
@@ -357,6 +386,27 @@ def _da_variants(mols):
             )
 
 
+def _alkene_geometries(product, sites):
+    """Draw both geometries of one new acyclic RCH=CHR bond, leaving other sites alone."""
+    ends = [a for a in product.GetAtoms() if a.HasProp("old_mapno") and a.GetIntProp("old_mapno") in sites]
+    if len(ends) != 2 or any(a.GetDegree() != 2 for a in ends):
+        return
+    bond = product.GetBondBetweenAtoms(*(a.GetIdx() for a in ends))
+    if not bond or bond.GetBondType() != Chem.BondType.DOUBLE or bond.IsInRing():
+        return
+    a, b = bond.GetBeginAtom(), bond.GetEndAtom()
+    refs = [next(n for n in x.GetNeighbors() if n.GetIdx() != y.GetIdx()) for x, y in ((a, b), (b, a))]
+    if any(n.GetAtomicNum() != 6 for n in refs):
+        return
+    for geometry in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ):
+        variant = Chem.Mol(product)
+        alkene = variant.GetBondWithIdx(bond.GetIdx())
+        alkene.SetStereoAtoms(*(n.GetIdx() for n in refs))
+        alkene.SetStereo(geometry)
+        Chem.SetDoubleBondNeighborDirections(variant)
+        yield variant
+
+
 def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, traces=None):
     """Run template and return (groups, scores, invalid_count, hit_match_cap)."""
     if reaction_name in ("Wittig methylenation", "Wittig reaction") and mols[0].HasSubstructMatch(
@@ -399,6 +449,10 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, trac
                 yield _cleavage_products(
                     outcome[0], mols[0], reaction_name == "oxidative alkene cleavage"
                 )
+            elif reaction_name == "terminal alkene isomerization":
+                Chem.SanitizeMol(outcome[0])
+                for variant in _alkene_geometries(outcome[0], (2, 3)):
+                    yield (variant,)
             elif reaction_name == "Diels-Alder" or (reaction_name or "").endswith("pi closure"):
                 yield from _cycle_variants(reaction_name, mols, outcome[0])
             elif stereo_spec is not None and len(outcome) == 1 and len(mols) == 1:
@@ -529,6 +583,8 @@ def reaction_outcomes(
     In changes, product_origins lists (input slot, atom index) for each product atom
     in SMILES order, both zero-based. None denotes a template-supplied atom.
     For halide and sulfonate elimination, bulky_base=True favors less substituted alkenes.
+    For simple acyclic eliminations, geometry_options shows unranked E/Z
+    possibilities separately from the predicted products.
     Use predict_reaction for competing pathways and cyclohexane geometry.
     The output is a structural teaching model, not a prediction of yield.
     """
@@ -564,6 +620,10 @@ def reaction_outcomes(
     ranked_keys, major_keys, _, ranked_details = _rank_outcomes(
         reaction, grouped, scores, major_only=major_only
     )
+    if reaction in _ZAITSEV_REACTIONS:
+        for row in ranked_details:
+            product = grouped[row["products"]][0]
+            row["geometry_options"] = tuple(_syn_key(m) for m in _alkene_geometries(product, (1, 2)))
     report = {
         "reaction": reaction,
         "outcomes": ranked_keys,
@@ -722,6 +782,8 @@ def _syn_describe_candidate(mols, reaction, row, trace, number_of_candidates, ca
             site_explanation = (
                 f"{step} That carbon has {a} carbon neighbor(s); the other site, C[{j}], has {b}."
             )
+            if a == b == 2 and _benzylic_preference(mols[0], reaction, i, j):
+                site_explanation += " Resonance favors capture at the benzylic carbon despite equal substitution."
     stereo_outputs = []
     for smiles in row["products"]:
         product = Chem.MolFromSmiles(smiles)

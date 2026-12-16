@@ -1,0 +1,14 @@
+page,reagent,target,target path,steps,overall status,sole favored
+5,NaSMe,CS[C@H]1CC[C@H](C)CC1,match,Backside attack and simultaneous departure,unranked,
+7,H2O,CCCC(C)(C)O,match,"Ionize the halide → 1,2 hydride shift to form a tertiary carbocation → Solvent captures the carbocation → Solvent deprotonates the oxonium ion",unranked,review
+13,HCl (thermodynamic),CC1=CC(Cl)CCC1,match,Protonate to form an allylic cation → Remote halide capture with pi bond shift,unranked,review
+14,NaN3,CC[C@@H](C)N=[N+]=[N-],match,Backside attack and simultaneous departure,ranked,
+16,HBr,CC1CC=CC(Br)C1C,match,Protonate to form an allylic cation → Remote halide capture with pi bond shift,unranked,
+22,NaSPh,C[C@H](Cl)Cc1cccc(C(=O)CSc2ccccc2)c1,match,Backside attack and simultaneous departure,ranked,match
+23.1,H2O/H+,CC1CCCCC1(C)O,match,"Protonate the alkene; form a planar carbocation → 1,2 methyl shift to a tertiary carbocation → Water attacks the carbocation → Remove a proton; regenerate hydronium",unranked,
+23.2,EtOH,CCOC(C)C(C)C,match,Ionize the halide → Solvent captures the carbocation → Solvent deprotonates the oxonium ion,unranked,
+23.2,EtOH,CCOC(C)(C)CC,match,"Ionize the halide → 1,2 hydride shift to form a tertiary carbocation → Solvent captures the carbocation → Solvent deprotonates the oxonium ion",unranked,
+27a,MeOH,CCC(CC)(OC)c1ccccc1,match,"Ionize the halide → 1,2 hydride shift to form a tertiary carbocation → Solvent captures the carbocation → Solvent deprotonates the oxonium ion",unranked,review
+27b,H2O/H+,CC(C)CC(C)(C)O,match,Protonate the alkene; form a planar carbocation → Water attacks the carbocation → Remove a proton; regenerate hydronium,ranked,match
+28,Br2,BrCC1CCCO1,match,Form a bridged bromonium ion → Tethered oxygen opens the bromonium ring → Remove the oxonium proton,partial,
+29,H2O/H+,CC(C)=C1CCCC(O)C1(C)C,match,Protonate the epoxide → Alkene attacks as the epoxide opens → Eliminate to restore the alkene,partial,

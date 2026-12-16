@@ -280,8 +280,70 @@ def halogen_pattern(name):
     plt.show()
 
 
-def mass_spec(name):
-    """Display neutral exact mass and common MS adduct/ion m/z values."""
+def _ei_fragments(mol):
+    """Formal single cleavages with all original H counts retained, not intensities."""
+    import pandas as pd
+
+    columns = ["nominal_mz", "ion", "radical_loss", "pathway", "cut"]
+    rows = {}
+    if len(Chem.GetMolFrags(mol)) != 1 or any(
+        a.GetFormalCharge() or a.GetNumRadicalElectrons() or a.GetIsotope()
+        or a.GetAtomicNum() not in (1, 6, 7, 8, 9, 17, 35, 53) for a in mol.GetAtoms()
+    ):
+        return pd.DataFrame(columns=columns)
+    for bond in mol.GetBonds():
+        if bond.IsInRing() or bond.GetBondType() != Chem.BondType.SINGLE:
+            continue
+        left, right = bond.GetBeginAtom(), bond.GetEndAtom()
+        for center, lost in ((left, right), (right, left)):
+            if (center.GetAtomicNum() != 6 or center.GetIsAromatic()
+                    or lost.GetAtomicNum() not in (6, 17, 35, 53)):
+                continue
+            i, j = center.GetIdx(), lost.GetIdx()
+            donors = [a for a in center.GetNeighbors() if a.GetAtomicNum() in (7, 8)
+                      and not a.GetIsAromatic()]
+            carbonyl = any(mol.GetBondBetweenAtoms(i, a.GetIdx()).GetBondType() == Chem.BondType.DOUBLE
+                           and a.GetAtomicNum() == 8 for a in donors)
+            if len(donors) > 1 or (not carbonyl and center.GetHybridization() != Chem.HybridizationType.SP3):
+                continue
+            if lost.GetAtomicNum() != 6 and donors:
+                continue
+            cut = Chem.RWMol(mol)
+            cut.RemoveBond(i, j)
+            for atom in (center, lost):
+                new = cut.GetAtomWithIdx(atom.GetIdx())
+                new.SetNumExplicitHs(atom.GetTotalNumHs())
+                new.SetNoImplicit(True)
+                new.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+            cut.GetAtomWithIdx(j).SetNumRadicalElectrons(1)
+            if donors:
+                donor = donors[0]
+                k = donor.GetIdx()
+                link = cut.GetBondBetweenAtoms(i, k)
+                if not carbonyl and link.GetBondType() != Chem.BondType.SINGLE:
+                    continue
+                link.SetBondType(Chem.BondType.TRIPLE if carbonyl else Chem.BondType.DOUBLE)
+                cut.GetAtomWithIdx(k).SetFormalCharge(1)
+                label = "acylium" if carbonyl else "iminium" if donor.GetAtomicNum() == 7 else "oxonium"
+            else:
+                cut.GetAtomWithIdx(i).SetFormalCharge(1)
+                label = "alkyl cation" if lost.GetAtomicNum() == 6 else "halogen loss"
+            if Chem.SanitizeMol(cut, catchErrors=True) != Chem.SanitizeFlags.SANITIZE_NONE:
+                continue
+            pieces = Chem.GetMolFrags(cut, asMols=True)
+            ion, radical = sorted(pieces, key=Chem.GetFormalCharge, reverse=True)
+            if (Descriptors.NumRadicalElectrons(ion) or Descriptors.NumRadicalElectrons(radical) != 1
+                    or ion.GetNumAtoms() + radical.GetNumAtoms() != mol.GetNumAtoms()):
+                continue
+            mass = sum((a.GetIsotope() or Chem.GetPeriodicTable().GetMostCommonIsotope(a.GetAtomicNum()))
+                       + a.GetTotalNumHs() for a in ion.GetAtoms())
+            key = Chem.MolToSmiles(ion), Chem.MolToSmiles(radical)
+            rows.setdefault(key, (mass, *key, label, (i, j)))
+    return pd.DataFrame(sorted(rows.values()), columns=columns)
+
+
+def mass_spec(name, *, fragments=False):
+    """Display exact mass and adducts. Set fragments=True for unranked EI single cuts and alcohol water loss."""
     mol = molecule(name)
     M = Descriptors.ExactMolWt(mol)
     print("Neutral exact mass:", round(M, 5))
@@ -298,6 +360,17 @@ def mass_spec(name):
     }
     for ion, mass in ions.items():
         print(f"{ion}: {mass:.5f}")
+    if fragments:
+        table = _ei_fragments(mol)
+        losses = {}
+        if (len(Chem.GetMolFrags(mol)) == 1 and not any(
+                a.GetIsotope() or a.GetFormalCharge() or a.GetNumRadicalElectrons() for a in mol.GetAtoms())
+                and mol.HasSubstructMatch(Chem.MolFromSmarts("[OH][CX4][CX4;!H0]"))):
+            losses["M−18 (water)"] = sum(Chem.GetPeriodicTable().GetMostCommonIsotope(a.GetAtomicNum())
+                                         + a.GetTotalNumHs() for a in mol.GetAtoms()) - 18
+        return {"ions": ions, "fragments": table, "neutral_losses": losses,
+                "note": "Formal EI candidates only, not base-peak predictions. Single non-ring cuts "
+                        "for neutral unlabelled CHNO/halogen molecules. No rearrangement or secondary cuts."}
 
 
 def conjugation(name):

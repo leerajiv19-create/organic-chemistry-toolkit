@@ -52,6 +52,7 @@ assert field("second").value == ""
 field("temperature").value = "80"
 field("Run tool").click()
 assert ui.last_result["favored"] == ("CC=CC",)
+assert set(ui.last_result["candidates"].iloc[0].geometry_options) == {"C/C=C/C", r"C/C=C\\C"}
 def shortcut(label):
     next(w for w in controls(ui.children[0]) if getattr(w, "description", "") == label).click()
 
@@ -66,6 +67,14 @@ shortcut("Solve spectra")
 assert selector.value == "solve_spectra"
 field("Run tool").click()
 assert ui.last_result["leaders"] == ["CCOC(C)=O"]
+shortcut("Solve puzzle")
+field("Run tool").click()
+assert ui.last_result["steps"]["product"].tolist() == ["CCC#N", "CCC(=O)O"]
+field("structures").value = "['CC=O', 'CCO']"
+field("reagents").value = "['?']"
+field("choices").value = "['NaBH4', 'LiAlH4']"
+field("Run tool").click()
+assert ui.last_result["status"] == "multiple matches"
 shortcut("Plan routes")
 assert selector.value == "plan_retrosynthesis"
 field("inventory").value = "['CCO', 'CC(=O)O']"
@@ -73,7 +82,25 @@ field("stock_only").value = True
 field("Run tool").click()
 assert ui.last_result["steps"].reaction.tolist() == ["esterification"]
 tabs.selected_index = 2
+field("Reverse search").value = "Skeletons and cuts"
+field("Target").value = "CC(O)CC"
+field("Analyse cuts").click()
+assert ui.last_result["skeletons"].iloc[0].carbons == 4
+assert any(ui.last_result["disconnections"].cuts)
 field("Reverse search").value = "Compare routes"
+field("Target").value = "CC1CC=CCC1C"
+field("In stock · separate with ;").value = "C=CC=C; C/C=C/C"
+field("Total steps").value = 1
+field("Only from stock").value = True
+field("Allow extra final stereo").value = True
+field("Compare routes").click()
+assert ui.last_result["status"] == "target variant"
+field("Allow extra final stereo").value = False
+field("Total steps").value = 20
+assert field("Total steps").value == 20
+field("Search order").value = "astar"
+field("Trace all target carbon to stock").value = True
+assert field("Only from stock").value and field("Only from stock").disabled
 for example in field("Example").options:
     field("Example").value = example
     field("Load route example").click()
@@ -87,5 +114,27 @@ html = exported.read_text("utf8")
 assert "<svg" in html and "esterification" in html and "<details" in html
 field("Reverse search").value = "Precursor tree"
 assert field("Build tree").description == "Build tree"
+shortcut("Draw & name")
+field("Active SMILES").value = "CCO"
+field("Name structure").click()
+assert ui.last_result["name"] == "ethanol"
+field("Save structure").click()
+field("Active SMILES").value = "CC=O"
+assert field("Export HTML").disabled
+field("Recall").click()
+assert field("Active SMILES").value == "CCO"
+field("Send to").value = "Synthesis · Target"
+field("Send structure").click()
+assert field("Workflow").value == "Plan a route" and field("Target").value == "CCO"
+shortcut("Draw & name")
+field("Send to").value = "Puzzle · Structure"
+field("Puzzle position (start = 1)").value = 2
+field("Send structure").click()
+import ast
+assert ast.literal_eval(field("structures").value)[1] == "CCO"
+shortcut("Draw & name")
+field("Send to").value = "Retrosynthesis · Target"
+field("Send structure").click()
+assert field("Target").value == "CCO" and field("Reverse search").value == "Compare routes"
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

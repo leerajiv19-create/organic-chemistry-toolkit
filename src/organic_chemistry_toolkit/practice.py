@@ -213,6 +213,11 @@ def functional_group_quiz(n=3, *, interactive=True, seed=None):
 
 
 _tool_examples = {
+    "structure_name": ("Molecules", 'structure_name("CC(=O)Oc1ccccc1C(=O)O")'),
+    "solve_synthesis_puzzle": (
+        "Synthesis",
+        'solve_synthesis_puzzle(["CCBr", "?", "CCC(=O)O"], ["?", "nitrile hydrolysis"], choices=["NaCN", "NaOH"])',
+    ),
     "plan_retrosynthesis": ("Synthesis", 'plan_retrosynthesis("CCOC(C)=O", ["CC=O", "CCO"], max_steps=2)'),
     "generate_mechanism": ("Mechanisms", 'generate_mechanism("CC(Br)CC", "NaOEt", temperature=80)'),
     "solve_spectra": ("Spectroscopy", 'solve_spectra("C4H8O2", [(1.25,"t",3),(2.05,"s",3),(4.12,"q",2)], [14,21,60,171], [1740], show=True)'),
@@ -238,7 +243,7 @@ _tool_examples = {
     ),
     "alpha_beta_carbons": ("Synthesis", 'alpha_beta_carbons("CCOC(C)=O")'),
     "aromatic_directing": ("Synthesis", 'aromatic_directing("Oc1ccccc1")'),
-    "aromaticity": ("Structure", 'aromaticity("Oc1ccccc1")'),
+    "aromaticity": ("Structure", 'aromaticity("C1=CC=C1", return_details=True)'),
     "arrhenius": ("Kinetics & energy", "arrhenius(55)"),
     "assign_ez": ("Stereo & conformations", 'assign_ez("C/C=C/C")'),
     "assign_rs": ("Stereo & conformations", 'assign_rs("C[C@H](O)CC")'),
@@ -327,7 +332,7 @@ _tool_examples = {
     "isotope_pattern": ("Spectroscopy", 'isotope_pattern("CCOC(C)=O")'),
     "list_libraries": ("Utilities", 'list_libraries("coupling")'),
     "list_reactions": ("Synthesis", 'list_reactions("ester")'),
-    "mass_spec": ("Spectroscopy", 'mass_spec("CCOC(C)=O")'),
+    "mass_spec": ("Spectroscopy", 'mass_spec("COCCCC", fragments=True)'),
     "mechanism": ("Mechanisms", 'mechanism("SN2", step=1)'),
     "mechanism_quiz": ("Practice", "mechanism_quiz(2, interactive=False, seed=42)"),
     "mechanism_step": (

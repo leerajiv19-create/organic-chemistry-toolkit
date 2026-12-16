@@ -1,0 +1,43 @@
+measure,question,expected,observed,passed
+candidate,CC#CCC=O + CC[Mg]Br · Grignard,CC#CCC(O)CC,"[('CC#CCC(O)CC',)]",True
+abstention,C#CCC=O + CC[Mg]Br · Grignard,no supported candidate,[],True
+abstention,C#CCCC=O + CC[Li] · RLi,no supported candidate,[],True
+candidate,CC=O + C#C[Mg]Br · Grignard,C#CC(C)O,"[('C#CC(C)O',)]",True
+abstention,O=CCC(=O)N + C[Mg]Br · Grignard,no supported candidate,[],True
+abstention,O=Cc1cc[nH]c1 + C[Li] · RLi,no supported candidate,[],True
+abstention,CCC=O + O=CCC[Mg]Br · Grignard,no supported candidate,[],True
+abstention,CCC=O + CC(=O)CC[Li] · RLi,no supported candidate,[],True
+abstention,CC(C)C=O + OCC[Mg]Cl · Grignard,no supported candidate,[],True
+candidate,CC(C)C=O + COCC[Mg]Cl · Grignard,COCCC(O)C(C)C,"[('COCCC(O)C(C)C',)]",True
+abstention,CC(=O)CC(=O)OC · LiAlH4,no supported candidate,[],True
+candidate,CC(=O)CC(=O)OC · NaBH4,COC(=O)CC(C)O,"[('COC(=O)CC(C)O',)]",True
+abstention,O=CCCC#N · LiAlH4,no supported candidate,[],True
+candidate,O=CCCC#N · NaBH4,N#CCCCO,"[('N#CCCCO',)]",True
+abstention,CC(C)(C)CBr · NaCN,no supported candidate,[],True
+candidate,CCCCCBr · NaCN,CCCCCC#N,"[('CCCCCC#N',)]",True
+sole favored,CCCCCBr · NaCN,CCCCCC#N,"('CCCCCC#N',)",True
+candidate,CC(C)CC=C · HBr/ROOR,CC(C)CCCBr,"[('CC(C)CCCBr',)]",True
+candidate,CC(C)(C)CC(C)(C)C · Br2/hv,CC(C)(C)C(Br)C(C)(C)C,"[('CC(C)(C)C(Br)C(C)(C)C',), ('CC(C)(C)CC(C)(C)CBr',)]",True
+sole favored,CC(C)(C)CC(C)(C)C · Br2/hv,CC(C)(C)C(Br)C(C)(C)C,"('CC(C)(C)C(Br)C(C)(C)C',)",True
+candidate,CC(C)(C)CC(C)(C)C · Cl2/hv,CC(C)(C)CC(C)(C)CCl,"[('CC(C)(C)CC(C)(C)CCl',), ('CC(C)(C)C(Cl)C(C)(C)C',)]",True
+sole favored,CC(C)(C)CC(C)(C)C · Cl2/hv,CC(C)(C)CC(C)(C)CCl,"('CC(C)(C)CC(C)(C)CCl',)",True
+candidate,CC(=O)CC(C)CC=O · NaBH4,CC(=O)CC(C)CCO,"[('CC(=O)CC(C)CCO',), ('CC(O)CC(C)CC=O',)]",True
+sole favored,CC(=O)CC(C)CC=O · NaBH4,CC(=O)CC(C)CCO,"('CC(=O)CC(C)CCO',)",True
+shared preference,two tertiary sites · Br2/hv,"['CCC(C)(Br)C(C)C', 'CCC(C)C(C)(C)Br']","['CCC(C)(Br)C(C)C', 'CCC(C)C(C)(C)Br']",True
+mechanism,CCC[C@H](Br)C · NaN3,SN2,['SN2'],True
+mechanism,CCC[C@@H](Br)C · NaSH,SN2,['SN2'],True
+mechanism,CCCCC=C · HBr,polar addition,"['polar addition', 'polar addition', 'polar addition', 'polar addition']",True
+relative stereo,CC/C=C/CC,CC[C@H]1CC=CC[C@@H]1CC,"[('CC[C@@H]1CC=CC[C@H]1CC',), ('CC[C@H]1CC=CC[C@@H]1CC',)]",True
+relative stereo,CC/C=C\CC,CC[C@H]1CC=CC[C@H]1CC,"[('CC[C@@H]1CC=CC[C@@H]1CC',)]",True
+puzzle,CCCCBr → CCCCC(=O)O,['CCCCC#N'],['CCCCC#N'],True
+puzzle,CCC(C)CO → CCC(C)C#N,['CCC(C)C=O'],['CCC(C)C=O'],True
+puzzle,CCCCC=O → CCCCCO,"['LiAlH4', 'NaBH4']","['LiAlH4', 'NaBH4']",True
+stock search,"['CCCCCBr', 'CCC=O'] → CCCCCC(O)CC in 2",True,stock matched,True
+stock search,"['CCCCCBr', 'CCC=O'] → CCCCCC(O)CC in 1",False,no route within limits,True
+stock search,['CCCCBr'] → CCCCC#N in 1,False,no route within limits,True
+stock search,['CCC(=O)OCCCC'] → CCCC=O in 2,True,stock matched,True
+stock search,['CCC(C)=O'] → CC[C@@H](C)O in 1,False,no route within limits,True
+stock search,['C=CCCCC'] → C/C=C/CCC in 1,True,stock matched,True
+stock search,['C=CCCCC'] → C/C=C\CCC in 1,True,stock matched,True
+stock search,['C=CCCCC'] → CC/C=C/CC in 1,False,no route within limits,True
+stock search,['CC(Br)CCCC'] → C/C=C/CCC in 1,False,no route within limits,True

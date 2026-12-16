@@ -1,0 +1,42 @@
+reference,metric,expected,actual,status
+B548 11 worked,cuprate substitution,['CCC1CCCC1'],['CCC1CCCC1'],match
+B1067 22 R=ethyl,hydrolysis both fragments,"['CCC(=O)O', 'CO']","['CCC(=O)O', 'CO']",match
+B1101 23 fragment,nicotinamide ring,aromatic,aromatic,match
+B1143 24 inferred,pyruvates per glucose by C only,2,2.0,match
+B1191 26 inferred,adenine formula,C5H5N5,C5H5N5,match
+B1191 26 inferred,guanine formula,C5H5N5O,C5H5N5O,match
+B1191 26 inferred,cytosine formula,C4H5N3O,C4H5N3O,match
+B1191 26 inferred,uracil formula,C4H4N2O2,C4H4N2O2,match
+B1191 26 inferred,thymine formula,C5H6N2O2,C5H6N2O2,match
+B1219 27 inferred,C=C monomer formula,C2H4,C2H4,match
+B1219 27 inferred,C=CCl monomer formula,C2H3Cl,C2H3Cl,match
+B1219 27 inferred,C=CC monomer formula,C3H6,C3H6,match
+B1219 27 inferred,C=Cc1ccccc1 monomer formula,C8H8,C8H8,match
+B1219 27 inferred,FC(F)=C(F)F monomer formula,C2F4,C2F4,match
+B1219 27 inferred,C=CC#N monomer formula,C3H3N,C3H3N,match
+B1258 28.5 table28.1,2 pi bonds thermal,conrotatory,conrotatory,match
+B1258 28.5 table28.1,2 pi bonds photochemical,disrotatory,disrotatory,match
+B1258 28.5 table28.1,3 pi bonds thermal,disrotatory,disrotatory,match
+B1258 28.5 table28.1,3 pi bonds photochemical,conrotatory,conrotatory,match
+B1258 28.5 table28.1,4 pi bonds thermal,conrotatory,conrotatory,match
+B1258 28.5 table28.1,4 pi bonds photochemical,disrotatory,disrotatory,match
+B1258 28.5 table28.1,5 pi bonds thermal,disrotatory,disrotatory,match
+B1258 28.5 table28.1,5 pi bonds photochemical,conrotatory,conrotatory,match
+B1258 28.5 table28.1,6 pi bonds thermal,conrotatory,conrotatory,match
+B1258 28.5 table28.1,6 pi bonds photochemical,disrotatory,disrotatory,match
+B1258 28.5 table28.1,7 pi bonds thermal,disrotatory,disrotatory,match
+B1258 28.5 table28.1,7 pi bonds photochemical,conrotatory,conrotatory,match
+S168 17.8,axial elimination,{'C1=CCCCC1'},{'C1=CCCCC1'},match
+S168 17.8,equatorial cannot eliminate,{'Flip required'},{'Flip required'},match
+S168 17.8,lowest energy leaving group,equatorial,axial,review
+S359 32.8,"cis-1,3 lowest chair","['equatorial', 'equatorial']","['equatorial', 'equatorial']",match
+S365 33.1,syn diol set,"['O[C@@H](c1ccccc1)[C@@H](O)c1ccccc1', 'O[C@H](c1ccccc1)[C@H](O)c1ccccc1']","['O[C@@H](c1ccccc1)[C@@H](O)c1ccccc1', 'O[C@H](c1ccccc1)[C@H](O)c1ccccc1']",match
+S365 33.1,anti diol set,['O[C@H](c1ccccc1)[C@@H](O)c1ccccc1'],['O[C@H](c1ccccc1)[C@@H](O)c1ccccc1'],match
+S377 34.1,outcomes connectivity,True,True,match
+S377 34.1,major_outcomes connectivity,True,False,review
+S392 35.2,supplied vinyl ether connectivity,['CCOC(=O)CC(C)(C)C=CC(C)C'],['CCOC(=O)CC(C)(C)C=CC(C)C'],match
+S392 35.2,trans geometry,['CCOC(=O)CC(C)(C)/C=C/C(C)C'],['CCOC(=O)CC(C)(C)C=CC(C)C'],review
+S486 40.9,B singlet integrations,"[1, 2, 3, 6]","[1, 2, 3, 6]",match
+S486 40.9,C vinyl doublets,2,0,review
+S486 40.9,B assisted sole leader,['CC(=O)CC(C)(C)C=O'],['CC(=O)CC(C)(C)C=O'],match
+S486 40.9,C assisted sole leader,['CC1(C)C=CC(=O)C1'],['CC1(C)C=CC(=O)C1'],match

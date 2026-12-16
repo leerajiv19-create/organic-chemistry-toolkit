@@ -100,4 +100,4 @@ def test_invalid_spectra(kwargs):
     with pytest.raises(ValueError):
         octk.solve_spectra("C2H6O", **kwargs)
     with pytest.raises(ValueError):
-        octk.solve_spectra("C6H6", ir=[1600])
+        octk.solve_spectra("C10H8", ir=[1600])  # fused rings are outside automatic search

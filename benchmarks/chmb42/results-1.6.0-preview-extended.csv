@@ -1,0 +1,73 @@
+source,measure,expected,observed,status
+2013 Q15,autonomous route,O=C(O)c1ccc([N+](=O)[O-])cc1,Friedel-Crafts methylation -> Cc1ccccc1 (unranked); aromatic nitration -> Cc1ccc([N+](=O)[O-])cc1 (major); benzylic oxidation -> O=C(O)c1ccc([N+](=O)[O-])cc1 (unranked),match
+2025 Q4,autonomous route,Oc1cccc(Br)c1,Friedel-Crafts acetylation -> CC(=O)c1ccccc1 (unranked); aromatic bromination -> CC(=O)c1cccc(Br)c1 (major); Baeyer-Villiger oxidation -> CC(=O)Oc1cccc(Br)c1 (major); aryl acetate hydrolysis -> Oc1cccc(Br)c1 (unranked),match
+2025 Q3d,missing reagents,"['HNO3/H2SO4', 'Fe/HCl', 'NaNO2/HCl']","['HNO3/H2SO4', 'Fe/HCl', 'NaNO2/HCl']",match
+2013 Q14b,product inclusion,CCCc1ccccc1,['CCCc1ccccc1'],match
+2013 Q14c,product inclusion,O=C(O)c1ccccc1,['O=C(O)c1ccccc1'],match
+2013 Q16 product,product inclusion,CC(=O)c1ccccc1,['CC(=O)c1ccccc1'],match
+2025 Q3b,product inclusion,N#CCc1ccccc1,['N#CCc1ccccc1'],match
+2025 Q3e,product inclusion,O=[N+]([O-])c1cccc(Br)c1,"['O=[N+]([O-])c1ccc(Br)cc1', 'O=[N+]([O-])c1cccc(Br)c1', 'O=[N+]([O-])c1ccccc1Br']",match
+2025 Q3e,sole favored,"('O=[N+]([O-])c1cccc(Br)c1',)","('O=[N+]([O-])c1cccc(Br)c1',)",match
+Tutorial 1 Q3,product inclusion,Brc1ccccc1,['Brc1ccccc1'],match
+2013 Q14d,guided template,CCCc1ccccc1,[],review
+2013 Q14e,guided template,c1ccccc1,['c1ccccc1'],match
+2025 Q3b guided,guided template,N#CCc1ccccc1,['N#CCc1ccccc1'],match
+2025 Q3c after rearrangement,guided template,O=C(O)c1ccccc1,['O=C(O)c1ccccc1'],match
+Lecture 10 p8,guided template,CCOC(=O)C(C)C(=O)CC,['CCOC(=O)C(C)C(=O)CC'],match
+Lecture 6 p21 hydrolysis,guided template,CC(=O)O,['CC(=O)O'],match
+2025 Q5 acetyl chloride proxy,sole major,"[('CC(=O)c1ccc(C(C)C)cc1',)]","[('CC(=O)c1ccc(C(C)C)cc1',), ('CC(=O)c1ccccc1C(C)C',)]",review
+"Lecture 7,8 p24 A",target present,True,True,match
+"Lecture 7,8 p24 B",target present,True,True,match
+"Lecture 7,8 p24 C",target present,True,True,match
+"Lecture 7,8 p24 D",target present,False,False,match
+2013 Q13a,PubChem lookup,O=[N+]([O-])c1cccc(O)c1,O=[N+]([O-])c1cccc(O)c1,match
+2013 Q13b,PubChem lookup,Nc1ccc(C(=O)O)cc1,Nc1ccc(C(=O)O)cc1,match
+2025 Q2a,PubChem lookup,CC(C)c1cccc(N)c1,CC(C)c1cccc(N)c1,match
+2025 Q2b,PubChem lookup,Cc1ccccc1[N+](=O)[O-],Cc1ccccc1[N+](=O)[O-],match
+2013 Q7,1H count,4,4,match
+2025 Q12,1H count,3,3,match
+Lecture 5 p12a,1H count,2,2,match
+Lecture 5 p12b,1H count,3,3,match
+2013 Q8,most downfield atom,[1],[1],match
+2025 Q13,most downfield atom,[4],[4],match
+2013 Q9,first-order splitting,t,t,match
+2025 Q14 simplified,first-order splitting,d,d,match
+2013 Q10,no candidate list,CC(Cl)C(Cl)Cl,['CC(Cl)C(Cl)Cl'] / 5; best fit; Saturated acyclic haloalkanes. No stereoisomer enumeration.,match
+2013 Q10,supplied shortlist,CC(Cl)C(Cl)Cl,['CC(Cl)C(Cl)Cl'] / 5; best fit,match
+2013 Q11,no candidate list,CCN(CC)CC,['CCN(CC)CC'] / 39; best fit; Saturated acyclic monoamines. No stereoisomer enumeration.,match
+2013 Q11,supplied shortlist,CCN(CC)CC,['CCN(CC)CC'] / 5; best fit,match
+2025 Q15,no candidate list,O=C(CCc1ccccc1)c1ccccc1,"['O=C(CCc1ccccc1)c1ccccc1'] / 694; best fit; Assumes 2 separate benzene ring(s), acyclic side chains, no O–O bonds. Other ring systems and unsaturation patterns excluded. No stereoisomer enumeration.",match
+2025 Q15,supplied shortlist,O=C(CCc1ccccc1)c1ccccc1,['O=C(CCc1ccccc1)c1ccccc1'] / 5; best fit,match
+2025 Q16,no candidate list,OCCc1ccccc1,"['OCCc1ccccc1'] / 19; best fit; Assumes 1 separate benzene ring(s), acyclic side chains, no O–O bonds. Other ring systems and unsaturation patterns excluded. No stereoisomer enumeration.",match
+2025 Q16,supplied shortlist,OCCc1ccccc1,['OCCc1ccccc1'] / 6; best fit,match
+2013 Q4,IR positive bands only,['B'],"['B', 'C']",review
+2013 Q6,IR positive bands only,['D'],"['B', 'D']",review
+2025 Q11,IR positive bands only,['E'],['E'],match
+2025 Q9,identical IR regions,['C'],['C'],match
+2013 Q5,IR midpoint proxy,BAC,"BAC: ['1750–1790', '1730–1770', '1770–1810']",match
+2025 Q10,IR midpoint proxy,BCA,"BCA: ['1710–1780', '1630–1700', '1680–1750']",match
+Lecture 4 p20,IR midpoint proxy,C,"C: ['1680–1750', '1700–1770', '1720–1790', '1690–1760', '1700–1770']",match
+2013 Q2 and 2025 Q7,proposed structure nominal M,88,88,match
+MS tutorial Q2,proposed structure nominal M,100,100,match
+MS tutorial Q3,proposed structure nominal M,74,74,match
+MS tutorial Q4,proposed structure nominal M,73,73,match
+Lecture 3 p17 candidate,proposed structure nominal M,44,44,match
+2025 Q16,proposed structure nominal M,122,122,match
+2013 Q3A,isotope pair,136 and 138 near equal,"{136: 100.0, 138: 97.35}",match
+2013 Q1,proposed C5H8O envelope,"[100, 5.6, 0.4]","[100.0, 5.54, 0.33]",match
+2013 Q11,proposed formula percentages,"{'C': 71.22, 'H': 14.94, 'N': 13.84}","{'C': 71.22, 'H': 14.94, 'N': 13.84}",match
+2025 Q1a / Tutorial 1 Q2b / 2013 Q12c,aromatic flag only,True,True,match
+2025 Q1b,aromatic flag only,False,False,match
+2025 Q1c,aromatic flag only,True,True,match
+2025 Q1d,aromatic flag only,False,False,match
+2025 Q1e / Tutorial 1 Q2a,aromatic flag only,True,True,match
+Lecture 1 p16 II / 2013 Q12d,aromatic flag only,True,True,match
+Tutorial 1 Q1a,aromatic flag only,False,True,review
+Tutorial 1 Q1b,aromatic flag only,True,True,match
+Tutorial 1 Q1c,aromatic flag only,False,False,match
+Tutorial 1 Q1d,aromatic flag only,True,True,match
+Tutorial 1 Q2c,aromatic flag only,False,False,match
+Tutorial 1 Q2d,aromatic flag only,True,True,match
+Lecture 2 p27,activation proxy,[3],[3],match
+Lecture 9 p10,acidity order,"[3, 1, 2, 4, 5]","[np.float64(17.5), np.float64(20.0), np.float64(9.5), np.float64(27.5), np.float64(50.0)]",match
+Lecture 11 p13,acidity order,[5],"[np.float64(38.0), np.float64(10.5), np.float64(4.5), np.float64(5.5), np.float64(-2.0)]",match

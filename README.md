@@ -9,6 +9,19 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
+Open the [retrosynthesis notebook](examples/Retrosynthesis.ipynb),
+[step-by-step setup](tools/RETROSYNTHESIS.md) or
+[1.5.8 PDF guide](Organic_Chemistry_Toolkit_V1.5.8_Guide.pdf).
+Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
+For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
+open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
+The local editor starts automatically after its one-time build. In **Compare routes**,
+you can also [include verified AI suggestions](tools/RETROSYNTHESIS.md#optional-ai-proposals).
+Load **Recover dienophile geometry** to [work backwards from a trans cycloadduct](tools/RETROSYNTHESIS.md#check-stereochemistry-before-accepting-a-route).
+Try **Move a terminal double bond** to [compare double-bond position and E/Z geometry](tools/RETROSYNTHESIS.md#moving-a-double-bond-versus-predicting-its-geometry).
+The [Chemistry Steps report](benchmarks/chemistry_steps/README.md) separates exact matches from
+candidate products that specify more stereochemistry than the question.
+
 ## Install from PyPI
 
 Use Python 3.11 or later on Windows, macOS or Linux. In a terminal, run:
@@ -78,8 +91,8 @@ rerun the dashboard cell. An old widget does not update itself.
 2. Choose **Ester from two branches** and click **Load route example**.
 3. Click **Compare routes**. Expand a route to see the inputs and product of each step.
 4. Inspect **routes** for starting materials and **steps** for conditions and forward checks.
-   Change **Total steps** from 3 to 2. With **Only from stock** enabled, neither
-   branch can be skipped, so the example no longer has a complete route.
+   Change **Total steps** from 3 to 2. With **Only from stock** enabled, two
+   steps are insufficient for the preparations and final esterification.
 
 In **Retro**, separate stock entries with semicolons (`CCBr; CC#N`).
 In **Plan routes** or Python, use a list (`["CCBr", "CC#N"]`).
@@ -96,8 +109,9 @@ print(plan["routes"])
 print(plan["steps"][["route", "step", "inputs", "reaction", "product", "check"]])
 ```
 
-The planner makes ethanol from bromoethane and acetic acid from acetonitrile,
-then combines the two by esterification. **Stock matched** refers to structural
+One route makes ethanol from bromoethane and acetic acid from acetonitrile,
+then combines the two by esterification. Other routes may reuse a prepared
+intermediate or use only part of the inventory. **Stock matched** refers to structural
 inputs only. Reagents, workup materials and quantities are outside the inventory.
 
 - **Ranking:** fewer unresolved steps first, then fewer missing materials when stock
@@ -142,9 +156,35 @@ Use `show=False` for tables alone.
 The example spectrum favors ethyl acetate. Lower penalties mean fewer or
 smaller mismatches. Automatic search covers acyclic C/H/O structures with
 at most seven heavy atoms, two oxygens, one double bond and no O–O bond.
-For rings or larger structures, pass `candidates` as a list of SMILES.
+For two degrees of unsaturation, the toolkit searches up to six C/O atoms
+(at most two oxygens): two double bonds, a triple bond, or a ring and a
+double bond. Bicyclic structures are excluded. The toolkit also searches
+saturated acyclic monoamines (up to six carbons),
+haloalkanes (up to five carbons and three halogens), and one or two separate
+benzene rings with up to four additional C/O atoms, at most two O and at
+most one extra double bond. Check `scope`: the assumed ring systems exclude
+other possible isomers. For other structures pass `candidates` as a list of SMILES.
 Check `leaders` for ties and `assignments` for conflicting evidence.
 Both tools have editable forms under Dashboard → Index.
+
+### Try a spectrum with overlapping peaks
+
+```python
+import organic_chemistry_toolkit as octk
+
+peaks = [(7.2, "m", 5), (4.15, "exchange", 1), (3.7, "t", 2), (2.7, "t", 2)]
+fit = octk.solve_spectra("C8H10O", peaks, [140.2, 128.4, 127.9, 125.7, 68.5, 44.6], [3350, 1600])
+print(fit["scope"], fit["searched"], fit["leaders"])
+print(octk.mass_spec("COCCCC", fragments=True)["fragments"])
+print(octk.aromaticity("C1=CC=C1", return_details=True)["classification"])
+print(octk.compare_acidity(["CC=O", "CC(C)=O", "CC(=O)CC(C)=O", "CCC#N", "CC"]))
+```
+
+The single 5H multiplet can cover several aromatic sites in 2-phenylethanol.
+Separate peaks stay separate. The mass table shows possible electron-ionization
+cuts, not measured intensities. Aromaticity details explain simple ring cases;
+the drawing still uses RDKit flags. Compare acidity by looking for the lowest
+midpoint, allowing for solvent effects and overlapping ranges.
 
 ## Compare competing reactions (1.2.0+)
 
@@ -171,7 +211,60 @@ inspect `favored_groups`, `notes` and the candidate table. Conditions apply to
 specific profiles only. A graph match doesn't establish yield or an exclusive product.
 `balance_reaction` expects a complete list of species, including byproducts.
 
+### CHMB41 examples
+
+In **Predict reaction**, select `NaSMe` or `NaSPh` for thiolate displacement,
+`MeOH` or `EtOH` for solvent capture, `NaOCl/AcOH` for controlled alcohol
+oxidation, or `Hg(OAc)2/MeOH/NaBH4` for methoxymercuration. For dienes try
+`HCl` or `HBr` first. Choose the separate `(thermodynamic)` profile only
+when the question assumes equilibrium. It compares substitution of the
+remaining double bond, and can leave ties.
+
+```python
+import organic_chemistry_toolkit as octk
+
+print(octk.compare_acidity(["ClCC(=O)O", "ClCCC(=O)O", "ClCCCC(=O)O"]))
+print(octk.predict_reaction("C=CC=C", "HBr (thermodynamic)")["favored"])
+for substrate, reagent in [("CC(Br)C(C)C", "EtOH"), ("OCCCC=C", "Br2")]:
+    result = octk.generate_mechanism(substrate, reagent, show=False)
+    print(result["status"], result["steps"][["path", "step", "action", "after"]])
+```
+
+Use **Generate mechanism** to see arrows. A `partial` result means some
+candidate paths could not be replayed. For example, the `Br2` arrow model
+shows a tethered alcohol closing a ring, while ordinary dibromination is
+listed separately as a possible product.
+
+### Try the textbook checks
+
+```python
+import organic_chemistry_toolkit as octk
+
+fit = octk.solve_spectra("C4H6O2", c_nmr=[178, 86, 40, 27], ir=[1770])
+print(fit["searched"], fit["leaders"], fit["status"])
+print(octk.structure_name("O=C(O)CCCCC(=O)O")["name"])
+steps = octk.generate_mechanism("O=C1CCC1", "NaBH4", show=False)["steps"]
+print(steps[["action", "after", "verified"]])
+print(octk.predict_reaction("CCC#CC", "HBr")["candidates"])
+```
+
+In **Solve spectra**, clear the proton list for this example. Inspect the
+carbon assignments and the IR band before accepting the lactone. In **Generate
+mechanism**, choose `NaBH4` or `LiAlH4` for an aldehyde or ketone. The second
+step represents later workup. In **Predict reaction**, `HBr` on an alkyne
+models one addition; inspect alternative positions and unspecified geometry.
+
+See the [textbook benchmark](benchmarks/textbooks/README.md) for paired
+results, additional challenges and the Clayden problem coverage index.
+
 ## Development
+
+Try the [original practice checks](benchmarks/transfer/README.md) to see how
+the toolkit handles competing reactions, ambiguous puzzles and stock constraints.
+The [CHMB41 comparison](benchmarks/chmb41/README.md) covers all ten chapters
+and selected final-review problems, with a separate mechanism audit.
+The [CHMB42 comparison](benchmarks/chmb42/README.md) covers the 2013 and 2025
+Winter midterms, tutorials and selected lecture examples.
 
 In a virtual environment, run `python -m pip install -e ".[dev]"` and
 `python -m pytest`. Edit the modules under `src/organic_chemistry_toolkit/`;
@@ -186,7 +279,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.5.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.5.0_Guide.pdf)
+📖 [V1.5.8 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/main/Organic_Chemistry_Toolkit_V1.5.8_Guide.pdf)
 
 The package guide includes:
 - All 186 functions with examples

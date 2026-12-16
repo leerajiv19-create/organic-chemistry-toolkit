@@ -219,9 +219,13 @@ from .prediction import predict_reaction, reagent_reference
 from .electron_flow import generate_mechanism
 from .structure_search import solve_spectra
 from .route_planner import plan_retrosynthesis
+from .puzzles import solve_synthesis_puzzle
+from .naming import structure_name
 from .dashboard_ui import dashboard
 
 __all__ = [
+    "structure_name",
+    "solve_synthesis_puzzle",
     "plan_retrosynthesis",
     "generate_mechanism",
     "solve_spectra",
