@@ -1,5 +1,12 @@
 # Changes
 
+## 1.7.1
+
+- Fix hidden ¹H and ¹³C labels, combine coincident proton intensities and keep integral traces clear of labels. Identify nuclei without shift estimates.
+- Show approximate substituent shifts and a second-order simulation for supported benzene rings. Dibenzo-p-dioxin now displays both 4H groups and an 8H aromatic trace.
+- Correct ethene splitting and missing positions for formaldehyde, pyrrole and supported imines.
+- Add a reproducible [synthesis-product plotting audit](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/benchmarks/synthesis_nmr.py) covering 592 structures. One ylide carbon has no shift estimate. These checks validate display and counting, not experimental accuracy.
+
 ## 1.7.0
 
 - Compare ¹H and ¹³C shift ranges against 66 published assignments. Improve nitrile, sulfoxide and chlorinated environments and symmetric aromatic splitting. Plot supplied site-specific J values in the tool index and include a decoupled ¹³C diagram in Spectroscopy.

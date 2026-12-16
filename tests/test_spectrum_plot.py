@@ -141,12 +141,62 @@ def test_proton_paste_expands_known_patterns_only():
         _read_peak_csv("1.25,3,invalid", proton=True)
 
 
+@pytest.mark.parametrize("selected", [None, 1])
+def test_naphthalene_overlapping_estimates_keep_both_integrals(selected):
+    from organic_chemistry_toolkit import predict_h_nmr
+
+    rows = predict_h_nmr("c1ccc2ccccc2c1")
+    peaks = [(r.ppm, r.H, r.splitting) for r in rows.itertuples()]
+    fig = _plot_spectrum("1H", peaks, selected=selected, integrate=True)
+    overview, integral = fig.axes
+    label, = overview.texts
+    assert "8H total" in label.get_text() and "4H (m) + 4H (m)" in label.get_text()
+    assert integral.lines[0].get_ydata()[-1] == 8
+
+
 def test_dense_samples_keep_selected_label_and_every_stick():
     samples = [(i / 100, 1) for i in range(1000)]
     ax = _plot_spectrum("1H", samples, selected=321).axes[0]
     assert sum(len(c.get_segments()) for c in ax.collections) == len(samples)
     assert len(ax.texts) < 12
     assert "3.21" in [label.get_text() for label in ax.texts]
+
+
+def test_equal_couplings_add_at_shared_line():
+    fig = _plot_spectrum("1H", [(3, 1, "dd")], couplings=(7, 7), integrate=True)
+    segments = fig.axes[0].collections[0].get_segments()
+    assert [s[1, 1] for s in segments] == pytest.approx([50, 100, 50])
+    assert fig.axes[-1].lines[0].get_ydata()[-1] == pytest.approx(1)
+
+
+def test_carbon_coincidences_are_counted_even_when_selected():
+    fig = _plot_spectrum("13C", [(30, 1), (30, 1), (31, 1)], selected=1)
+    assert {t.get_text() for t in fig.axes[0].texts} == {"30 ppm\n2 overlapping", "31"}
+
+
+def test_polycyclic_imine_keeps_its_proton_and_crowded_groups():
+    from organic_chemistry_toolkit import predict_h_nmr
+    table = predict_h_nmr("C1=CCC2(C=NC3CCCC3)C=Cc3ccccc3C2C1")
+    assert table.query("environment == 'imine'").H.sum() == 1
+    fig = _plot_spectrum("1H", [(r.ppm, r.H, r.splitting) for r in table.itertuples()], integrate=True)
+    assert len(fig.axes[0].texts) == table.ppm.nunique()
+    assert fig.axes[-1].lines[0].get_ydata()[-1] == pytest.approx(table.H.sum())
+    FigureCanvasAgg(fig).draw()
+    top = fig.axes[-1].transData.transform((0, table.H.sum()))[1]
+    assert all(t.get_bbox_patch().get_window_extent().ymin > top for t in fig.axes[0].texts)
+
+
+@pytest.mark.parametrize("smiles", ["COc1ccccc1", "Cc1ccccc1", "CC(O)CO", "CCCCC", "CCCO"])
+def test_crowded_estimates_label_every_center(smiles):
+    from itertools import combinations
+    from organic_chemistry_toolkit import predict_h_nmr
+
+    table = predict_h_nmr(smiles)
+    fig = _plot_spectrum("1H", [(r.ppm, r.H, r.splitting) for r in table.itertuples()])
+    FigureCanvasAgg(fig).draw()
+    boxes = [t.get_bbox_patch().get_window_extent() for t in fig.axes[0].texts]
+    assert len(boxes) == table.ppm.nunique()
+    assert not any(a.overlaps(b) for a, b in combinations(boxes, 2))
 
 
 @pytest.mark.parametrize("kind, peaks, options", [

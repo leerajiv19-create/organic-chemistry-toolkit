@@ -221,10 +221,17 @@ from io import BytesIO
 from PIL import Image
 plot = snapshot.split('alt="Spectral peak diagram" src="data:image/png;base64,')[1].split('"')[0]
 Image.open(BytesIO(b64decode(plot))).verify()
+field("Molecule").value = "c1ccc2c(c1)Oc1ccccc1O2"
+field("Run").click()
+field("Export HTML").click()
+aromatic, = set(Path().glob("toolkit-*.html")) - {exported, report}
+aromatic_html = aromatic.read_text("utf8")
+assert "second-order trace" in aromatic_html and aromatic_html.count("data:image/png;base64,") == 2
+field("Molecule").value = "CCO"
 field("Analysis").value = "¹³C NMR · drawing + shifts"
 field("Run").click()
 field("Export HTML").click()
-carbon, = set(Path().glob("toolkit-*.html")) - {exported, report}
+carbon, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic}
 carbon_html = carbon.read_text("utf8")
 assert "proton-decoupled" in carbon_html and carbon_html.count("data:image/png;base64,") == 2
 field("Investigation").value = "CHMB42 · alcohol IR choices"
@@ -265,7 +272,7 @@ choices = next(w for w in controls(quiz) if isinstance(w, widgets.RadioButtons))
 choices.index = 0
 field("Check answer").click()
 field("Export HTML").click()
-quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, carbon}
+quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic, carbon}
 text = quiz_report.read_text("utf8")
 assert 'alt="Quiz structure"' in text and "(selected)" in text and "Score:" in text
 assert "VBox(" not in text

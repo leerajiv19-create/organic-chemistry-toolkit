@@ -1,6 +1,7 @@
 include CHANGELOG.md
 include RELEASING.md
 include tools/build_guide.py
+include benchmarks/synthesis_nmr.py
 include examples/Toolkit_Starter.ipynb
 include examples/dashboard-home.jpg examples/ethanol-ir.png examples/ethyl-acetate-splitting.png
 include examples/Retrosynthesis.ipynb

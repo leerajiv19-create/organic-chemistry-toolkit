@@ -207,7 +207,8 @@ def dashboard_tour():
     text("Settings → Remember on this computer saves your preferences, favorites, history, structures and completed exam progress to ~/.octk/dashboard.json on the kernel computer. Use one dashboard at a time. Drafts and active sessions are not restored. Turning this off removes the file and keeps the current session.")
     section("Dashboard: compare evidence")
     sub("Follow an atom from a structure to a signal")
-    text("Open Spectra → Compare unknowns. Run Compare structures for the ester. Select a candidate, then choose Assigned atom. Compare its supplied and estimated signals using Comparison zoom. Predictions use the midpoints of shift ranges. Select a 2D peak to see a correlation map. COSY relates proton signals; HSQC and HMBC link proton and carbon signals.")
+    text("Open Spectra → Compare unknowns. Run Compare structures for the ester. Select a candidate, then choose Assigned atom. Compare its supplied and estimated signals using Comparison zoom. Select a 2D peak to see a correlation map. COSY relates proton signals; HSQC and HMBC link proton and carbon signals.")
+    text("In Predict from structure choose the proton drawing and shifts view. Try c1ccc2c(c1)Oc1ccccc1O2. Two groups of four H give eight in total. The lower trace simulates coupling within each ring at 400 MHz using illustrative ortho, meta and para J values of 8, 2 and 0.5 Hz. Supported benzene rings use approximate substituent effects. Other sites use range midpoints. A shared estimate does not prove equivalence.")
     text("With anywidget, try clicking the numbered atom and then a peak. Turn off Enable plot and atom clicks to use static diagrams. Use the dropdowns for overlapping signals. Atom numbers start at zero and observed peak numbers start at one.")
     sub("Inspect a splitting pattern")
     text("Try CCO in proton prediction. The CH₂ quartet is close to the purple OH signal. Fast proton exchange usually removes resolved OH or NH splitting; slow exchange can reveal coupling.")
@@ -643,7 +644,7 @@ text(
     "course_checks() tests original revision cases. Dashboard → Synthesis → Validation includes the Chemistry Online exercises. These tests do not grade written reasoning. Check kernel and version if a tool is missing. For notebook export, save the starter after running the tagged cell and supply its path. Online examples need network access. The following examples assume import organic_chemistry_toolkit as octk."
 )
 
-section("1.7.0  /  worked examples")
+section("1.7.1  /  worked examples")
 sub("Read an alcohol spectrum")
 text("Spectra → Predict from structure: enter CCO. CH₃ is a triplet and CH₂ a quartet. The OH proton often exchanges too fast for resolved coupling. In the carbon drawing + shifts view, equal stick heights are schematic, not integrals.")
 text("To try slower exchange, open predict_h_nmr in Tool index, leave equal_j off and enter the triples below in couplings. They give two neighboring atom numbers (starting at zero) and J in Hz. The CH₂ pattern now contains a quartet of doublets. The spacings are supplied; the positions are still illustrative.")

@@ -121,7 +121,7 @@ def _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites):
 
     names = {v: k for k, v in _ALIASES.items() if v in _SPLITS}
     for column, (index, center, label, lines) in enumerate(groups):
-        ax = fig.add_subplot(grid[1, column])
+        ax = fig.add_subplot(grid[-1, column])
         color = "#c2410c" if index == selected else _EXCHANGE_COLOR if label == "exchange" else "#155e75"
         # A single illustrative broadened envelope, not a fitted exchange rate.
         width = max(5, linewidth) if label == "exchange" else linewidth
@@ -138,7 +138,8 @@ def _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites):
             name = f"{sites.get(index, 'exchange')} · unsplit"
         if len(lines) > 1 and label in _SPLITS:
             name += "  ·  " + ":".join(str(math.comb(len(lines) - 1, j)) for j in range(len(lines)))
-        ax.set_title(f"{center:g} ppm · {name}", color=color, fontsize=9)
+        ax.set_title(f"{center:g} ppm · {name}", color=color,
+                     fontsize=8 if len(name) > 19 else 9)
 
 
 def _integral(ax, sticks):
@@ -152,12 +153,43 @@ def _integral(ax, sticks):
     left, right = ax.get_xlim()
     scale.step([max(left, xs[0]), *xs, min(right, xs[-1])], [0, *total, total[-1]],
                where="post", color=color, lw=1.4)
-    scale.set_ylim(0, total[-1] * 1.1)
+    # Reserve the top strip for labels so the step cannot cross their text.
+    scale.set_ylim(0, total[-1] * 1.3)
     scale.set_ylabel("Cumulative H", color=color)
     scale.tick_params(axis="y", colors=color)
 
 
+def _unplaced_note(table, nucleus):
+    """Account for unsupported nuclei explicitly instead of inventing positions."""
+    missing = table[table.ppm.isna()]
+    if missing.empty:
+        return ""
+    atoms = ", ".join(str(i) for sites in missing.atoms for i in sites)
+    return (f"No shift estimate for {missing[nucleus].sum()} {nucleus} "
+            f"(atom indices: {atoms}). Excluded from the plot. ")
+
+
+def _aromatic_trace(ax, lines, frequency, linewidth):
+    """Show the coupled system as a whole: transitions need not belong to one site."""
+    import numpy as np
+
+    positions, weights = zip(*lines)
+    margin = max(5, 4 * linewidth) / frequency
+    cutoff = max(weights) * 1e-4
+    visible = [p for p, w in lines if w >= cutoff]
+    x = np.linspace(min(visible) - margin, max(visible) + margin, 5001)
+    trace = np.zeros_like(x)
+    for position, weight in lines:
+        trace += weight / (1 + ((x - position) * 2 * frequency / linewidth) ** 2)
+    ax.plot(x, trace / trace.max(), color="#155e75", lw=1.4)
+    ax.set(xlim=(x[-1], x[0]), ylim=(0, 1.1), yticks=[], xlabel="Chemical shift δ (ppm)")
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    ax.set_title(f"Coupled aromatic rings · {sum(weights):g}H total · {frequency:g} MHz"
+                 " · illustrative ortho/meta/para J = 8/2/0.5 Hz", loc="left", fontsize=10)
+
+
 def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False, exchange_sites=None, resolved_j=None,
+                   aromatic_lines=None,
                    couplings=(7, 2), linewidth=0.7, integrate=False, expand=True, window=None, zoom=1):
     """Return a Figure of relative sticks; selected indexes the original rows.
 
@@ -196,6 +228,8 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
                  title="IR · supplied transmittance" if measured else "IR · simulated from peak list")
         return fig
     signals = []
+    proton_groups = {}
+    carbon_groups = {}
     sticks = []
     resolved = []
     split_labels = set()
@@ -211,6 +245,8 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         if kind == "MS" and x <= 0:
             raise ValueError("m/z must be positive.")
         caption = f"{x:g}"
+        if kind == "13C":
+            carbon_groups.setdefault(x, []).append(index)
         lines = [(x, y)]
         if len(row) == 3:
             if resolved_j and index in resolved_j:
@@ -225,6 +261,7 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
             if label == "exchange":
                 exchange.add(index)
             caption += f"\n{y:g}H, {sites.get(index, label) if label == 'exchange' else label}"
+            proton_groups.setdefault(x, []).append((index, y, label))
             if label not in _UNRESOLVED or label == "exchange":
                 resolved.append((index, x, label, lines))
         signals.append((x, max(height for _, height in lines), caption))
@@ -237,13 +274,27 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         raise ValueError("Selected peak index is out of range.")
 
     expand = expand and bool(resolved)
-    fig = Figure(figsize=(10, 5.9 if expand else 3.6), layout="constrained")
-    if expand:
-        groups = sorted(resolved, key=lambda g: (g[0] != selected, len(g[3]) == 1, -g[1]))[:4]
+    heights = [2] + ([1.5] if aromatic_lines else []) + ([1] if expand else [])
+    fig = Figure(figsize=(10, 3.6 + 2.3 * (len(heights) - 1)), layout="constrained")
+    if expand or aromatic_lines:
+        # Show a repeated expansion only once, keeping distinct J patterns.
+        groups = []
+        seen = set()
+        for group in sorted(resolved, key=lambda g: (g[0] != selected, len(g[3]) == 1, -g[1])):
+            i, x, label, lines = group
+            key = (x, label, sites.get(i), tuple(p for p, _ in lines))
+            if key not in seen:
+                groups.append(group)
+                seen.add(key)
+            if len(groups) == 4:
+                break
         groups.sort(key=lambda g: -g[1])
-        grid = fig.add_gridspec(2, len(groups), height_ratios=(2, 1), hspace=0.13)
+        grid = fig.add_gridspec(len(heights), len(groups) or 1, height_ratios=heights, hspace=0.13)
         ax = fig.add_subplot(grid[0, :])
-        _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites)
+        if aromatic_lines:
+            _aromatic_trace(fig.add_subplot(grid[1, :]), aromatic_lines, frequency, linewidth)
+        if expand:
+            _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites)
     else:
         ax = fig.subplots()
     title = titles[kind]
@@ -254,20 +305,33 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         if split_labels & _COMPOUND:
             title += f" and {couplings[1]:g} Hz"
     if split_labels & (_UNRESOLVED - {"exchange"}):
-        title += "  ·  unresolved: centers only"
+        title += "  ·  multiplet centers in overview" if aromatic_lines else "  ·  unresolved: centers only"
     if exchange:
         title += "  ·  fast exchange: no resolved splitting"
-    ax.set_title(title, loc="left", fontsize=11)
+    ax.set_title(title, loc="left", fontsize=10 if len(title) > 95 else 11)
     ax.set_xlabel("m/z" if kind == "MS" else "Chemical shift δ (ppm)")
     ax.set_ylabel("Relative intensity (%)")
     ax.set_ylim(-3, 128)
     ax.set_yticks(range(0, 101, 25))
     ax.spines[["top", "right"]].set_visible(False)
     ax.axhline(0, color="#64748b", lw=0.8)
-    maximum = max(height for _, height, _ in sticks)
+    # Coincident proton lines add intensity, including equal-J components
+    # within a multiplet. Keep the original areas for the cumulative integral.
+    drawing = sticks
+    if proton_groups:
+        merged = {}
+        for x, y, i in sticks:
+            key = round(x, 11)
+            _, area, first = merged.get(key, (x, 0, i))
+            merged[key] = (x, area + y, i if selected == i else first)
+        drawing = list(merged.values())
+        for x, _, i in sticks:
+            center, height, caption = signals[i]
+            signals[i] = (center, max(height, merged[round(x, 11)][1]), caption)
+    maximum = max(height for _, height, _ in drawing)
     for highlight, color in ((False, "#155e75"), (True, "#c2410c")):
         group = [(x, y / maximum * 100, _EXCHANGE_COLOR if i in exchange and not highlight else color)
-                 for x, y, i in sticks if (i == selected) == highlight]
+                 for x, y, i in drawing if (i == selected) == highlight]
         if group:
             xs, ys, colors = zip(*group)
             ax.vlines(xs, 0, ys, color=colors, lw=1.6 if highlight else 0.85)
@@ -276,7 +340,7 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     high = max(x for x, _, _ in sticks)
     if kind == "MS":
         low = 0
-    padding = max(high - low, 1) * 0.08
+    padding = max(high - low, 25 if kind == "13C" else 1) * 0.08
     ax.set_xlim((0, high + padding) if kind == "MS" else (high + padding, low - padding))
     if window is not None:
         ax.set_xlim(window)
@@ -288,28 +352,75 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     if integrate and kind == "1H":
         _integral(ax, sticks)
 
+    # Distinct environments can share a shift estimate. Keep every stick
+    # and its integral, but label the common center only once.
+    hidden = set()
+    for center, indices in carbon_groups.items():
+        if len(indices) > 1:
+            anchor = selected if selected in indices else max(indices, key=lambda i: signals[i][1])
+            hidden.update(i for i in indices if i != anchor)
+            signals[anchor] = (center, max(signals[i][1] for i in indices),
+                               f"{center:g} ppm\n{len(indices)} overlapping")
+    for center, group in proton_groups.items():
+        if len(group) < 2:
+            continue
+        indices = [i for i, _, _ in group]
+        anchor = selected if selected in indices else max(indices, key=lambda i: signals[i][1])
+        hidden.update(i for i in indices if i != anchor)
+        total = sum(area for _, area, _ in group)
+        detail = " + ".join(f"{area:g}H ({sites.get(i, label)})" for i, area, label in group)
+        if len(detail) > 34:
+            detail = f"{len(group)} overlapping signals"
+        caption = f"{center:g} ppm · {total:g}H total\n{detail}"
+        signals[anchor] = (center, max(signals[i][1] for i in indices), caption)
+
     # Give the selected signal first claim on label space in crowded lists.
-    marked = []
     start, stop = sorted(ax.get_xlim())
-    clearance = (stop - start) * 0.11
+    span = stop - start
+    # Keep labels in ppm order so leaders don't cross in tight clusters.
+    placed = {}
+    visible = sorted((x, i) for i, (x, _, _) in enumerate(signals)
+                     if i not in hidden and start <= x <= stop)
+    if (proton_groups or carbon_groups) and len(visible) <= 12:
+        widths = {i: span * max(.04, .005 * max(map(len, signals[i][2].splitlines())))
+                  for _, i in visible}
+        if 2 * sum(widths.values()) > span:
+            # Several shared centers can fill the entire label row. Preserve
+            # their totals and refer to the table for individual contributions.
+            for x, i in visible:
+                group = proton_groups.get(x, ())
+                if len(group) > 1:
+                    total = sum(area for _, area, _ in group)
+                    signals[i] = (x, signals[i][1], f"{x:g}\n{total:g}H ({len(group)} groups)")
+                    widths[i] = .065 * span
+                elif len(carbon_groups.get(x, ())) > 1:
+                    signals[i] = (x, signals[i][1], f"{x:g}\n×{len(carbon_groups[x])}")
+                    widths[i] = .04 * span
+        if 2 * sum(widths.values()) <= span:
+            edge = start
+            for x, i in visible:
+                placed[i] = max(x, edge + widths[i])
+                edge = placed[i] + widths[i]
+            edge = stop
+            for x, i in reversed(visible):
+                placed[i] = min(placed[i], edge - widths[i])
+                edge = placed[i] - widths[i]
+    marked = []
     for i in sorted(range(len(signals)), key=lambda i: (i != selected, i in exchange, -signals[i][1])):
+        if i in hidden:
+            continue
         x, y, caption = signals[i]
         if not start <= x <= stop:
             continue
-        position = x
-        if any(abs(x - other) < clearance for other, _ in marked):
-            # Keep a nearby carbon multiplet and exchangeable proton distinct.
-            if i not in exchange and not any(j in exchange and abs(x-other) < clearance for other, j in marked):
-                continue
-            position = next((p for p in (x - 1.5 * clearance, x + 1.5 * clearance)
-                             if start < p < stop and all(abs(p-other) >= clearance for other, _ in marked)), None)
-            if position is None:
-                continue
-        marked.append((position, i))
+        position = placed.get(i, x)
+        if not placed and any(abs(p - x) < .11 * span for p in marked):
+            continue
+        marked.append(position)
         color = "#c2410c" if i == selected else _EXCHANGE_COLOR if i in exchange else "#164e63"
         height = y / maximum * 100
-        ax.annotate(caption, (x, height), xytext=(position, height + (9 if position != x else 3)),
-                    arrowprops=dict(arrowstyle="-", color=color) if position != x else None,
+        leader = position != x or (integrate and kind == "1H")
+        ax.annotate(caption, (x, height), xytext=(position, 106 if leader else height + 3),
+                    arrowprops=dict(arrowstyle="-", color=color) if leader else None,
                     ha="center", va="bottom", fontsize=9, color=color,
                     weight="bold" if i == selected else "normal",
                     bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9, "pad": 1})

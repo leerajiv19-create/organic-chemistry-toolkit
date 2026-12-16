@@ -1447,19 +1447,33 @@ def dashboard(tab="Home"):
         show_settings()
         return frame
 
-    def proton_plot(table):
-        from ._spectrum_plot import _plot_spectrum
+    def proton_plot(table, source):
+        from ._aromatic_nmr import _ring_lines
+        from ._spectrum_plot import _plot_spectrum, _unplaced_note
         from ._spectra_workspace import _figure_html
 
         rows = list(table.dropna(subset=["ppm"]).itertuples())
         peaks = [(r.ppm, r.H, r.splitting) for r in rows]
         sites = {i: r.environment for i, r in enumerate(rows) if r.splitting == "exchange"}
         resolved = {i: r.resolved_J_Hz for i, r in enumerate(rows) if getattr(r, "resolved_J_Hz", ())}
+        if missing := _unplaced_note(table, "H"):
+            display(HTML(missing))
         if peaks:
-            note = "Illustrative shift midpoints only. Signals without shift estimates are omitted."
+            note = ("Illustrative shifts: substituent estimates for supported benzene rings, "
+                    "range midpoints otherwise.")
+            lines = [] if resolved else _ring_lines(molecule(source), rows, 400)
+            if lines:
+                note += (" The second-order trace models supported rings independently, with "
+                         "estimated shifts and couplings. It excludes coupling to other groups.")
             if sites:
                 note += " Exchangeable H is shown as one illustrative broad peak; its position and width vary."
-            fig = _plot_spectrum("1H", peaks, exchange_sites=sites, resolved_j=resolved)
+            window = None
+            if len({r.ppm for r in rows}) < len(rows):
+                note += " Overlapping estimates do not imply equivalent protons or identical measured shifts."
+                if len({r.ppm for r in rows}) == 1:
+                    window = max(r.ppm_range[1] for r in rows), min(r.ppm_range[0] for r in rows)
+            fig = _plot_spectrum("1H", peaks, exchange_sites=sites, resolved_j=resolved,
+                                 window=window, aromatic_lines=lines)
             display(HTML(note + _figure_html(fig)))
 
     def spectra():
@@ -1468,10 +1482,12 @@ def dashboard(tab="Home"):
         def nmr_view(s, hydrogen):
             display(hydrogen_nmr(s) if hydrogen else carbon_nmr(s))
             if not hydrogen:
-                from ._spectrum_plot import _plot_spectrum
+                from ._spectrum_plot import _plot_spectrum, _unplaced_note
                 from ._spectra_workspace import _figure_html
 
                 table = predict_c_nmr(s)
+                if missing := _unplaced_note(table, "C"):
+                    display(HTML(missing))
                 peaks = [(r.ppm, 1) for r in table.dropna(subset=["ppm"]).itertuples()]
                 if peaks:
                     display(HTML("Illustrative proton-decoupled ¹³C midpoints. Equal heights are not "
@@ -1479,7 +1495,7 @@ def dashboard(tab="Home"):
                                  + _figure_html(_plot_spectrum("13C", peaks))))
                 return table
             table = predict_h_nmr(s)
-            proton_plot(table)
+            proton_plot(table, s)
             return table
 
         prediction = analysis(
@@ -2048,7 +2064,7 @@ def dashboard(tab="Home"):
                 shared["graph"] = args["G"]
                 shared["path"] = value
             if name == "predict_h_nmr":
-                proton_plot(value)
+                proton_plot(value, args["name"])
             _show_tool_value(name, value)
             if name == "solve_synthesis_puzzle":
                 for answer in value["answers"].head(3).itertuples():

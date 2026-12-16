@@ -9,9 +9,9 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/tools/RETROSYNTHESIS.md) or
-[1.7.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/Organic_Chemistry_Toolkit_V1.7.0_Guide.pdf).
+Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/examples/Retrosynthesis.ipynb),
+[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/tools/RETROSYNTHESIS.md) or
+[1.7.1 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/Organic_Chemistry_Toolkit_V1.7.1_Guide.pdf).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
@@ -22,9 +22,9 @@ Try **Move a terminal double bond** to [compare double-bond position and E/Z geo
 The [Chemistry Steps report](benchmarks/chemistry_steps/README.md) separates exact matches from
 candidate products that specify more stereochemistry than the question.
 
-**New in 1.7.0:** [Try the NMR and reaction examples](#worked-examples-for-170),
+**Updated in 1.7.1:** [Try the NMR and reaction examples](#worked-examples-for-171),
 [save a drawing project](#dashboard-tour) or inspect the
-[experimental comparisons](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/benchmarks/v170/README.md).
+[experimental comparisons](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/benchmarks/v170/README.md).
 
 **New in 1.6.0:** [Dashboard tour](#dashboard-tour), [autonomous synthesis examples](#autonomous-synthesis)
 and [before/after benchmarks](benchmarks/phase5/README.md).
@@ -79,7 +79,7 @@ accepts that JSON or a single `.mol` drawing. Opening a project merges
 the library and replaces your active molecule and notes. It does not store
 exam answers, calculations or the editor layout.
 
-### Worked examples for 1.7.0
+### Worked examples for 1.7.1
 
 Try ethanol (`CCO`) in **Spectra → Predict from structure**. The CH₂ quartet sits
 near the unsplit OH in the illustration. Rapid exchange is the default;
@@ -87,7 +87,27 @@ if coupling is resolved, use **Tool index → predict_h_nmr**. Enter `CCO`
 and `[(0,1,7),(1,2,5)]` in **couplings**, leaving **equal_j** off.
 The two spacings in the CH₂ expansion now use your J values. The **¹³C NMR ·
 drawing + shifts** option shows two carbon environments. Plotted positions
-are range midpoints, not measured shifts.
+are estimates, not measured shifts.
+
+**Aromatic example:** In **Spectra → Predict
+from structure**, choose **¹H NMR · drawing + shifts** and enter
+`c1ccc2c(c1)Oc1ccccc1O2`. The overview counts two sets of four hydrogens.
+The trace below shows how coupling can change line spacing and intensity.
+It treats the two rings independently at 400 MHz, with illustrative
+ortho/meta/para couplings of 8, 2 and 0.5 Hz. This is a simulation, not an
+experimental spectrum. Supplied couplings take priority over this model.
+
+Supported benzene rings use rounded substituent corrections relative to
+7.36 ppm, following the [additive approach discussed by UW–Madison](https://www2.chem.wisc.edu/deptfiles/OrgLab/handouts/Estimating%20the%201H%20shifts%20of%20aryl%20H-atoms.pdf).
+An aryloxy group is approximated as alkoxy. Other sites, including fused
+aromatic systems such as naphthalene and heteroaromatics, use range midpoints.
+When estimates coincide, check the contributions in the label and table:
+overlap does not establish chemical equivalence.
+
+Run `python benchmarks/synthesis_nmr.py` to stress-test the plots with
+generated synthesis intermediates, products and archived targets. The
+audit checks atom counts, integration and label placement, and reports
+unplaced nuclei separately. It does not score experimental accuracy.
 
 ```python
 import organic_chemistry_toolkit as octk
@@ -119,7 +139,7 @@ import organic_chemistry_toolkit as octk
 octk.dashboard()
 ```
 
-![Home screen in dark mode](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.0/examples/dashboard-home.jpg)
+![Home screen in dark mode](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.1/examples/dashboard-home.jpg)
 
 **Menu** shows or hides navigation. It starts closed in narrow notebooks.
 Type `ester` in **Find**, choose a match and press **Open**. **Index** still
@@ -146,7 +166,7 @@ modes use the same chemistry and scoring.
    solutions, enable **Compare two routes** and choose each route independently.
 4. **Spectra → Compare unknowns:** Run the ester example. Choose an atom or
    assignment and compare supplied and estimated NMR peaks on the same scale.
-   Predicted positions use shift-range midpoints. Select a **2D peak** for a
+   Predicted positions use estimated shifts. Select a **2D peak** for a
    correlation map. Clicks need `anywidget`; use the dropdowns for overlapping
    peaks or turn off **Enable plot and atom clicks** for static diagrams.
    In **Peak viewer**, zoom around a row. Purple steps sum entered H counts.
@@ -440,7 +460,7 @@ patterns like `dd`). Two-column rows have unknown splitting. **Use peak
 list** carries known splitting into the comparison. For a structure, choose
 **Predict from structure → ¹H NMR · drawing + shifts**.
 
-![Ethyl acetate splitting](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.0/examples/ethyl-acetate-splitting.png)
+![Ethyl acetate splitting](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.1/examples/ethyl-acetate-splitting.png)
 
 **Reading an IR trace:** In **Spectra → Peak viewer**, select **IR**.
 Ethanol loads automatically. Compare its broad O–H trough with the sharper
@@ -449,7 +469,7 @@ expands below 2000 cm⁻¹. Absorption lowers percent transmittance.
 For another molecule try `octk.ir_spectrum("CCO")` or **Predict from
 structure → IR spectrum**.
 
-![Illustrative ethanol IR spectrum](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.0/examples/ethanol-ir.png)
+![Illustrative ethanol IR spectrum](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.7.1/examples/ethanol-ir.png)
 
 - **Peak list** accepts wavenumber (400–4000 cm⁻¹), positive relative
   absorbance and optionally full width at half maximum in cm⁻¹. For
@@ -674,7 +694,7 @@ models one addition; inspect alternative positions and unspecified geometry.
 
 See the [textbook benchmark](benchmarks/textbooks/README.md) for paired
 results, additional challenges and the Clayden problem coverage index.
-V1.7.0 has executable checks for **443 of 444** numbered manual
+V1.7.1 has executable checks for **443 of 444** numbered manual
 problems across chapters 2–42. A check may cover just one part, such as the
 balance of a supplied equation. This is coverage, not an exam score.
 
@@ -837,7 +857,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.7.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.0/Organic_Chemistry_Toolkit_V1.7.0_Guide.pdf)
+📖 [V1.7.1 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/Organic_Chemistry_Toolkit_V1.7.1_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

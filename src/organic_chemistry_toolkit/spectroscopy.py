@@ -12,11 +12,14 @@ from .core import _group_patterns, molecule
 _shift_rules = [
     ("ester formyl", "[CH](=O)O[#6]", (7.8, 8.6), (155, 164)),
     ("carboxyl derivative", "[C](=O)[O,N]", (8, 8.6), (155, 185)),
-    ("aldehyde", "[CH]=O", (9, 10.5), (190, 205)),
+    ("aldehyde", "[CH,CH2]=O", (9, 10.5), (190, 205)),
+    ("imine", "[CX3;!$(C-[!#6])]=[NX2;+0]-[#6]", (7, 9), (145, 180)),
     ("thioester", "[CX3](=O)S[#6]", None, (185, 205)),
     ("conjugated ketone", "[C](=O)([#6])C=C", None, (185, 205)),
     ("ketone", "[C]=O", None, (195, 220)),
     ("aryl C–O", "c[OX2]", None, (140, 165)),
+    ("aromatic", "[cH]1[nH]ccc1", (6.2, 7.4), (110, 135)),
+    ("aromatic", "[cH]1c[nH]cc1", (5.7, 6.7), (100, 125)),
     ("aromatic", "c", (6.4, 8.6), (105, 160)),
     ("vinyl", "[CH,CH2]=C[OH]", (4.0, 6.8), (85, 125)),
     ("vinyl", "C=C", (4.5, 6.8), (100, 155)),
@@ -50,6 +53,7 @@ _shift_rules = [
     ("acid OH", "[OH]C=O", (10, 13), None),
     ("enol OH", "[OH]C=C", (4, 16), None),
     ("OH", "[OH]", (0.5, 7), None),
+    ("NH", "[nH]", (7, 13), None),
     ("NH", "[NH,NH2,NH3]", (0.5, 10), None),
     ("SH", "[SH]", (1, 4), None),
 ]
@@ -101,7 +105,10 @@ def _signal_ranks(m):
 
 
 def _signals(name, protons, equal_j=False):
+    from ._aromatic_nmr import _aryl_shifts
+
     m = molecule(name)
+    aryl = _aryl_shifts(m) if protons and any(a.GetIsAromatic() for a in m.GetAtoms()) else {}
     ranks = _signal_ranks(m)
     env = {}
     for label, p, h, c in _shift_rules:
@@ -132,8 +139,9 @@ def _signals(name, protons, equal_j=False):
             n = sum(b.GetTotalNumHs() for b in neighbors)
             # One symmetry class of ring H (e.g. benzene) cannot split itself.
             aromatic_partners = label == "aromatic" and any(
-                b.GetIsAromatic() and b.GetTotalNumHs() and ranks[b.GetIdx()] != rank
-                for b in m.GetAtoms()
+                ranks[j] != rank and m.GetAtomWithIdx(j).GetTotalNumHs()
+                for ring in m.GetRingInfo().AtomRings() if i in ring for j in ring
+                if m.GetAtomWithIdx(j).GetIsAromatic()
             )
             combine = (equal_j and a.GetHybridization() == Chem.HybridizationType.SP3
                        and all(b.GetHybridization() == Chem.HybridizationType.SP3 for b in neighbors))
@@ -160,12 +168,19 @@ def _signals(name, protons, equal_j=False):
                         and alkene.GetTotalNumHs() == 1
                         and alkyl.GetHybridization() == Chem.HybridizationType.SP3):
                     multiplicity = {1: "dd", 3: "dq"}.get(alkyl.GetTotalNumHs(), "m")
+            if label == "vinyl" and nh == 2 and any(
+                    b.GetTotalNumHs() == 2 and ranks[b.GetIdx()] == rank for b in a.GetNeighbors()):
+                multiplicity = "s"
+        ppm = np.mean(window) if window else np.nan
+        if label == "aromatic" and i in aryl:
+            ppm = aryl[i]
+            window = min(window[0], ppm), max(window[1], ppm)
         rows.append(
             [
                 ids,
                 label,
                 window,
-                np.mean(window) if window else np.nan,
+                ppm,
                 nh * len(ids) if protons else len(ids),
                 multiplicity if protons else nh,
             ]
@@ -184,7 +199,8 @@ def _signals(name, protons, equal_j=False):
 
 
 def predict_h_nmr(name, *, equal_j=False, couplings=None):
-    """Estimate proton shifts and splitting. Supply resolved (atom, atom, J Hz)
+    """Estimate proton shifts and splitting. Supported benzene rings use additive
+    substituent effects; other positions use range midpoints. Supply resolved (atom, atom, J Hz)
     triples for adjacent H-bearing sites, indexed from zero. These replace
     splitting at the listed sites only; include every resolved partner.
     Use equal_j instead for matching saturated vicinal J values.
