@@ -145,7 +145,13 @@ field("Only from stock").value = True
 field("Allow extra final stereo").value = True
 field("Compare routes").click()
 assert ui.last_result["status"] == "target variant"
-field("Allow extra final stereo").value = False
+isomer = ui.last_result["steps"].iloc[-1].target_stereoisomers[-1]
+field("Structure").value = isomer
+assert not field("Set exact target").disabled
+field("Set exact target").click()
+assert field("Target").value == isomer and not field("Allow extra final stereo").value
+field("Compare routes").click()
+assert ui.last_result["status"] == "stock matched"
 field("Total steps").value = 20
 assert field("Total steps").value == 20
 field("Search order").value = "astar"

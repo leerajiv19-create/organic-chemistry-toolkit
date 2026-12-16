@@ -6,6 +6,27 @@ from organic_chemistry_toolkit._disconnections import _inverses
 from organic_chemistry_toolkit._families import _families
 
 
+@pytest.mark.parametrize("reaction", [
+    "terminal alkyne hydration", "terminal alkyne hydroboration", "terminal acetylide formation",
+    "terminal alkyne hydrobromination", "terminal alkyne hydrochlorination",
+    "terminal alkyne oxidative cleavage", "HCl addition", "terminal alkyne deuteration",
+    "terminal alkyne double HBr addition",
+])
+def test_explicit_deuterium_excludes_only_the_labelled_alkyne_end(reaction):
+    labelled = reaction_outcomes("[2H]C#CC(C)C", reaction)
+    assert not labelled["invalid_outcomes"] and not labelled["outcomes"]
+    other_end = reaction_outcomes("[2H]C#CCC#C", reaction)
+    assert not other_end["invalid_outcomes"]
+    products, = other_end["outcomes"]
+    assert any(Chem.MolFromSmiles(p).HasSubstructMatch(Chem.MolFromSmarts("[2H]C#C")) for p in products)
+
+
+def test_sonogashira_consumes_only_the_unlabelled_end():
+    report = reaction_outcomes("Ic1ccccc1", "Sonogashira coupling", "[2H]C#CCC#C")
+    assert report["outcomes"] == [(Chem.CanonSmiles("[2H]C#CCC#Cc1ccccc1"),)]
+    assert not report["invalid_outcomes"]
+
+
 @pytest.mark.parametrize("name,rule,inverse,scope,inputs,expected", list(_families()),
                          ids=[row[0] for row in _families()])
 def test_family_products_and_reverse(name, rule, inverse, scope, inputs, expected):

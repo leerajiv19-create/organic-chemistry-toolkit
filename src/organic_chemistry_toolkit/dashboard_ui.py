@@ -508,7 +508,8 @@ def dashboard(tab="Home"):
             "not_found": "No route found within the selected steps and templates",
         }[graph.graph["status"]]
 
-    def panel(title, hint, controls, calculate, label="Run", *, routes=None, reset_inputs=None):
+    def panel(title, hint, controls, calculate, label="Run", *, routes=None, reset_inputs=None,
+              exact_target=None):
         run = button(label, "play", True)
         reset = button("Reset", "undo")
         save = button("Export HTML", "download")
@@ -537,7 +538,8 @@ def dashboard(tab="Home"):
                     interactive.children = (message,)
                 elif routes and routes():
                     from ._route_view import _route_view
-                    interactive.children = (_route_view(w, ui.last_result, lambda s: send_to(s, "Workspace")),)
+                    interactive.children = (_route_view(w, ui.last_result, lambda s: send_to(s, "Workspace"),
+                                                        exact_target=exact_target),)
                 with result:
                     report.show()
                 last = report
@@ -1324,6 +1326,8 @@ def dashboard(tab="Home"):
         variants.tooltip = "Allow a more specific final stereoisomer, never a conflicting configuration. Keep Require exact stereo on for strict intermediates."
         protect = check("Try protection", True)
         avoid_minor = check("Skip disfavored steps", False)
+        prefer = check("Prefer fewer competing steps", False)
+        replay = check("Review competing products", False)
         exclude = text("Exclude templates · separate with ;", "")
         exclude.placeholder = "e.g. esterification; ester aminolysis"
         only = check("Only from stock", False)
@@ -1331,7 +1335,8 @@ def dashboard(tab="Home"):
         assist = check("Use local AI suggestions · exact replay required")
         method = select("Search order", ["guided", "astar", "breadth"])
         ahead = field(w.IntSlider, "Forward levels", min=0, max=2, value=1)
-        strategy = w.VBox([line(method, ahead, carbon, assist), line(exclude, avoid_minor)])
+        strategy = w.VBox([line(method, ahead, carbon, assist), line(exclude, avoid_minor),
+                           line(prefer, replay)])
         count = field(w.IntSlider, "Routes to show", min=1, max=15, value=5)
         drawings = check("Draw routes", True)
         presets = {
@@ -1354,6 +1359,10 @@ def dashboard(tab="Home"):
             "Mask before metal insertion": ("CC(O)CCCC=O", "O=CCCCBr; CC=O", 4),
             "Retain a ketone": ("CC(=O)CCCCCO", "CC(=O)CCCCC(=O)OC", 3),
             "Inspect a competing site": ("CC(C)c1cccc(Br)c1", "CC(C)c1ccccc1", 1),
+            "Couple an aryl iodide": ("COc1ccc(-c2ccccc2)cc1", "COc1ccc(I)cc1; OB(O)c1ccccc1", 1),
+            "Prepare a boronate partner": (
+                "COc1ccc(-c2ccc(C#N)cc2)cc1",
+                "COc1ccc(I)cc1; N#Cc1ccc(Br)cc1; CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C", 2),
             "Compare ester routes": ("CCOC(C)=O", "CC(=O)O; CCO; CCC(C)=O", 1),
         }
         preset = select("Example", list(presets))
@@ -1365,6 +1374,9 @@ def dashboard(tab="Home"):
             method.value, ahead.value, carbon.value = "guided", 1, False
             variants.value = assist.value = False
             avoid_minor.value, exclude.value = False, ""
+            replay.value = prefer.value = preset.value == "Inspect a competing site"
+            if preset.value in ("Couple an aryl iodide", "Prepare a boronate partner"):
+                ahead.value, carbon.value, replay.value = 0, True, True
             if preset.value == "Prepare the amine partner":
                 ahead.value = 2
             if preset.value in ("Recover dienophile geometry", "Recover both alkene partners",
@@ -1415,6 +1427,7 @@ def dashboard(tab="Home"):
                     allow_target_variants=variants.value,
                     exclude=[rx.strip() for rx in exclude.value.split(";") if rx.strip()],
                     avoid_minor=avoid_minor.value,
+                    prioritize_selectivity=prefer.value, review_competition=replay.value,
                 )
                 shared["result"] = ui.last_result = value
                 _show_tool_value("plan_retrosynthesis", value)
@@ -1461,6 +1474,11 @@ def dashboard(tab="Home"):
                 ai: "AI search", "Compare routes": "Compare routes", skeletons: "Analyse cuts"
             }.get(kind.value, "Build tree")
 
+        def set_exact_target(smiles):
+            kind.value = "Compare routes"
+            target.value = smiles
+            strict.value, variants.value = True, False
+
         frame = panel(
             "Retrosynthesis",
             "Choose <b>Skeletons and cuts</b> to compare carbon graphs, or <b>Compare routes</b> for forward-checked plans. Separate stock with semicolons. Carbon tracing requires stock. Set forward levels to 0 for reverse search alone.",
@@ -1468,6 +1486,7 @@ def dashboard(tab="Home"):
             calculate,
             "Build tree",
             routes=lambda: kind.value == "Compare routes" and drawings.value,
+            exact_target=set_exact_target,
         )
         listen(kind, show_settings)
         def require_stock():
@@ -1656,8 +1675,9 @@ def dashboard(tab="Home"):
                 from ._pubchem_spectra import _cid_structure
                 from ._overlay import _show_overlay
                 kind = entry["technique"].split()[0]
-                _show_overlay(molecule(_cid_structure(cid)), kind, [p[0] for p in entry["peaks"]],
-                              .5 if kind == "1H" else 10, model.value.strip(), row.value)
+                return _show_overlay(molecule(_cid_structure(cid)), kind, [p[0] for p in entry["peaks"]],
+                                     .5 if kind == "1H" else 10, model.value.strip(), row.value,
+                                     linked=True)
 
         lookup = panel("PubChem spectra",
                        "Online · Enter a name (Ethanol) or CID (702) and click Fetch and plot. Choose another record and click "
@@ -1673,7 +1693,23 @@ def dashboard(tab="Home"):
         positions = text("Observed positions", "1.17, 3.64")
         tolerance = field(w.FloatText, "Match tolerance", value=.5)
         local = text("Shift model JSON")
+        from ._shift_v2 import _SOLVENTS
+        solvent = select("Shift estimates", ["Rules / V1", "V2 pooled", *_SOLVENTS])
         model_line = local_file(local, "Load shift estimates", "shift-model.json")
+        if len(model_line.children) > 1:
+            model_line.children[1].on_click(lambda _: setattr(solvent, "index", 0))
+        if data and (data / "shift-model-v2.json").is_file():
+            load_v2 = button("Load V2 model", "folder-open")
+
+            def set_v2(_):
+                local.value = str(data / "shift-model-v2.json")
+                if solvent.index == 0:
+                    solvent.index = 1
+
+            load_v2.on_click(set_v2)
+            model_line.children += (load_v2,)
+        model_line = w.VBox([model_line, solvent, note(
+            "Choose a solvent for V2 only. Unsupported sites fall back to pooled estimates or rules.")])
         jcamp = text("IR or EI JCAMP file")
         visible(jcamp, False)
         focus = field(w.BoundedIntText, "Highlight row", value=0, min=0, max=1000)
@@ -1693,24 +1729,37 @@ def dashboard(tab="Home"):
             change_method()
             positions.value = "1.17, 3.64"
             local.value = ""
+            solvent.index = 0
 
         def compare_positions():
             from ._overlay import _show_overlay
             values = [float(x) for x in positions.value.replace(",", " ").split()]
-            _show_overlay(molecule(compound(target)), method.value, values, tolerance.value,
-                          local.value.strip(), focus.value, jcamp.value.strip())
+            return _show_overlay(molecule(compound(target)), method.value, values, tolerance.value,
+                                 local.value.strip(), focus.value, jcamp.value.strip(), linked=True,
+                                 solvent=None if solvent.index == 0 else "" if solvent.index == 1 else solvent.value)
 
         compare = panel("Overlay", "Enter shift centres (ppm), IR bands (cm⁻¹) or EI peaks (m/z), "
-                        "separated by commas. Leave blank to predict only. For NMR, enter a table row "
+                        "separated by commas. Leave blank to predict only. For NMR, select an atom or "
+                        "predicted line below the table to see linked signals, or enter a table row "
                         "and rerun to highlight its atoms. Set 0 to clear.",
                         [line(target, method), structure_picker(target), line(positions, tolerance),
                          model_line, line(focus, jcamp)], compare_positions, "Compare positions", reset_inputs=reset_overlay)
         listen(method, change_method)
-        for item in (target, method, positions, tolerance, local, focus, jcamp):
+        for item in (target, method, positions, tolerance, local, solvent, focus, jcamp):
             listen(item, compare.clear_previous)
         lab = _workbench(w, field, text, select, button, line, check, shared, ui, prediction, coupled, lookup)
-        lab.children = (*lab.children, compare)
-        lab.set_title(len(lab.children)-1, "Overlay")
+        lab.children = (*lab.children, compare, shared["image_panel"])
+        lab.set_title(len(lab.children)-2, "Overlay")
+        lab.set_title(len(lab.children)-1, "Read image")
+
+        def overlay_positions(kind, values):
+            method.value = kind
+            jcamp.value = ""
+            focus.value = 0
+            positions.value = ", ".join(f"{x:g}" for x in values)
+            lab.selected_index = lab.titles.index("Overlay")
+
+        shared["overlay_positions"] = overlay_positions
 
         def inspect_product(smiles):
             target.value = smiles

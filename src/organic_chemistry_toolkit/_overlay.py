@@ -22,7 +22,7 @@ def _match(predicted, observed, tolerance):
     return {int(i): int(j) for i, j in zip(*linear_sum_assignment(cost)) if d[i, j] <= tolerance}
 
 
-def _positions(mol, kind, model=None):
+def _positions(mol, kind, model=None, *, solvent=None):
     if kind == "IR":
         from ._ir_plot import _ir_bands
         return pd.DataFrame([(x, label) for x, _, _, label in _ir_bands(mol)],
@@ -40,7 +40,12 @@ def _positions(mol, kind, model=None):
         return pd.DataFrame([(mz, " / ".join(names)) for mz, names in sorted(ions.items())],
                             columns=["position", "environment"])
     frame = (predict_h_nmr if kind == "1H" else predict_c_nmr)(mol)
-    if model:
+    if solvent is not None:
+        from ._shift_v2 import _refine_v2
+        if not model:
+            raise ValueError("Select a local V2 shift model JSON or switch back to Rules / V1.")
+        frame = _refine_v2(mol, frame, model, solvent)
+    elif model:
         from ._local_shifts import _model, _refine
         frame = _refine(mol, frame, _model(model))
     return frame.rename(columns={"ppm": "position", "ppm_range": "rule range"})
@@ -83,12 +88,13 @@ def _compare(frame, observed, kind, tolerance, highlight=None):
     return fig, report, unmatched
 
 
-def _show_overlay(mol, kind, observed, tolerance, model="", focus=0, jcamp=""):
+def _show_overlay(mol, kind, observed, tolerance, model="", focus=0, jcamp="", *, linked=False,
+                  solvent=None):
     from IPython.display import HTML, display
     from rdkit.Chem import Draw
     from ._spectra_workspace import _figure_html
 
-    frame = _positions(mol, kind, model)
+    frame = _positions(mol, kind, model, solvent=solvent)
     if jcamp:
         from ._jcamp import _read_jcamp
         if observed:
@@ -136,8 +142,16 @@ def _show_overlay(mol, kind, observed, tolerance, model="", focus=0, jcamp=""):
     if kind == "EI":
         print("Nominal molecular ion and possible single cuts only. No intensity or ion survival prediction.")
     if model and kind in ("1H", "13C"):
-        print("Local median estimates; support counts training structures. Rule ranges are reference only. "
+        if solvent is not None:
+            print("V2 solvent:", solvent or "pooled", "· Check method for solvent support or fallback.")
+        print("Local estimates; support counts training structures. Rule ranges are reference only. "
               "CH₂ pairs are unordered; their individual couplings are unknown.")
     display(HTML(_figure_html(fig)))
     report.index += 1
     display(report)
+    if linked and kind in ("1H", "13C"):
+        try:
+            from ._linked_peaks import _linked_peaks
+            return _linked_peaks(mol, frame, kind)
+        except ImportError:
+            print("Use the row number to highlight atoms without the interactive widget.")

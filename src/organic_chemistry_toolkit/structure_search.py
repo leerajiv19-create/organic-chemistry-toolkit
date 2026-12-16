@@ -110,6 +110,21 @@ def _enumerate(info):
         )
     if 1 <= c <= 6 and elements == {"C", "N"} and n == 1 and dbe == 0:
         return _trees(c, 0, 1), "Saturated acyclic monoamines."
+    if (c >= 1 and n == 1 and o <= 1 and elements <= {"C", "N", "O"}
+            and dbe in (0, 1, 2) and c + o + n <= (5 if dbe == 2 else 6)):
+        trees = _trees(c, o, n)
+        if not dbe:
+            return trees, "Neutral acyclic C/H/N/O with one trivalent N and one O."
+        unsaturated = _double_bonds(trees)
+        cycles = _monocycles(trees)
+        if dbe == 1:
+            pool = unsaturated | cycles
+            families = "One double bond or one ring."
+        else:
+            pool = _double_bonds(unsaturated, allow_triples=True) | _double_bonds(cycles)
+            families = "Two double bonds, one triple bond, or a ring and double bond. No bicyclics."
+        return pool, ("Neutral C/H/N with at most one O and one trivalent N. " + families
+                      + " Formal graphs include potentially unstable structures; no zwitterions.")
     if (1 <= c <= 5 and elements <= {"C", *halogens} and dbe == 0
             and 1 <= sum(atoms.get(x, 0) for x in halogens) <= 3):
         trees = _trees(c, 0)
@@ -127,7 +142,7 @@ def _enumerate(info):
                 "Other ring systems and unsaturation patterns excluded."
             )
     raise ValueError(
-        "Auto search: small C/H/O (0–2 DBE), saturated monoamines or haloalkanes, "
+        "Auto search: small C/H/O or single-N C/H/N/O (0–2 DBE), saturated monoamines or haloalkanes, "
         "or one/two benzene rings with small C/H/O substituents. Otherwise supply candidates."
     )
 

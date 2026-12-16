@@ -53,6 +53,8 @@ def test_variant_is_not_replaced_by_requested_target():
     step = result["steps"].iloc[0]
     text = _text(view)
     assert "target variant" in text and "additional product stereo" in text
+    assert "Compatible final stereoisomers" in text
+    assert set(step.target_stereoisomers) == {step.forward_product, step.other_products[0][0]}
     assert "Required structure" in text and "schematic example" in text
     assert step.other_products[0][0] in text and step.cautions[0] in text
     assert "New mapped C–C bonds" in text and "input 2 atom" in text

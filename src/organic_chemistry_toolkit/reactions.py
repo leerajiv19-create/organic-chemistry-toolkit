@@ -277,7 +277,7 @@ _RETRO_TEMPLATES = [
     ),
     (
         "1,5-Dicarbonyl from Michael addition",
-        "[CX4:1]([C:2]=[O:3])[C:4][C:5][C:6]=[O:7]>>[C:1][C:2]=[O:3].[C:4]=[C:5][C:6]=[O:7]",
+        "[CX4:1]([C:2]=[O:3])[CX4:4][CX4;!H0:5][C:6]=[O:7]>>[C:1][C:2]=[O:3].[C:4]=[C:5][C:6]=[O:7]",
         "Michael addition",
         "C-C disconnection",
     ),
@@ -338,13 +338,13 @@ _RETRO_TEMPLATES = [
     ("1,2-Dibromide from alkene", "[C:1](Br)[C:2]Br>>[C:1]=[C:2]", "bromination", "Addition"),
     (
         "(Z)-Alkene from alkyne (Lindlar)",
-        "[#6:1]/[C;!r3;!r4;!r5;!r6;!r7:2]=[C:3]\\[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
+        "[#6:1]/[CH;!r3;!r4;!r5;!r6;!r7:2]=[CH:3]\\[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
         "Lindlar reduction",
         "Reduction",
     ),
     (
         "(E)-Alkene from alkyne (dissolving metal)",
-        "[#6:1]/[C;!r3;!r4;!r5;!r6;!r7:2]=[C:3]/[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
+        "[#6:1]/[CH;!r3;!r4;!r5;!r6;!r7:2]=[CH:3]/[#6:4]>>[#6:1][C:2]#[C:3][#6:4]",
         "dissolving metal reduction",
         "Reduction",
     ),

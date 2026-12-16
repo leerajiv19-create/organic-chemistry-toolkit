@@ -236,6 +236,42 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         "top": field(w.BoundedIntText, "Show candidates", min=1, max=100, value=5),
     }
     solve = button("Compare structures", "search", True)
+    find = button("Find CHNO formulas", "search")
+    formulas = select("Mass matches", [])
+    apply = button("Use formula", "check")
+    apply.disabled = True
+    mass_note = w.HTML()
+
+    def clear_matches(*_):
+        formulas.options = ()
+        apply.disabled = True
+        mass_note.value = ""
+
+    def find_formulas(_):
+        from .spectroscopy import formula_from_mass
+        clear_matches()
+        try:
+            table = formula_from_mass(float(fields["mass"].value), fields["ppm"].value)
+        except (ValueError, OverflowError):
+            mass_note.value = "Enter a positive neutral monoisotopic mass in Da, not an ion m/z."
+            return
+        formulas.options = [(f"{r.formula} · {r.error_ppm:+.3f} ppm · DBE {r.DBE:g}", r.formula)
+                            for r in table.head(100).itertuples()]
+        if formulas.options:
+            formulas.index = 0
+            apply.disabled = False
+        mass_note.value = (f"{len(table)} matches (up to 100 shown) · neutral CHNO only, "
+                           "C≤40 H≤82 N≤6 O≤12. Use formula replaces the formula but keeps any "
+                           "candidate list. Clear that list for bounded structure generation.")
+
+    def use_formula(_):
+        if formulas.value:
+            fields["formula"].value = formulas.value
+
+    find.on_click(find_formulas)
+    apply.on_click(use_formula)
+    for key in ("mass", "ppm"):
+        fields[key].observe(clear_matches, "value")
     clear = button("Clear absences", "eraser")
     clear.on_click(lambda _: setattr(fields["absent"], "value", ()))
     candidate = select("Inspect structure", [])
@@ -300,6 +336,7 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
 
     def load(*_):
         invalidate()
+        clear_matches()
         data = _EXAMPLES[preset.value]
         help_text.value = "<i>" + escape(data["hint"]) + "</i>"
         defaults = dict(partial=False, absent=(), top=5, ppm=5)
@@ -425,6 +462,12 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
             if not result["searched"]:
                 return
             summary.value = _comparison(result)
+            from ._unknown_review import _review
+            evidence, suggestions = _review(result)
+            summary.value += ("<details open><summary><b>Evidence and next checks</b></summary>"
+                              + evidence.to_html(index=False, border=0, na_rep="", escape=True)
+                              + "<ul>" + "".join(f"<li>{escape(s)}</li>" for s in suggestions)
+                              + "</ul></details>")
             csv = b64encode(result["assignments"].to_csv(index=False).encode("utf-8-sig")).decode()
             call = ", ".join(f"{k}={v!r}" for k, v in inputs.items() if v is not None or k == "formula")
             download.value = (f'<a download="assignments.csv" href="data:text/csv;base64,{csv}">Download assignments</a>'
@@ -460,6 +503,7 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         w.HTML("DEPT-135 in carbon order: + CH/CH₃, − CH₂, 0 absent, ? unknown."),
         line(fields["partial"]), w.HTML("<b>IR and mass</b> · Only select patterns you inspected and did not find."),
         line(fields["ir"], fields["absent"], clear), line(fields["mass"], fields["ppm"]),
+        line(find, formulas, apply), mass_note,
         line(solve, fields["top"]), results,
     ])
 
@@ -469,6 +513,30 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         pool.value = "\n".join(dict.fromkeys([*_tokens(pool.value), smiles]))
 
     shared["add_spectral_candidate"] = add_candidate
+
+    def transfer(kind, values, overlay, keep):
+        if overlay:
+            shared["overlay_positions"](kind, [r[0] for r in values])
+            return
+        if not keep:
+            preset.value = "Blank investigation"
+            load()
+        if kind == "1H":
+            fields["h"].value = "\n".join(f"{x:g} {label} {n:g}" for x, label, n in values)
+        else:
+            key = "c" if kind == "13C" else "ir"
+            fields[key].value = ", ".join(f"{r[0]:g}" for r in values)
+        if kind == "13C":
+            fields["dept"].value = ""
+        if kind != "IR":
+            fields["links"].value = ""
+            fields["partial"].value = True
+        else:
+            fields["absent"].value = ()
+        tabs.selected_index = 0
+
+    from ._image_lab import _image_lab
+    shared["image_panel"] = _image_lab(w, field, select, button, line, check, transfer)
     viewer = _peak_viewer(w, field, select, button, line, fields, tabs)
     tabs.children = (editor, viewer, prediction, coupled, lookup)
     for i, label in enumerate(("Compare unknowns", "Peak viewer", "Predict from structure", "Coupled CH₂",

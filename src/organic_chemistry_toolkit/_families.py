@@ -6,6 +6,8 @@ lost fragment, and a product alone cannot identify an arbitrary protecting group
 
 
 def _families():
+    from ._boronate_families import _boronate_families
+    yield from _boronate_families()
     # Name, forward rule, inverse (when curated), scope, input(s), expected product(s).
     yield (
         "terminal alkene isomerization",
@@ -155,13 +157,13 @@ def _families():
         ("CC#N", "CCBr"), ("CCCC#N",),
     )
     yield (
-        "azide alkyne cycloaddition", "[#6:1][N:2]=[N+:3]=[N-:4].[CH:5]#[C:6][#6:7]"
+        "azide alkyne cycloaddition", "[#6:1][N:2]=[N+:3]=[N-:4].[CH;D1:5]#[C:6][#6:7]"
         ">>[#6:1][n:2]1[n+0:3][n+0:4][c:6]([#6:7])[cH:5]1",
         "[#6:1][n:2]1[n:3][n:4][c:6]([#6:7])[cH:5]1>>[#6:1][N:2]=[N+:3]=[N-:4].[CH:5]#[C:6][#6:7]",
         "Cu(I)-catalysed 1,4-triazole model", ("CCN=[N+]=[N-]", "CC#C"), ("CCn1nnc(C)c1",),
     )
     yield (
-        "terminal alkyne oxidative coupling", "[#6:1][C:2]#[CH:3].[CH:4]#[C:5][#6:6]"
+        "terminal alkyne oxidative coupling", "[#6:1][C:2]#[CH;D1:3].[CH;D1:4]#[C:5][#6:6]"
         ">>[#6:1][C:2]#[C:3][C:4]#[C:5][#6:6]",
         "[#6:1][C:2]#[C:3]!@[C:4]#[C:5][#6:6]>>[#6:1][C:2]#[CH:3].[CH:4]#[C:5][#6:6]",
         "Glaser coupling; different alkynes may give mixtures", ("CC#C", "CC#C"), ("CC#CC#CC",),
@@ -177,7 +179,7 @@ def _families():
         ("CC#C",), ("CC(Br)(Br)C(Br)Br",),
     )
     yield (
-        "terminal alkyne double HBr addition", "[CH:1]#[C:2][#6:3]>>[CH3:1][C:2](Br)(Br)[#6:3]",
+        "terminal alkyne double HBr addition", "[CH;D1:1]#[C:2][#6:3]>>[CH3:1][C:2](Br)(Br)[#6:3]",
         "[CH3:1][C:2](Br)(Br)[#6:3]>>[CH:1]#[C:2][#6:3]",
         "Excess HBr; polar Markovnikov pathway", ("CCC#C",), ("CCC(Br)(Br)C",),
     )

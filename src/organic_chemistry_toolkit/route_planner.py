@@ -239,6 +239,16 @@ def _stereo_scope(actual, target, status):
     return "missing target stereo"
 
 
+def _final_stereoisomers(step):
+    """Return only final replay products consistent with all supplied stereo."""
+    requested = step["product"]
+    candidates = [step["forward_product"], *(s for group in step["other_products"] for s in group)]
+    return tuple(dict.fromkeys(s for s in candidates
+                               if _stereo_check(s, requested) == "stereochemistry_unspecified"
+                               and _stereo_scope(s, requested, "stereochemistry_unspecified")
+                               == "additional product stereo"))
+
+
 def _products(inputs, rx):
     report = reaction_outcomes(inputs[0], rx, inputs[1] if len(inputs) > 1 else None)
     if not report["hit_match_cap"] and not report["invalid_outcomes"]:
@@ -385,7 +395,52 @@ def _malonate_options(target, esters):
                         yield steps
 
 
-def _options(target, protection, issues, incoming=(), stock=()):
+def _stock_handles(stock):
+    """Index actual stock by the representative handles emitted by inverse rules.
+
+    These keys generate proposals only. Never add the representative to inventory.
+    """
+    from collections import defaultdict
+    handles = defaultdict(set)
+    for smiles in sorted(stock):
+        if not any(token in smiles for token in ("I", "[Zn", "[Mg")):
+            continue
+        mol = Chem.MolFromSmiles(smiles)
+        for atom in mol.GetAtoms():
+            if atom.GetDegree() != 1 or atom.GetAtomicNum() not in (17, 35, 53):
+                continue
+            other = atom.GetNeighbors()[0]
+            if other.GetAtomicNum() == 6 and other.GetIsAromatic() and atom.GetAtomicNum() == 53:
+                replacement = 35
+            elif other.GetAtomicNum() in (12, 30):
+                replacement = 35 if other.GetAtomicNum() == 12 else 17
+            else:
+                continue
+            if atom.GetAtomicNum() == replacement:
+                continue
+            representative = Chem.Mol(mol)
+            site = representative.GetAtomWithIdx(atom.GetIdx())
+            site.SetAtomicNum(replacement)
+            site.SetIsotope(0)
+            handles[_syn_key(representative)].add(smiles)
+    return {key: tuple(sorted(values)) for key, values in handles.items()}
+
+
+def _stock_couplings(inputs, rx, handles):
+    """Propose supported coupling partners, including changes to both handles."""
+    if not handles or not any(s in handles for s in inputs):
+        return
+    from itertools import product
+    if rx not in {"Suzuki coupling", "Sonogashira coupling", "Heck coupling",
+                  "Stille coupling", "Negishi coupling", "Kumada coupling",
+                  "Miyaura borylation", "aryl pinacol boronate Suzuki coupling"}:
+        return
+    for proposal in product(*[(s, *handles.get(s, ())) for s in inputs]):
+        if proposal != inputs:
+            yield proposal
+
+
+def _options(target, protection, issues, incoming=(), stock=(), handles=None):
     transient = Chem.MolFromSmiles(target).HasSubstructMatch(_DIAZONIUM)
     # Forward proposals must pass exactly the same restrictions and replay
     # checks as a reverse proposal. Never infer a route from similarity alone.
@@ -403,6 +458,12 @@ def _options(target, protection, issues, incoming=(), stock=()):
             issues.add("Form aryl diazonium ions immediately before use.")
             continue
         inputs = r["precursors"]
+        for proposal in _stock_couplings(inputs, rx, handles):
+            step = _step(proposal, rx, target,
+                         "Use the actual stock partner instead of the representative halide "
+                         "in the inverse rule. Recheck the full reaction with that partner.")
+            if step and step["check"] == "exact_match":
+                yield (step,)
         status = r["forward_status"]
         if r["hit_match_cap"]:
             issues.add("Reverse match cap reached; some precursor sets were omitted.")
@@ -449,7 +510,8 @@ def _explain_routes(routes, priority):
         return
     best = routes[0][0]
     labels = {"unresolved": "unresolved steps", "target_variants": "target variants", "missing_count": "missing materials",
-              "penalty": "penalty points", "steps": "steps", "caution_count": "cautions"}
+              "penalty": "penalty points", "steps": "steps", "caution_count": "cautions",
+              "minor_steps": "disfavored steps", "competing_steps": "steps with competing outcomes"}
     for index, (summary, chain) in enumerate(routes):
         made, levels = {}, {}
         uses = Counter(s for step in chain for s in step["inputs"])
@@ -550,6 +612,8 @@ def plan_retrosynthesis(
     allow_target_variants=False,
     exclude=(),
     avoid_minor=False,
+    prioritize_selectivity=False,
+    review_competition=False,
     show=True,
 ):
     """Compare forward-checked routes to a target. Give inventory as a list of SMILES.
@@ -567,12 +631,18 @@ def plan_retrosynthesis(
     replays enter search. ZINC entries are never added to your inventory.
     allow_target_variants permits extra stereochemistry only in the final
     product, preserving every specified configuration. These are not exact hits.
+    For those steps target_stereoisomers lists the compatible final products.
     exclude lists forbidden template names. avoid_minor rejects steps where the
     model prefers another outcome; unranked candidates remain possible.
+    prioritize_selectivity ranks fewer disfavored and competing steps ahead
+    of length after stereo and inventory. review_competition replays the
+    displayed routes and adds a competition table of modeled outcomes.
     """
     if not isinstance(inventory, (tuple, list, set)):
         raise ValueError("Supply inventory as a list of structures.")
-    if not all(type(v) == bool for v in (strict_stereo, protection, stock_only, carbon_stock, ai_assist, allow_target_variants, avoid_minor, show)):
+    if not all(type(v) == bool for v in (strict_stereo, protection, stock_only, carbon_stock, ai_assist,
+                                         allow_target_variants, avoid_minor, prioritize_selectivity,
+                                         review_competition, show)):
         raise ValueError("Use True or False for planner switches.")
     if isinstance(exclude, str):
         exclude = [exclude]
@@ -596,6 +666,7 @@ def plan_retrosynthesis(
         raise ValueError("Use ≤20 steps, ≤500 nodes and ≤30 displayed routes.")
     root = _syn_key(molecule(target))
     stock = {_syn_key(molecule(s)) for s in inventory}
+    handles = _stock_handles(stock)
     stock_elements = {a.GetSymbol() for s in stock for a in Chem.MolFromSmiles(s).GetAtoms()}
     issues = set()
     ai_review = pd.DataFrame()
@@ -654,7 +725,7 @@ def plan_retrosynthesis(
         edges = (*sorted(hints), *incoming.get(s, ()))
         if s == root:
             edges += tuple(sorted(variant_edges))
-        for block in concatenate(_options(s, protection, issues, edges, stock), protected.get(s, ()),
+        for block in concatenate(_options(s, protection, issues, edges, stock, handles), protected.get(s, ()),
                                  _malonate_options(s, esters) if esters else ()):
             if any(step["reaction"] in excluded for step in block):
                 continue
@@ -676,6 +747,12 @@ def plan_retrosynthesis(
                     step["rationale"] = "AI proposed these inputs; the toolkit reproduced the product exactly."
             key = tuple((step["reaction"], step["inputs"], step["product"]) for step in block)
             proposals[key] = block
+        # The legacy Suzuki rule also accepts pinacol esters. Prefer the
+        # specific template for identical inputs and products, once filtered.
+        for key in tuple(proposals):
+            if len(key) == 1 and key[0][0] == "aryl pinacol boronate Suzuki coupling":
+                _, inputs, product = key[0]
+                proposals.pop((("Suzuki coupling", inputs, product),), None)
         return tuple(proposals.values())
 
     # Each state contains every required leaf, including both halves of a coupling.
@@ -770,11 +847,19 @@ def plan_retrosynthesis(
         else ("unresolved", "penalty", "steps", "missing_count")
     )
     priority = ("unresolved", "target_variants", *priority[1:], "caution_count")
+    if prioritize_selectivity:
+        index = priority.index("penalty")
+        priority = (*priority[:index], "minor_steps", "competing_steps", *priority[index:])
     routes.sort(key=lambda pair: tuple(pair[0][k] for k in priority))
     # Cached proposal steps can be shared across routes, but step numbers
     # and dependencies are local to a single forward ordering.
     selected = [(summary, tuple(step.copy() for step in chain)) for summary, chain in routes[:top]]
     _explain_routes(selected, priority)
+    for _, chain in selected:
+        for step in chain:
+            step["target_stereoisomers"] = (
+                _final_stereoisomers(step) if step["check"] == "target_variant" else ()
+            )
     if show:
         _draw_routes(selected)
     if discarded:
@@ -796,9 +881,11 @@ def plan_retrosynthesis(
         "Inventory covers structural inputs, not reagents, quantities or availability. A forward match is not a yield or proof of selectivity."
     )
     issues.add(
-        "Rank by unresolved steps, then exact targets before variants, then missing materials if inventory supplied, then penalty = steps + 4 per minor step + 1 per step with alternatives. Fewer cautions break otherwise equal ties."
+        "Rank by unresolved steps, then exact targets before variants, then missing materials if inventory supplied, "
+        + ("then fewer disfavored steps and fewer steps with modeled alternatives, " if prioritize_selectivity else "")
+        + "then penalty = steps + 4 per minor step + 1 per step with alternatives. Fewer cautions break otherwise equal ties."
     )
-    return dict(
+    result = dict(
         target=root,
         ai_review=ai_review,
         skeletons=_compare(root, stock),
@@ -831,3 +918,7 @@ def plan_retrosynthesis(
         ),
         notes=sorted(issues),
     )
+    if review_competition:
+        from ._route_competition import _competition
+        result["competition"] = _competition(result["steps"])
+    return result

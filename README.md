@@ -9,9 +9,12 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.7.1/tools/RETROSYNTHESIS.md) or
-[1.8.1 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.1/Organic_Chemistry_Toolkit_V1.8.1_Guide.pdf).
+Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/examples/Retrosynthesis.ipynb),
+[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/tools/RETROSYNTHESIS.md) or
+[1.10.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/Organic_Chemistry_Toolkit_V1.10.0_Guide.pdf).
+
+**New in 1.10.0:** [Read spectrum images](#from-a-spectrum-image-to-an-unknown)
+and [compare coupling routes and competing products](#coupling-partners-and-competing-products).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
@@ -329,6 +332,11 @@ inputs only. Reagents, workup materials and quantities are outside the inventory
 - **Stereo:** exact matches are required by default. Disable **Require exact stereo**
   to review unspecified configurations. Compare the required `product` with
   `forward_product`. Even an exact match can be one member of a mixture.
+  When **Allow extra final stereo** is on, `target_stereoisomers` lists
+  products of that last step which preserve your specified configurations
+  and add others. Select one in **Structure**, click **Set exact target**
+  and run **Compare routes** again. This keeps your stock and restores
+  exact stereo checking.
 - **Protection:** try **Protect an alcohol** or **Protect an aldehyde**. The planner
   tests a TBS ether before selected organometallic additions or a cyclic acetal
   before ketone reduction. Each extra step counts. Check compatibility independently.
@@ -356,6 +364,36 @@ plan = octk.plan_retrosynthesis(
 print(plan["status"], plan["limited"])
 print(plan["steps"][["step", "reaction", "depends_on", "check"]])
 ```
+
+### Coupling partners and competing products
+
+In **Retro → Compare routes**, load **Couple an aryl iodide**. The planner
+checks the iodine-bearing structure in your stock even when the reverse rule
+suggests a bromide. Try **Prepare a boronate partner** to make an aryl
+pinacol boronate (Bpin) before joining two rings. This route requires the
+diboron reagent in stock. The toolkit can also model hydrolysis of an aryl
+Bpin ester to its boronic acid.
+
+```python
+import organic_chemistry_toolkit as octk
+
+plan = octk.plan_retrosynthesis(
+    "COc1ccc(-c2ccccc2)cc1", ["COc1ccc(I)cc1", "OB(O)c1ccccc1"],
+    max_steps=1, forward_depth=0, carbon_stock=True, show=False,
+    prioritize_selectivity=True, review_competition=True,
+)
+print(plan["competition"][["reaction", "exact_match", "preference", "alternative_sets"]])
+```
+
+Under **Search limits & strategy**, **Review competing products** replays
+each displayed step. Co-products form together; alternative sets represent
+other possible outcomes. **Unranked** means there is no preference evidence.
+**Prefer fewer competing steps** sorts the routes found by disfavored steps
+and then steps with alternatives, after stereo and stock checks. This favors
+routes with fewer *modeled* conflicts; missing alternatives can reflect
+limited template coverage. It does not estimate yield.
+
+### More examples
 
 - **Share an intermediate** makes ethanol once, reserves some, and converts
   another portion to acetic acid. `uses` counts input slots; `stage` and
@@ -450,13 +488,98 @@ at most seven heavy atoms, two oxygens, one double bond and no O–O bond.
 For two degrees of unsaturation, the toolkit searches up to six C/O atoms
 (at most two oxygens): two double bonds, a triple bond, or a ring and a
 double bond. Bicyclic structures are excluded. The toolkit also searches
-saturated acyclic monoamines (up to six carbons),
+saturated acyclic monoamines (up to six carbons), small neutral structures
+with one trivalent N and at most one O (up to six heavy atoms for 0–1 degree
+of unsaturation, five for two; no bicyclic structures or zwitterions),
 haloalkanes (up to five carbons and three halogens), and one or two separate
 benzene rings with up to four additional C/O atoms, at most two O and at
 most one extra double bond. Check `scope`: the assumed ring systems exclude
 other possible isomers. For other structures pass `candidates` as a list of SMILES.
 Check `leaders` for ties and `assignments` for conflicting evidence.
 Both tools have editable forms under Dashboard → Index.
+
+### From a spectrum image to an unknown
+
+Restart the notebook kernel and run `import organic_chemistry_toolkit as octk`
+then `octk.dashboard("Spectroscopy")`. Try this offline example:
+
+1. **Read image → Try carbon example → Extract peaks**. Check the markers
+   against the drawing. Expect 171, 60, 21 and 14 ppm. Correct any positions
+   in **Reviewed peaks**, then **Send to unknowns**. This starts a blank
+   investigation unless you opt to keep other evidence.
+2. Enter `88.05243` in **Neutral exact mass (Da)**. Click **Find CHNO formulas**
+   then **Use formula** for C₄H₈O₂. Check the element limits and mass tolerance.
+   An ion's m/z is not automatically the neutral mass.
+3. Enter these **¹H peaks** (ppm, splitting, absolute proton count):
+
+   ```text
+   1.25 t 3
+   2.05 s 3
+   4.12 q 2
+   ```
+
+4. Click **Compare structures**. Ethyl acetate leads this bounded search:
+   the triplet and quartet suggest an ethyl group, the downfield quartet
+   suggests CH₂ bonded to oxygen, and the singlet fits an acetyl methyl.
+   Read **Evidence and next checks** for conflicts and ways to distinguish
+   alternatives. Ties and missing candidates can prevent identification.
+
+For your own PNG, JPEG or PDF, select a page and **Preview file**. Choose
+the image type and try **Read horizontal axis**. Check that the pink edges
+line up with the reported ticks. On slightly distorted scans the reader
+interpolates between recognized ticks. Editing a horizontal endpoint
+switches back to two-point calibration. If needed, set both edges and tick values
+manually, even if the numbers decrease to the right. Set the vertical crop
+to isolate one linear plot and exclude labels. Leave the original image
+intact so the reader can still inspect the numbers below the plot.
+Use downward peaks for IR transmittance. If a faint printed curve breaks into
+dots, try **Thin scanned IR trace** and check the positions against printed
+labels. This bridges small gaps but can suppress narrow lines or pick up dust.
+Changing calibration resets edits.
+For faint or broken lines try **Ink contrast** around `75` (smaller values
+retain fainter ink; `0` restores automatic detection). This can also pick
+up text, so inspect the marked image. The horizontal reader only covers
+the outermost recognized labels. Look for peaks beyond them.
+To include those peaks on a straight scale, set the horizontal crop first,
+check **Keep my horizontal crop**, then click **Read horizontal axis**.
+Positions beyond the ticks are extrapolated (up to 20% of the axis span).
+
+**IR units:** Choose the printed unit yourself. For a wavelength axis
+select **µm** or **nm** and enter the tick values as printed. The reader
+converts each position to cm⁻¹ after locating it. Near-IR peaks outside
+400–4000 cm⁻¹ are available as CSV but do not transfer to mid-IR tools.
+If tick spacing changes at 2000 cm⁻¹, read the two sections separately.
+Keep the first list before changing the crop.
+Check missed peaks, grid lines and solvent signals. EI positions go only
+to **Overlay**. The reader does not interpret question text.
+
+**¹H review:** After **Extract peaks**, choose the solvent, optionally
+flag water, then click **Suggest groups**. Inspect the individual line
+positions and printed relative areas. Nearby lines can belong to different
+signals; try a smaller maximum gap if they merge. Printed brackets keep
+their lines together, so turn off **Read printed integrals** to split a
+bracket. Check an omitted group
+to keep it when an analyte may overlap solvent. **Restore raw lines**
+returns to the original detections.
+
+If a known 2 H reference has area 1.92, set **Area per 1 H** to `0.96`.
+Click **Use selected groups**. This replaces the draft, proposing integer
+counts only within 0.2 H. With this scale a printed area of 2.30 remains
+unresolved. `7.28 d ?` means the count needs review; `7.28 ? 2` means
+the splitting is unknown. **Overlay** needs only positions; **Send to
+unknowns** requires a positive count for each retained group. Verify
+all counts and splitting against the original. Peak heights aren't areas.
+
+In **Overlay**, click **Compare positions**, then choose a predicted line
+or atom to highlight its partners. These are proposed assignments. Leave
+the model path blank for rules, or use a [locally trained V2 JSON](benchmarks/v190/shifts.md)
+and choose **V2 pooled** or a solvent. Check `method` for fallbacks. The
+optional model improved average held-out errors but performed worse on the
+small D₂O handbook example; CH₂ pairs have no stereospecific shift labels.
+
+For setup issues use **Settings → Check installation** or, from a checkout,
+`python tools/check_install.py` with your notebook interpreter. The optional
+`--probe-fmcs` switch tests the extension in a separate process.
 
 ### Interactive spectroscopy
 
@@ -593,6 +716,18 @@ the drawing still uses RDKit flags. Compare acidity by looking for the lowest
 midpoint, allowing for solvent effects and overlapping ranges.
 
 ## Compare competing reactions (1.2.0+)
+
+In **Predict reaction**, try `c1ccccc1CC(Br)c1ccccc1` with `NaOEt` at
+80 °C. Rotation lets either hydrogen on the adjacent CH₂ align opposite
+the departing bromide. The two paths give E and Z stilbene. The model
+can favor elimination over substitution without choosing between E and Z.
+For this flexible diaryl pattern, `reaction_outcomes` also returns both
+geometries for alcohol dehydration and sulfonate elimination. For ordinary
+2-bromobutane, `geometry_options` still contains illustrative drawings only.
+
+Terminal alkyne rules that assume an implicit hydrogen skip a carbon
+directly bonded to `[2H]` (deuterium). An unlabelled end can still react.
+This is a limit of isotope tracking, not a prediction of inertness.
 
 If the installed version is older, run `python -m pip install ".[dashboard]"` from the
 current source folder. In Jupyter, use `octk.dashboard("predict_reaction")`.
@@ -897,7 +1032,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.8.1 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.8.1/Organic_Chemistry_Toolkit_V1.8.1_Guide.pdf)
+📖 [V1.10.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/Organic_Chemistry_Toolkit_V1.10.0_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

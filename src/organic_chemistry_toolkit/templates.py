@@ -45,8 +45,10 @@ synthesis_library.update(
     {
         "Lindlar reduction": "[#6:1][C:2]#[C:3][#6:4]>>[#6:1]/[C:2]=[C:3]\\[#6:4]",
         "dissolving metal reduction": "[#6:1][C:2]#[C:3][#6:4]>>[#6:1]/[C:2]=[C:3]/[#6:4]",
-        "terminal alkyne hydration": "[CH:1]#[C:2][#6:3]>>[CH3:1][C:2](=O)[#6:3]",
-        "terminal alkyne hydroboration": "[CH:1]#[C:2][#6:3]>>[CH:1](=O)[CH2:2][#6:3]",
+        # H counts attached isotopes too. D1 requires only the triple-bond
+        # neighbor, so these implicit-H rules cannot also retain a bonded D.
+        "terminal alkyne hydration": "[CH;D1:1]#[C:2][#6:3]>>[CH3:1][C:2](=O)[#6:3]",
+        "terminal alkyne hydroboration": "[CH;D1:1]#[C:2][#6:3]>>[CH:1](=O)[CH2:2][#6:3]",
         "internal alkyne hydration": "[#6:1][C:2]#[C:3][#6:4]>>[#6:1][C:2](=O)[CH2:3][#6:4]",
         "terminal alkene hydroboration": "[CH2:1]=[C:2]>>[CH2:1](O)[C:2]",
         "anti-Markovnikov HBr addition": "[CH2:1]=[C:2]>>[CH2:1](Br)[C:2]",
@@ -65,7 +67,7 @@ synthesis_library.update(
         "Grignard ethylene oxide addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]CCO",
         "Grignard acetaldehyde addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]C(O)C",
         "Grignard acetone addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]C(O)(C)C",
-        "terminal acetylide formation": "[CH:1]#[C:2]>>[C-:1]#[C:2]",
+        "terminal acetylide formation": "[CH;D1:1]#[C:2]>>[C-:1]#[C:2]",
         "acetylide methylation": "[C-:1]#[C:2]>>C[C+0:1]#[C:2]",
         "acetylide ethylation": "[C-:1]#[C:2]>>CC[C+0:1]#[C:2]",
         "Friedel-Crafts methylation": "[cH:1]>>[c:1]C",
@@ -121,8 +123,8 @@ synthesis_library.update(protection_library)
 
 coupling_library.update(
     {
-        "acetylide alkylation": "[CH:1]#[C:2].[CX4;H2,H3:3][Br,Cl,I]>>[C:1]([C:3])#[C:2]",
-        "acetylide carbonyl addition": "[CH:1]#[C:2].[CX3;!$(C(=O)[!#6;!#1]):3]=[O:4]>>[C:1]([C:3][OH:4])#[C:2]",
+        "acetylide alkylation": "[CH;D1:1]#[C:2].[CX4;H2,H3:3][Br,Cl,I]>>[C:1]([C:3])#[C:2]",
+        "acetylide carbonyl addition": "[CH;D1:1]#[C:2].[CX3;!$(C(=O)[!#6;!#1]):3]=[O:4]>>[C:1]([C:3][OH:4])#[C:2]",
         "enolate alkylation": "[CX4;!H0:1][C:2]=[O:3].[CX4;H2,H3:4]!@[Br,Cl,I,$(OS(=O)(=O)[#6])]>>[C:1]([C:4])[C:2]=[O:3]",
         "malonic ester alkylation": (
             "[C:1](=[O:5])([O:6][#6:7])[CX4;!H0:2][C:3](=[O:8])[O:9][#6:10]."
@@ -506,7 +508,7 @@ def _extend_transformations():
     )
     add(
         "terminal alkyne hydrobromination",
-        "[C:1](#[CH:2])[#6:3]>>[C:1](Br)(=[CH2:2])[#6:3]",
+        "[C:1](#[CH;D1:2])[#6:3]>>[C:1](Br)(=[CH2:2])[#6:3]",
         "One equivalent HBr, no peroxide; Markovnikov model. Excess HBr can add again.",
     )
     add(
@@ -516,12 +518,12 @@ def _extend_transformations():
     )
     add(
         "terminal alkyne hydrochlorination",
-        "[CH:1]#[C:2][#6:3]>>[CH2:1]=[C:2](Cl)[#6:3]",
+        "[CH;D1:1]#[C:2][#6:3]>>[CH2:1]=[C:2](Cl)[#6:3]",
         "One equivalent HCl; Markovnikov model",
     )
     add(
         "terminal alkyne oxidative cleavage",
-        "[CH:1]#[C:2][#6:3]>>O=[CH0:1]=O.O=[C:2](O)[#6:3]",
+        "[CH;D1:1]#[C:2][#6:3]>>O=[CH0:1]=O.O=[C:2](O)[#6:3]",
         "Oxidative cleavage then acidic workup",
     )
     add(
@@ -889,7 +891,7 @@ def _extend_transformations():
     add("benzylic bromination", "[c:1][CX4;!H0:2]>>[c:1][C:2]Br", "Benzylic radical bromination")
     add(
         "benzhydryl acetylide substitution",
-        "[CH:1]#[C:2].[c:3][CH:4]([Br,I])[c:5]>>[C:1]([CH:4]([c:3])[c:5])#[C:2]",
+        "[CH;D1:1]#[C:2].[c:3][CH:4]([Br,I])[c:5]>>[C:1]([CH:4]([c:3])[c:5])#[C:2]",
         "Formal diarylmethyl substitution; steric and ionization effects unresolved",
     )
     add(
@@ -1117,7 +1119,7 @@ def _course_templates():
 
     add(
         "Sonogashira coupling",
-        "[c:1][Br,I].[CH:2]#[C:3]>>[c:1]-[C:2]#[C:3]",
+        "[c:1][Br,I].[CH;D1:2]#[C:3]>>[c:1]-[C:2]#[C:3]",
         "Pd, base; terminal alkyne + aryl halide",
     )
     add(
@@ -1358,7 +1360,7 @@ def _paired_rules():
         ("gamma lactonization", "[OH:1][CX4:2][CX4:3][CX4:4][C:5](=[O:6])[OH]>>[O:1]1[C:2][C:3][C:4][C:5]1=[O:6]",
          "[O:1]1[CX4:2][CX4:3][CX4:4][C:5]1=[O:6]>>[OH:1][C:2][C:3][C:4][C:5](=[O:6])O",
          "Acid-catalysed five-membered ester formation", "Acyl substitution"),
-        ("terminal alkyne deuteration", "[CH:1]#[C:2]>>[C:1]([2H])#[C:2]",
+        ("terminal alkyne deuteration", "[CH;D1:1]#[C:2]>>[C:1]([2H])#[C:2]",
          "[2H][C:1]#[C:2]>>[CH:1]#[C:2]", "Acetylide formation then D2O", "FGI"),
         ("alkyl bromide iodide exchange", "[CX4;H2,H3:1]Br>>[C:1]I",
          "[CX4;H2,H3:1]I>>[C:1]Br", "NaI in acetone; methyl and primary bromides", "FGI"),

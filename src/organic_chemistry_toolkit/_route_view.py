@@ -132,7 +132,17 @@ def _details(step):
     ]
     if step["new_cc_bonds"]:
         fields.append(("New mapped C–C bonds", ", ".join(f"{a}–{b}" for a, b in step["new_cc_bonds"])))
+    if variants := step.get("target_stereoisomers"):
+        fields.append(("Compatible final stereoisomers",
+                       "These add detail to the requested target. Select a structure to inspect it: "
+                       + "; ".join(variants)))
     groups = [" + ".join(group) for group in step["other_products"]]
+    if review := step.get("competition"):
+        fields.append(("Template replay", f"{review['status']} · {review['preference']}. {review['evidence']}"))
+        if review["coproducts"]:
+            fields.append(("Formed alongside the product", " + ".join(review["coproducts"])))
+        groups = [f"{label}: {' + '.join(group)}" for label, group in
+                  zip(review["alternative_labels"], review["alternative_sets"])]
     fields.append(("Competing products", f"{step['alternatives']} modeled alternative set(s). "
                    + ("Other template sets: " + "; ".join(groups) if groups else "")))
     return (
@@ -141,12 +151,15 @@ def _details(step):
     )
 
 
-def _route_view(w, result, use_structure):
+def _route_view(w, result, use_structure, *, exact_target=None):
     """Build an independent widget for this result; pass raw SMILES to the editor."""
     routes = {r["route"]: r for r in result["routes"].to_dict("records")}
     chains = {i: {} for i in routes}
     for step in result["steps"].to_dict("records"):
         chains[step["route"]][step["step"]] = step
+    if "competition" in result:
+        for row in result["competition"].to_dict("records"):
+            chains[row["route"]][row["step"]]["competition"] = row
 
     def wrap(text):
         return f'<div style="overflow-wrap:anywhere">{text}</div>'
@@ -190,6 +203,18 @@ def _route_view(w, result, use_structure):
         structure = choose("Structure", [])
         button = w.Button(description="Use structure")
         button.on_click(lambda _: use_structure(structure.value))
+        actions = [button]
+        if exact_target and any(r["target_variants"] for r in routes.values()):
+            specify = w.Button(description="Set exact target", disabled=True)
+            specify.tooltip = "Load this stereoisomer with exact stereo enabled, then click Compare routes."
+
+            def enable_target(_=None):
+                step = chains[selector.value].get(pick.value, {})
+                specify.disabled = structure.value not in step.get("target_stereoisomers", ())
+
+            structure.observe(enable_target, "value")
+            specify.on_click(lambda _: exact_target(structure.value))
+            actions.append(specify)
 
         def show_step(_=None):
             steps = chains[selector.value]
@@ -198,10 +223,16 @@ def _route_view(w, result, use_structure):
             if step["product"] != step["forward_product"]:
                 molecules.append(("Required structure", step["product"]))
             molecules.extend((f"Input {i}", s) for i, s in enumerate(step["inputs"], 1))
-            molecules.extend((f"Alternative {i}", s)
-                             for i, group in enumerate(step["other_products"], 1) for s in group)
+            if review := step.get("competition"):
+                molecules.extend(("Co-product", s) for s in review["coproducts"])
+            for i, group in enumerate(step["other_products"], 1):
+                for s in group:
+                    label = "Compatible final stereoisomer" if s in step.get("target_stereoisomers", ()) else "Alternative"
+                    molecules.append((f"{label} {i}", s))
             structure.options = [(f"{label}: {s}", s) for label, s in molecules]
             structure.index = 0
+            if len(actions) > 1:
+                enable_target()
             tree.value = wrap(_tree(routes[selector.value], steps, pick.value))
             detail.value = wrap(_details(step))
 
@@ -229,7 +260,7 @@ def _route_view(w, result, use_structure):
         pick.observe(show_step, names="value")
         selector.observe(show_route, names="value")
         show_route()
-        column = w.VBox([selector, summary, tree, pick, structure, button, detail],
+        column = w.VBox([selector, summary, tree, pick, structure, *actions, detail],
                         layout=w.Layout(flex="1 1 390px", min_width="0"))
         column._report_html = lambda: summary.value + tree.value + detail.value
         return column

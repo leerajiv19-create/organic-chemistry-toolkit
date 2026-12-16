@@ -4,6 +4,7 @@ from rdkit import Chem
 from rdkit.Chem import rdChemReactions
 
 from organic_chemistry_toolkit import reaction_outcomes, retrosynthesis
+from organic_chemistry_toolkit.reactions import _RETRO_TEMPLATES
 from organic_chemistry_toolkit._advanced_cuts import (
     _ADVANCED_CUTS,
     _AROMATIZATION,
@@ -57,3 +58,28 @@ def test_distinct_junctions_restore_distinct_arenes_neither_replays():
         assert any(r["precursors"] == ("C=CC=C", acid) and
                    r["forward_status"] == "connectivity_mismatch" for r in cuts)
         assert not reaction_outcomes("C=CC=C", "Diels-Alder", acid)["outcomes"]
+
+
+def test_alkyne_cuts_require_room_for_a_triple_bond():
+    reductions = {"Lindlar reduction": r"C/C=C\C", "dissolving metal reduction": "C/C=C/C"}
+    rules = {name: rule for _, rule, name, _ in _RETRO_TEMPLATES if name in reductions}
+    for name, target in reductions.items():
+        for impossible in ("CC(C)=C(C)C", "CC(=CC1OCCCO1)c1ccccc1", "C1=CCCCC1"):
+            assert not _products(rules[name], impossible)
+        assert _products(rules[name], target) == {"CC#CC"}
+        exact = {r["forward_reaction"] for r in retrosynthesis(target, return_details=True)
+                 if r["forward_status"] == "exact_match" and r["precursors"] == ("CC#CC",)}
+        assert exact.intersection(reductions) == {name}
+
+
+def test_michael_cut_needs_alpha_h_but_allows_quaternary_beta():
+    rule = next(rule for _, rule, name, _ in _RETRO_TEMPLATES if name == "Michael addition")
+    reverse = rdChemReactions.ReactionFromSmarts(rule)
+    for target, expected in (("CC(=O)CCC(C)(C)C=O", 1), ("CC(=O)CC(C)(C)CC=O", 2)):
+        groups = reverse.RunReactants((Chem.MolFromSmiles(target),))
+        assert len(groups) == expected
+        for donor, acceptor in groups:
+            Chem.SanitizeMol(donor)
+            Chem.SanitizeMol(acceptor)
+            report = reaction_outcomes(donor, "Michael addition", acceptor)
+            assert (Chem.CanonSmiles(target),) in report["outcomes"]

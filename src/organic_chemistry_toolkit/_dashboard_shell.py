@@ -169,6 +169,21 @@ class _Shell:
         remember = w.Checkbox(description="Remember on this computer", indent=False,
                               value=self.profile.enabled, disabled=bool(self.profile.error))
         clear = self.button("Clear history", "trash")
+        diagnose = self.button("Check installation", "stethoscope")
+        probe = w.Checkbox(description="Also test rdFMCS (may trigger Windows policy notice)",
+                           indent=False, layout=w.Layout(width="auto"))
+        report = w.HTML()
+
+        def check_install(_):
+            from ._diagnostics import _diagnose
+            diagnose.disabled = True
+            try:
+                report.value = '<pre style="white-space:pre-wrap">' + escape(_diagnose(probe.value)) + "</pre>"
+            finally:
+                diagnose.disabled = False
+
+        diagnose.on_click(check_install)
+        probe.observe(lambda _: setattr(report, "value", ""), "value")
 
         def persist(change):
             self.profile.enabled = change.new
@@ -191,7 +206,8 @@ class _Shell:
                        w.HTML("Advanced opens detailed route controls and hides introductory tips. "
                               "Remember saves settings, favorites, history, saved structures and exam "
                               "progress in " + escape(str(self.profile.path)) +
-                              ". Turning it off deletes the file and keeps this session.")],
+                               ". Turning it off deletes the file and keeps this session."),
+                       self.line(diagnose, probe), report],
                       layout=w.Layout(display="none"))
 
     def _appearance(self, change=None):

@@ -1,5 +1,25 @@
 # Changes
 
+## 1.10.0
+
+### Synthesis and stereochemistry
+
+- Check actual aryl iodides and supported organozinc and Grignard halides in reverse coupling searches.
+- Add Miyaura borylation with explicit diboron, aryl Bpin Suzuki coupling and aryl Bpin hydrolysis.
+- Optionally rank routes by modeled competition and replay displayed steps to distinguish co-products, alternative sets and preference evidence.
+- Enumerate both geometries of flexible diaryl eliminations, replay the E2 arrows and list compatible final stereoisomers on target-variant routes.
+- Reject overfilled carbon sites before proposing reverse alkyne reductions or Michael cuts.
+- Keep explicit terminal deuterium out of alkyne rules that assume an implicit hydrogen.
+
+### Spectroscopy and installation (includes the unreleased 1.9 preview)
+
+- Read manually calibrated spectra from PNG, JPEG or PDF, edit peak positions and transfer them to unknown comparison or Overlay.
+- Assist linear axis calibration and ¹H review with optional solvent and water filtering, tentative multiplet groups and printed relative integrals.
+- Read faint ink with adjustable contrast and convert IR wavelength axes in µm or nm to cm⁻¹. Keep near-IR data outside the mid-IR solver.
+- Select CHNO formulas by neutral mass, search additional small single-N structures, and compare supporting evidence, conflicts and follow-up experiments.
+- Link predicted NMR lines and atoms. Add an optional local V2 shift model with solvent corrections and unordered CH₂ estimates.
+- Add read-only installation diagnostics and experimental IR/EI comparison benchmarks.
+
 ## 1.8.1
 
 - Load RDKit's native `rdFMCS` extension only for `common_structure` and `structure_difference`. A Windows Application Control block on this extension no longer prevents toolkit startup.

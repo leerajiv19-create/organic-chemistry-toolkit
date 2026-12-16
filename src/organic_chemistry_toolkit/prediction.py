@@ -948,7 +948,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 )
             if mechanism == "E2":
                 sites = trace["template_sites"]
-                reason += f" Requires an anti-periplanar H on C[{sites[1][1]}] opposite the leaving group on C[{sites[2][1]}]; alkene E/Z not assigned."
+                reason += f" Requires an anti-periplanar H on C[{sites[1][1]}] opposite the leaving group on C[{sites[2][1]}]."
+                if "elimination_geometry" in row:
+                    reason += " Rotation can align either beta hydrogen for elimination."
+                else:
+                    reason += " Alkene E/Z not assigned."
+            if "elimination_geometry" in row:
+                stereo = f"{row['elimination_geometry']} candidate. No E/Z preference assigned."
+                notes.append("Both diaryl alkene geometries are candidates. A pathway preference does not select E or Z.")
             if key == "NaBH4" and "aldehyde" in rx:
                 reason += " Aldehyde generally less hindered than ketone."
             if key == "HBr/ROOR":
@@ -986,6 +993,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                     stereo=stereo,
                     hydride_face=face,
                     geometry_options=row.get("geometry_options", ()),
+                    diaryl="elimination_geometry" in row,
                     formula=tuple(c["formula"] for c in checks),
                     changes=changes,
                     sites=sites,
@@ -1046,6 +1054,11 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     for r in rows:
         r["top"] = r["priority"] == priority and r["within"] == best[r["template"]]
     unique = sum(r["top"] for r in rows) == 1
+    # A pathway may be preferred to substitution even when its two
+    # geometries tie. Do not select one geometry as the favored product.
+    diaryl_pair = (len(rows) > 2 and sum(r["top"] for r in rows) == 2
+                   and all(r["mechanism"] == "E2" and r.get("diaryl")
+                           for r in rows if r["top"]))
     solvent_capture = (
         any(r["mechanism"] == "haloether" for r in rows)
         and all(r["mechanism"] in ("haloether", "halogenation") for r in rows)
@@ -1054,7 +1067,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     if competing_sites:
         notes.append("Multiple alkene sites: the solvent model does not decide which reacts first.")
     ranked = (
-        (unique or ((len(best) == 1 or solvent_capture) and any(not r["top"] for r in rows)))
+        (unique or diaryl_pair or ((len(best) == 1 or solvent_capture) and any(not r["top"] for r in rows)))
         and not incomplete
         and not competing_sites
         and not shift_risk

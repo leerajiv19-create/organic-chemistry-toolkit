@@ -1,0 +1,37 @@
+case,expected,target,stock,max_steps,max_nodes,top,forward_depth,stock_only,carbon_stock,strict_stereo,allow_target_variants,ai_assist,show,status,limited,expanded,found,displayed,exact_hit,exact_replays,failed_replays,competing_steps,generated_pin_routes,verified_paths
+acid-Br,1,c1ccccc1-c1ccccc1,Brc1ccccc1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,stock matched,0,1,1,1,1,1,0,0,0,Suzuki coupling
+acid-Br,1,c1ccccc1-c1ccccc1,Brc1ccccc1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+acid-I,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+acid-I,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+acid-swapped,1,Cc1ccc(-c2ccccc2)cc1,Ic1ccccc1;Cc1ccc(B(O)O)cc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+acid-swapped,1,Cc1ccc(-c2ccccc2)cc1,Ic1ccccc1;Cc1ccc(B(O)O)cc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+acid-meta-para,1,COc1cccc(-c2ccc(F)cc2)c1,COc1cccc(Br)c1;Fc1ccc(B(O)O)cc1,1,100,30,0,True,True,True,False,False,False,stock matched,0,1,1,1,1,1,0,0,0,Suzuki coupling
+acid-meta-para,1,COc1cccc(-c2ccc(F)cc2)c1,COc1cccc(Br)c1;Fc1ccc(B(O)O)cc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+pin-Br,1,c1ccccc1-c1ccccc1,Brc1ccccc1;CC1(C)OB(c2ccccc2)OC1(C)C,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+pin-Br,1,c1ccccc1-c1ccccc1,Brc1ccccc1;CC1(C)OB(c2ccccc2)OC1(C)C,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+pin-I,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1;CC1(C)OB(c2ccccc2)OC1(C)C,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+pin-I,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1;CC1(C)OB(c2ccccc2)OC1(C)C,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+pin-swapped,1,Cc1ccc(-c2ccccc2)cc1,Ic1ccccc1;Cc1ccc(B2OC(C)(C)C(C)(C)O2)cc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+pin-swapped,1,Cc1ccc(-c2ccccc2)cc1,Ic1ccccc1;Cc1ccc(B2OC(C)(C)C(C)(C)O2)cc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+make-pin-Br-Br,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(Br)cc1;Brc1ccccc1,2,100,30,0,True,True,True,False,False,False,stock matched,0,6,2,2,1,2,0,0,0,Grignard formation > Kumada coupling | Grignard formation > Kumada coupling
+make-pin-Br-Br,1,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(Br)cc1;Brc1ccccc1,2,100,30,1,True,True,True,False,False,False,stock matched,0,8,2,2,1,2,0,0,0,Grignard formation > Kumada coupling | Grignard formation > Kumada coupling
+make-pin-Br-I,1,COc1ccc(-c2cccc(F)c2)cc1,COc1ccc(Br)cc1;Fc1cccc(I)c1,2,100,30,0,True,True,True,False,False,False,no route within limits,0,5,0,0,0,0,0,0,0,
+make-pin-Br-I,1,COc1ccc(-c2cccc(F)c2)cc1,COc1ccc(Br)cc1;Fc1cccc(I)c1,2,100,30,1,True,True,True,False,False,False,no route within limits,0,7,0,0,0,0,0,0,0,
+two-sites,1,Brc1ccc(-c2ccccc2)cc1,Brc1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+two-sites,1,Brc1ccc(-c2ccccc2)cc1,Brc1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,1,0,Suzuki coupling
+remote-stereo,1,C[C@H](O)c1ccc(-c2ccccc2)cc1,C[C@H](O)c1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+remote-stereo,1,C[C@H](O)c1ccc(-c2ccccc2)cc1,C[C@H](O)c1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Suzuki coupling
+terminal-alkyne,1,Cc1ccc(C#Cc2ccccc2)cc1,Cc1ccc(I)cc1;C#Cc1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+terminal-alkyne,1,Cc1ccc(C#Cc2ccccc2)cc1,Cc1ccc(I)cc1;C#Cc1ccccc1,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Sonogashira coupling
+alkyl-alkyne,1,CCC#Cc1ccc(F)cc1,Fc1ccc(Br)cc1;C#CCC,1,100,30,0,True,True,True,False,False,False,stock matched,0,1,1,1,1,1,0,0,0,Sonogashira coupling
+alkyl-alkyne,1,CCC#Cc1ccc(F)cc1,Fc1ccc(Br)cc1;C#CCC,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Sonogashira coupling
+heck-E,1,COC(=O)/C=C/c1ccccc1,Ic1ccccc1;C=CC(=O)OC,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+heck-E,1,COC(=O)/C=C/c1ccccc1,Ic1ccccc1;C=CC(=O)OC,1,100,30,1,True,True,True,False,False,False,stock matched,0,3,1,1,1,1,0,0,0,Heck coupling
+wrong-position,0,Cc1ccc(-c2ccccc2)cc1,Cc1cccc(I)c1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+wrong-position,0,Cc1ccc(-c2ccccc2)cc1,Cc1cccc(I)c1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,no route within limits,0,3,0,0,0,0,0,0,0,
+wrong-hand,0,C[C@H](O)c1ccc(-c2ccccc2)cc1,C[C@@H](O)c1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+wrong-hand,0,C[C@H](O)c1ccc(-c2ccccc2)cc1,C[C@@H](O)c1ccc(I)cc1;OB(O)c1ccccc1,1,100,30,1,True,True,True,False,False,False,no route within limits,0,3,0,0,0,0,0,0,0,
+heck-Z,0,COC(=O)/C=C\c1ccccc1,Ic1ccccc1;C=CC(=O)OC,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+heck-Z,0,COC(=O)/C=C\c1ccccc1,Ic1ccccc1;C=CC(=O)OC,1,100,30,1,True,True,True,False,False,False,no route within limits,0,3,0,0,0,0,0,0,0,
+missing-partner,0,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1,1,100,30,0,True,True,True,False,False,False,no route within limits,0,1,0,0,0,0,0,0,0,
+missing-partner,0,Cc1ccc(-c2ccccc2)cc1,Cc1ccc(I)cc1,1,100,30,1,True,True,True,False,False,False,no route within limits,0,2,0,0,0,0,0,0,0,

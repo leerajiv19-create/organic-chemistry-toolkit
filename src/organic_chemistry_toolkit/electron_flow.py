@@ -7,7 +7,7 @@ from rdkit import Chem
 
 from .core import molecule
 from .mechanisms import draw_mechanism
-from .planning import _hydride_face
+from .planning import _bond_geometries, _diaryl_elimination, _hydride_face
 from .prediction import predict_reaction
 
 _donors = {
@@ -401,6 +401,17 @@ def _path(m, key, row, face=0):
                 )
                 for i in (a, b):
                     state.GetAtomWithIdx(i).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                if _diaryl_elimination(m, b, a):
+                    bond = state.GetBondBetweenAtoms(a, b)
+                    ends = (bond.GetBeginAtom(), bond.GetEndAtom())
+                    refs = [next(n.GetIdx() for n in atom.GetNeighbors() if n.GetIsAromatic())
+                            for atom in ends]
+                    for label, variant in zip(("E", "Z"), _bond_geometries(state, bond, refs)):
+                        if row.products[0] in Chem.MolToSmiles(Chem.RemoveHs(variant)).split("."):
+                            state = variant
+                            title, before, moves, _ = steps[-1]
+                            steps[-1] = (f"{title} · pathway to {label} alkene", before, moves, state)
+                            break
     else:
         raise ValueError("No verified arrow sequence for this transformation.")
     products = Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")

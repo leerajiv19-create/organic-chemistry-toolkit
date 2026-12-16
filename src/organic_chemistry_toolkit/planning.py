@@ -402,6 +402,17 @@ def _da_variants(mols):
             )
 
 
+def _diaryl_elimination(substrate, beta, alpha):
+    """Recognize the reacting Ar-CH2-CH(X)-Ar segment, not a spectator alkene."""
+    for site, hydrogens in ((beta, 2), (alpha, 1)):
+        atom = substrate.GetAtomWithIdx(site)
+        if (atom.IsInRing() or atom.GetTotalNumHs() != hydrogens
+                or atom.GetDegree() != 4 - hydrogens or atom.GetFormalCharge()
+                or not any(n.GetAtomicNum() == 6 and n.GetIsAromatic() for n in atom.GetNeighbors())):
+            return False
+    return True
+
+
 def _alkene_geometries(product, sites, *, carbon_only=True):
     """Draw both geometries of one new acyclic RCH=CHR bond, leaving other sites alone."""
     ends = [a for a in product.GetAtoms() if a.HasProp("old_mapno") and a.GetIntProp("old_mapno") in sites]
@@ -802,6 +813,18 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, trac
                 )
             elif reaction_name in ("basic Peterson elimination", "acidic Peterson elimination"):
                 yield (_peterson_product(mols[0], outcome[0], reaction_name.startswith("basic")),)
+            elif reaction_name in _ZAITSEV_REACTIONS:
+                sites = {a.GetIntProp("old_mapno"): a.GetIntProp("react_atom_idx")
+                         for a in outcome[0].GetAtoms() if a.HasProp("old_mapno") and a.HasProp("react_atom_idx")}
+                if not _diaryl_elimination(mols[0], sites[1], sites[2]):
+                    yield outcome
+                    continue
+                # A rotatable CH2–CH(X) bond permits either beta H to be anti
+                # to X. Dehydration via a benzylic cation also permits rotation.
+                # Only the resulting CH=CH bond is assigned, never a remote site.
+                for label, variant in zip(("E", "Z"), _alkene_geometries(outcome[0], (1, 2))):
+                    variant.SetProp("_eliminationGeometry", label)
+                    yield (variant,)
             elif reaction_name == "terminal alkene isomerization":
                 Chem.SanitizeMol(outcome[0])
                 for variant in _alkene_geometries(outcome[0], (2, 3)):
@@ -948,7 +971,8 @@ def reaction_outcomes(
     in SMILES order, both zero-based. None denotes a template-supplied atom.
     For halide and sulfonate elimination, bulky_base=True favors less substituted alkenes.
     For simple acyclic eliminations, geometry_options shows unranked E/Z
-    possibilities separately from the predicted products.
+    possibilities separately from the predicted products. For acyclic
+    Ar-CH2-CH(X)-Ar both E and Z are explicit candidates without an E/Z preference.
     Supported Wittig pairs include E and Z plus a geometry-unspecified
     representation for replay. Use predict_reaction to compare preferences.
     Ketone reductions with an existing tetrahedral configuration include
@@ -1000,7 +1024,11 @@ def reaction_outcomes(
     if reaction in _ZAITSEV_REACTIONS:
         for row in ranked_details:
             product = grouped[row["products"]][0]
-            row["geometry_options"] = tuple(_syn_key(m) for m in _alkene_geometries(product, (1, 2)))
+            if product.HasProp("_eliminationGeometry"):
+                row["elimination_geometry"] = product.GetProp("_eliminationGeometry")
+                row["geometry_options"] = ()
+            else:
+                row["geometry_options"] = tuple(_syn_key(m) for m in _alkene_geometries(product, (1, 2)))
     if reaction == "aldol addition":
         for row in ranked_details:
             row["aldol_relative"] = _aldol_relationship(grouped[row["products"]][0])
@@ -1036,6 +1064,10 @@ def reaction_outcomes(
         "invalid_outcomes": invalid,
         "hit_match_cap": capped,
     }
+    if any("elimination_geometry" in r for r in ranked_details):
+        report["stereochemistry"] = (
+            "The acyclic diaryl elimination allows E and Z. No geometry preference is assigned."
+        )
     if any("hydride_face" in r for r in ranked_details):
         report["stereochemistry"] = (
             "Re and Si denote possible hydride approaches, not a preference. "
