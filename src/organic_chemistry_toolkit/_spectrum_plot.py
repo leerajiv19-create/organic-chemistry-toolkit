@@ -8,6 +8,7 @@ from numbers import Integral
 _MAX_PEAKS = 10_000
 _COMPOUND = {"dd", "dt", "td", "dq", "qd", "tt"}
 _UNRESOLVED = {"m", "exchange", "br", "?"}
+_EXCHANGE_COLOR = "#8b3983"
 _SPLITS = ("s", "d", "t", "q", "quint", "sext", "sept", "oct")
 _ALIASES = dict(zip(
     ("singlet", "doublet", "triplet", "quartet", "quintet", "sextet", "septet", "octet"),
@@ -114,23 +115,27 @@ def _multiplet(x, area, label, frequency, couplings=(7, 2)):
     return label, lines
 
 
-def _expanded_signals(fig, grid, groups, frequency, selected, linewidth):
+def _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites):
     """Show isolated first-order patterns with independent vertical scales."""
     import numpy as np
 
     names = {v: k for k, v in _ALIASES.items() if v in _SPLITS}
     for column, (index, center, label, lines) in enumerate(groups):
         ax = fig.add_subplot(grid[1, column])
-        color = "#c2410c" if index == selected else "#155e75"
+        color = "#c2410c" if index == selected else _EXCHANGE_COLOR if label == "exchange" else "#155e75"
+        # A single illustrative broadened envelope, not a fitted exchange rate.
+        width = max(5, linewidth) if label == "exchange" else linewidth
         offsets = [(x - center) * frequency for x, _ in lines]
-        span = max(7, max(map(abs, offsets)) + max(4, 3 * linewidth))
+        span = max(7, max(map(abs, offsets)) + max(4, 3 * width))
         hz = np.linspace(-span, span, 1601)
-        trace = sum(weight / (1 + ((hz - offset) / (linewidth / 2)) ** 2)
+        trace = sum(weight / (1 + ((hz - offset) / (width / 2)) ** 2)
                     for offset, (_, weight) in zip(offsets, lines))
         ax.plot(hz, trace / trace.max(), color=color, lw=1.5)
         ax.set(xlim=(span, -span), ylim=(0, 1.1), yticks=[], xlabel="Offset (Hz)")
         ax.spines[["top", "right", "left"]].set_visible(False)
         name = names.get(label, label)
+        if label == "exchange":
+            name = f"{sites.get(index, 'exchange')} · unsplit"
         if len(lines) > 1 and label in _SPLITS:
             name += "  ·  " + ":".join(str(math.comb(len(lines) - 1, j)) for j in range(len(lines)))
         ax.set_title(f"{center:g} ppm · {name}", color=color, fontsize=9)
@@ -152,7 +157,7 @@ def _integral(ax, sticks):
     scale.tick_params(axis="y", colors=color)
 
 
-def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
+def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False, exchange_sites=None,
                    couplings=(7, 2), linewidth=0.7, integrate=False, expand=True, window=None, zoom=1):
     """Return a Figure of relative sticks; selected indexes the original rows.
 
@@ -194,6 +199,8 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     sticks = []
     resolved = []
     split_labels = set()
+    exchange = set()
+    sites = exchange_sites or {}
     for index, row in enumerate(peaks):
         if index >= _MAX_PEAKS:
             raise ValueError(f"Plot at most {_MAX_PEAKS} peaks.")
@@ -208,8 +215,10 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         if len(row) == 3:
             label, lines = _multiplet(x, y, row[2], frequency, couplings)
             split_labels.add(label)
-            caption += f"\n{y:g}H, {label}"
-            if label not in _UNRESOLVED:
+            if label == "exchange":
+                exchange.add(index)
+            caption += f"\n{y:g}H, {sites.get(index, label) if label == 'exchange' else label}"
+            if label not in _UNRESOLVED or label == "exchange":
                 resolved.append((index, x, label, lines))
         signals.append((x, max(height for _, height in lines), caption))
         sticks.extend((position, height, index) for position, height in lines)
@@ -227,16 +236,18 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
         groups.sort(key=lambda g: -g[1])
         grid = fig.add_gridspec(2, len(groups), height_ratios=(2, 1), hspace=0.13)
         ax = fig.add_subplot(grid[0, :])
-        _expanded_signals(fig, grid, groups, frequency, selected, linewidth)
+        _expanded_signals(fig, grid, groups, frequency, selected, linewidth, sites)
     else:
         ax = fig.subplots()
     title = titles[kind]
-    if split_labels:
+    if split_labels - _UNRESOLVED - {"s"}:
         title += f"  ·  {frequency:g} MHz  ·  illustrative J = {couplings[0]:g} Hz"
         if split_labels & _COMPOUND:
             title += f" and {couplings[1]:g} Hz"
-        if split_labels & _UNRESOLVED:
-            title += "  ·  unresolved: centers only"
+    if split_labels & (_UNRESOLVED - {"exchange"}):
+        title += "  ·  unresolved: centers only"
+    if exchange:
+        title += "  ·  fast exchange: no resolved splitting"
     ax.set_title(title, loc="left", fontsize=11)
     ax.set_xlabel("m/z" if kind == "MS" else "Chemical shift δ (ppm)")
     ax.set_ylabel("Relative intensity (%)")
@@ -246,10 +257,11 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     ax.axhline(0, color="#64748b", lw=0.8)
     maximum = max(height for _, height, _ in sticks)
     for highlight, color in ((False, "#155e75"), (True, "#c2410c")):
-        group = [(x, y / maximum * 100) for x, y, i in sticks if (i == selected) == highlight]
+        group = [(x, y / maximum * 100, _EXCHANGE_COLOR if i in exchange and not highlight else color)
+                 for x, y, i in sticks if (i == selected) == highlight]
         if group:
-            xs, ys = zip(*group)
-            ax.vlines(xs, 0, ys, color=color, lw=1.6 if highlight else 0.85)
+            xs, ys, colors = zip(*group)
+            ax.vlines(xs, 0, ys, color=colors, lw=1.6 if highlight else 0.85)
 
     low = min(x for x, _, _ in sticks)
     high = max(x for x, _, _ in sticks)
@@ -271,16 +283,25 @@ def _plot_spectrum(kind, peaks, *, selected=None, frequency=400, measured=False,
     marked = []
     start, stop = sorted(ax.get_xlim())
     clearance = (stop - start) * 0.11
-    for i in sorted(range(len(signals)), key=lambda i: (i != selected, -signals[i][1])):
+    for i in sorted(range(len(signals)), key=lambda i: (i != selected, i in exchange, -signals[i][1])):
         x, y, caption = signals[i]
         if not start <= x <= stop:
             continue
-        if any(abs(x - other) < clearance for other in marked):
-            continue
-        marked.append(x)
-        ax.annotate(caption, (x, y / maximum * 100), xytext=(0, 5),
-                    textcoords="offset points", ha="center", va="bottom",
-                    fontsize=9, color="#c2410c" if i == selected else "#164e63",
+        position = x
+        if any(abs(x - other) < clearance for other, _ in marked):
+            # Keep a nearby carbon multiplet and exchangeable proton distinct.
+            if i not in exchange and not any(j in exchange and abs(x-other) < clearance for other, j in marked):
+                continue
+            position = next((p for p in (x - 1.5 * clearance, x + 1.5 * clearance)
+                             if start < p < stop and all(abs(p-other) >= clearance for other, _ in marked)), None)
+            if position is None:
+                continue
+        marked.append((position, i))
+        color = "#c2410c" if i == selected else _EXCHANGE_COLOR if i in exchange else "#164e63"
+        height = y / maximum * 100
+        ax.annotate(caption, (x, height), xytext=(position, height + (9 if position != x else 3)),
+                    arrowprops=dict(arrowstyle="-", color=color) if position != x else None,
+                    ha="center", va="bottom", fontsize=9, color=color,
                     weight="bold" if i == selected else "normal",
                     bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9, "pad": 1})
     return fig

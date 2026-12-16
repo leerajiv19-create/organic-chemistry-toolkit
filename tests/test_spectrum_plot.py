@@ -96,6 +96,22 @@ def test_first_order_spacing_and_integrated_ratio(frequency):
     assert any("2H, q" in label.get_text() for label in fig.axes[0].texts)
 
 
+@pytest.mark.parametrize("smiles,site,count", [("CCO", "OH", 1), ("CCN", "NH", 2)])
+def test_fast_exchange_is_separate_from_ethyl_quartet(smiles, site, count):
+    from organic_chemistry_toolkit import predict_h_nmr
+
+    rows = list(predict_h_nmr(smiles).itertuples())
+    sites = {i: r.environment for i, r in enumerate(rows) if r.splitting == "exchange"}
+    fig = _plot_spectrum("1H", [(r.ppm, r.H, r.splitting) for r in rows], exchange_sites=sites)
+    FigureCanvasAgg(fig).draw()
+    labels = {t.get_text().splitlines()[-1]: t.get_window_extent() for t in fig.axes[0].texts}
+    assert not labels[f"{count}H, {site}"].overlaps(labels["2H, q"])
+    assert "3H, t" in labels
+    exchange = next(ax for ax in fig.axes if f"{site} · unsplit" in ax.get_title())
+    y = exchange.lines[0].get_ydata()
+    assert sum((y[1:-1] > y[:-2]) & (y[1:-1] > y[2:])) == 1
+
+
 def test_compound_and_unresolved_splitting():
     ax = _plot_spectrum("1H", [(3, 1, "dq"), (6, 1, "m"), (8, 1, "exchange")], selected=0).axes[0]
     unresolved, resolved = ax.collections

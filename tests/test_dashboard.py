@@ -172,6 +172,7 @@ field("Export HTML").click()
 exported, = Path().glob("toolkit-*.html")
 html = exported.read_text("utf8")
 assert "<svg" in html and "esterification" in html and "<details" in html
+assert "Search notes and ranking" in html and "<th>...</th>" not in html
 field("Reverse search").value = "Precursor tree"
 assert field("Build tree").description == "Build tree"
 shortcut("Draw & name")
@@ -207,6 +208,18 @@ field("Assignment").value = ui.last_result["assignments"].query("spectrum == 'HS
 assert any("data:image/png" in str(getattr(w, "value", "")) for w in controls(tabs.children[3]))
 field("Predict this structure").click()
 assert field("Molecule").value == "CCOC(C)=O"
+field("Molecule").value = "CCO"
+field("Run").click()
+field("Export HTML").click()
+report, = set(Path().glob("toolkit-*.html")) - {exported}
+snapshot = report.read_text("utf8")
+assert "HTML(value=" not in snapshot and "splitting" in snapshot and "Signal 3: 1 H" in snapshot
+assert snapshot.count("data:image/png;base64,") == 2
+from base64 import b64decode
+from io import BytesIO
+from PIL import Image
+plot = snapshot.split('alt="Spectral peak diagram" src="data:image/png;base64,')[1].split('"')[0]
+Image.open(BytesIO(b64decode(plot))).verify()
 field("Investigation").value = "CHMB42 · alcohol IR choices"
 field("Compare structures").click()
 assert ui.last_result["status"] == "tie"
@@ -237,5 +250,17 @@ field("Peak data").value = "1.25,3,triplet\\n2.05,3\\n4.12,2,q"
 field("Plot peaks").click()
 field("Use peak list").click()
 assert field("¹H peaks").value.splitlines() == ["1.25 t 3.0", "2.05 ? 3.0", "4.12 q 2.0"]
+tabs.selected_index = 8
+selector.value = "organic_quiz"
+field("Run tool").click()
+quiz = ui.last_result
+choices = next(w for w in controls(quiz) if isinstance(w, widgets.RadioButtons))
+choices.index = 0
+field("Check answer").click()
+field("Export HTML").click()
+quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report}
+text = quiz_report.read_text("utf8")
+assert 'alt="Quiz structure"' in text and "(selected)" in text and "Score:" in text
+assert "VBox(" not in text
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

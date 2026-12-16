@@ -9,9 +9,9 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.0/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.0/tools/RETROSYNTHESIS.md) or
-[1.6.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.0/Organic_Chemistry_Toolkit_V1.6.0_Guide.pdf).
+Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.1/examples/Retrosynthesis.ipynb),
+[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.1/tools/RETROSYNTHESIS.md) or
+[1.6.1 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.1/Organic_Chemistry_Toolkit_V1.6.1_Guide.pdf).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
@@ -21,6 +21,8 @@ Load **Recover dienophile geometry** to [work backwards from a trans cycloadduct
 Try **Move a terminal double bond** to [compare double-bond position and E/Z geometry](tools/RETROSYNTHESIS.md#moving-a-double-bond-versus-predicting-its-geometry).
 The [Chemistry Steps report](benchmarks/chemistry_steps/README.md) separates exact matches from
 candidate products that specify more stereochemistry than the question.
+
+**Fixed in 1.6.1:** HTML exports include the proton diagram. In ethanol (`CCO`), the nearby CH₂ quartet and unsplit OH signal have separate labels. The model assumes rapid exchange by default.
 
 **New in 1.6.0:** [Dashboard tour](#dashboard-tour), [autonomous synthesis examples](#autonomous-synthesis)
 and [before/after benchmarks](benchmarks/phase5/README.md).
@@ -59,6 +61,12 @@ Try `octk.course_checks()` for practice checks or open the
 
 ## Dashboard tour
 
+On panels with **Export HTML**, run the calculation first, then click the
+button and open the file link. The report saves the result, including
+tables and figures. Choose the route comparison or quiz question you want
+before exporting: the report captures the current selection. Interactive
+3D views require internet access for 3Dmol.js and a WebGL-capable browser.
+
 In a Jupyter cell with the dashboard extra installed, run:
 
 ```python
@@ -66,7 +74,7 @@ import organic_chemistry_toolkit as octk
 octk.dashboard()
 ```
 
-![Home screen in dark mode](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.0/examples/dashboard-home.jpg)
+![Home screen in dark mode](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.1/examples/dashboard-home.jpg)
 
 **Menu** shows or hides navigation. It starts closed in narrow notebooks.
 Type `ester` in **Find**, choose a match and press **Open**. **Index** still
@@ -387,7 +395,7 @@ patterns like `dd`). Two-column rows have unknown splitting. **Use peak
 list** carries known splitting into the comparison. For a structure, choose
 **Predict from structure → ¹H NMR · drawing + shifts**.
 
-![Ethyl acetate splitting](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.0/examples/ethyl-acetate-splitting.png)
+![Ethyl acetate splitting](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.1/examples/ethyl-acetate-splitting.png)
 
 **Reading an IR trace:** In **Spectra → Peak viewer**, select **IR**.
 Ethanol loads automatically. Compare its broad O–H trough with the sharper
@@ -396,7 +404,7 @@ expands below 2000 cm⁻¹. Absorption lowers percent transmittance.
 For another molecule try `octk.ir_spectrum("CCO")` or **Predict from
 structure → IR spectrum**.
 
-![Illustrative ethanol IR spectrum](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.0/examples/ethanol-ir.png)
+![Illustrative ethanol IR spectrum](https://raw.githubusercontent.com/leerajiv19-create/organic-chemistry-toolkit/v1.6.1/examples/ethanol-ir.png)
 
 - **Peak list** accepts wavenumber (400–4000 cm⁻¹), positive relative
   absorbance and optionally full width at half maximum in cm⁻¹. For
@@ -621,7 +629,7 @@ models one addition; inspect alternative positions and unspecified geometry.
 
 See the [textbook benchmark](benchmarks/textbooks/README.md) for paired
 results, additional challenges and the Clayden problem coverage index.
-V1.6.0 has executable checks for **443 of 444** numbered manual
+V1.6.1 has executable checks for **443 of 444** numbered manual
 problems across chapters 2–42. A check may cover just one part, such as the
 balance of a supplied equation. This is coverage, not an exam score.
 
@@ -784,7 +792,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.6.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.0/Organic_Chemistry_Toolkit_V1.6.0_Guide.pdf)
+📖 [V1.6.1 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.6.1/Organic_Chemistry_Toolkit_V1.6.1_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

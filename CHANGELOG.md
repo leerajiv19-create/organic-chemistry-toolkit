@@ -1,5 +1,10 @@
 # Changes
 
+## 1.6.1
+
+- Separate nearby proton labels and show exchangeable OH/NH as illustrative unsplit envelopes under fast exchange. The default ethanol quartet and triplet are unchanged.
+- Include the predicted proton spectrum, full tables, calculation status, selected route diagrams and current quiz state in HTML reports. Isolate interactive 3D views; those require internet access and WebGL. Regenerate older exports after restarting the kernel.
+
 ## 1.6.0
 
 - Open the Jupyter dashboard on Home with responsive navigation, global search, favorites, light/dark themes and optional local progress. Add reusable drawing fields, product transfers, reaction and mechanism comparisons, visual route trees, linked NMR and 2D plots, course study hubs and timed exam navigation.

@@ -1,6 +1,6 @@
-# Retrosynthesis in Organic Chemistry Toolkit 1.6.0
+# Retrosynthesis in Organic Chemistry Toolkit 1.6.1
 
-Run `%pip install -U "organic-chemistry-toolkit[dashboard]>=1.6.0"` in Jupyter,
+Run `%pip install -U "organic-chemistry-toolkit[dashboard]>=1.6.1"` in Jupyter,
 then restart the kernel. The drawing editor and AI integrations have separate setup steps below.
 
 ```python

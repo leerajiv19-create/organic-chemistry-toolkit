@@ -320,8 +320,8 @@ def _show_tool_value(name, value):
         display(value)
 
 
-def _dashboard_report(title, captured):
-    """Create a standalone, static snapshot of the last calculation, without widget scripts."""
+def _dashboard_report(title, captured, status="", snapshot=""):
+    """Save the calculation, current widget snapshot and isolated 3D viewers."""
     from html import escape
     from tempfile import NamedTemporaryFile
     from base64 import b64encode
@@ -335,6 +335,8 @@ def _dashboard_report(title, captured):
         "img,svg{max-width:100%;height:auto}</style>",
         f"<small>ORGANIC CHEMISTRY TOOLKIT · {__version__}</small>",
         f"<h1>{escape(title)}</h1>",
+        status,
+        snapshot,
         f"<pre>{escape(captured.stdout + captured.stderr)}</pre>",
     ]
     for output in captured.outputs:
@@ -346,6 +348,14 @@ def _dashboard_report(title, captured):
             parts.append(f'<img src="data:image/png;base64,{image}">')
         elif "image/svg+xml" in data:
             parts.append(data["image/svg+xml"])
+        elif data.get("application/3dmoljs_load.v0") and data["application/3dmoljs_load.v0"] == data.get("text/html"):
+            # Keep py3Dmol's model and rendering commands isolated from the report.
+            parts.append(
+                '<p>Interactive 3D view · requires internet access for 3Dmol.js and WebGL.</p>'
+                '<iframe title="3D molecular view" sandbox="allow-scripts" '
+                'style="width:100%;height:480px;border:0" srcdoc="'
+                + escape(data["text/html"]) + '"></iframe>'
+            )
         elif "text/html" in data and "<script" not in data["text/html"].lower():
             parts.append(data["text/html"])
         else:
@@ -364,7 +374,7 @@ def dashboard(tab="Home"):
     from ._dashboard_shell import _Shell, _preview
     from html import escape
     from IPython.utils.capture import capture_output
-    from IPython.display import clear_output
+    from IPython.display import HTML, clear_output
 
     shared = {"graph": None, "path": None}
     w = _require_module("ipywidgets", "%pip install ipywidgets>=8")
@@ -512,9 +522,13 @@ def dashboard(tab="Home"):
             last = None
             interactive.children = ()
             try:
-                with capture_output() as report:
+                with capture_output() as report, pd.option_context(
+                    "display.max_columns", None, "display.max_rows", None, "display.max_colwidth", None
+                ):
                     message = calculate()
-                if routes and routes():
+                if isinstance(message, w.Widget):
+                    interactive.children = (message,)
+                elif routes and routes():
                     from ._route_view import _route_view
                     interactive.children = (_route_view(w, ui.last_result, lambda s: send_to(s, "Workspace")),)
                 with result:
@@ -534,7 +548,10 @@ def dashboard(tab="Home"):
                 try:
                     with link:
                         clear_output(wait=True)
-                        display(_dashboard_report(title, last))
+                        snapshot = ""
+                        if interactive.children:
+                            snapshot = interactive.children[0]._report_html()
+                        display(_dashboard_report(title, last, status.value, snapshot))
                 except OSError as exc:
                     status.value = "Export failed: " + escape(str(exc))
 
@@ -1432,10 +1449,15 @@ def dashboard(tab="Home"):
             from ._spectra_workspace import _figure_html
 
             table = predict_h_nmr(s)
-            peaks = [(r.ppm, r.H, r.splitting) for r in table.dropna(subset=["ppm"]).itertuples()]
+            rows = list(table.dropna(subset=["ppm"]).itertuples())
+            peaks = [(r.ppm, r.H, r.splitting) for r in rows]
+            sites = {i: r.environment for i, r in enumerate(rows) if r.splitting == "exchange"}
             if peaks:
-                display(w.HTML("Illustrative shift midpoints only. Signals without shift estimates are omitted."
-                               + _figure_html(_plot_spectrum("1H", peaks))))
+                # Emit static text/html so Export HTML captures the embedded spectrum.
+                note = "Illustrative shift midpoints only. Signals without shift estimates are omitted."
+                if sites:
+                    note += " Exchangeable H is shown as one illustrative broad peak; its position and width vary."
+                display(HTML(note + _figure_html(_plot_spectrum("1H", peaks, exchange_sites=sites))))
             return table
 
         prediction = analysis(
@@ -1683,7 +1705,22 @@ def dashboard(tab="Home"):
         listen(topic, restart)
         listen(total, restart)
         restart()
-        return w.VBox([topic, total, prompt, picture, choices, line(submit, next_q, reset), feedback])
+        def snapshot():
+            from base64 import b64encode
+
+            image = ""
+            if picture.layout.display != "none" and picture.value:
+                image = f'<img alt="Quiz structure" src="data:image/png;base64,{b64encode(picture.value).decode()}">'
+            options = "".join(
+                f"<li>{escape(option)}{' (selected)' if option == choices.value else ''}</li>"
+                for option in choices.options
+            )
+            return (f'<section class="widget-snapshot"><h2>{escape(topic.value)}</h2>'
+                    f'{prompt.value}{image}<ul>{options}</ul>{feedback.value}</section>')
+
+        widget = w.VBox([topic, total, prompt, picture, choices, line(submit, next_q, reset), feedback])
+        widget._report_html = snapshot
+        return widget
 
     def directory(course_mode=None):
         lessons = _course_lessons.get(course_mode)
@@ -1980,6 +2017,8 @@ def dashboard(tab="Home"):
             else:
                 value = fn(**args)
             shared["result"] = ui.last_result = value
+            if name == "dashboard" or (name in _quiz_topics and args["interactive"]):
+                return value
             if name in ("plan_synthesis", "reaction_network"):
                 shared["graph"] = value
                 shared["path"] = value.graph.get("path")
@@ -2298,6 +2337,13 @@ def dashboard(tab="Home"):
     tabs.observe(lambda change: open_tab(), names="selected_index")
 
     ui.last_result = None
+    def dashboard_snapshot():
+        current = names[tabs.selected_index]
+        return (f'<section class="widget-snapshot">Dashboard · {escape(current)}'
+                f'<pre>octk.dashboard({escape(repr(current))})</pre>'
+                'Use Export HTML inside the selected tool to save its calculation.</section>')
+
+    ui._report_html = dashboard_snapshot
     open_tab()
     return ui
 

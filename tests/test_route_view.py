@@ -35,10 +35,13 @@ def test_compare_independent_branches_and_select_inputs():
     first, second = _find(view, w.Dropdown, "Step")
     first.value = int(steps[(steps.route == route) & (steps.reaction == "halide to alcohol")].step.iloc[0])
     assert second.value == 3 and "broken:" in _text(view) and "NaOH" in _text(view)
+    assert view._report_html().count("Longest branch:") == 2
+    assert "NaOH" in view._report_html()
     next(_find(view, w.Dropdown, "Structure")).value = "CCBr"
     next(_find(view, w.Button, "Use structure")).click()
     assert sent == ["CCBr"]
     compare.value = False
+    assert view._report_html().count("Longest branch:") == 1
     assert len(list(_find(view, w.Dropdown, "Step"))) == 1
 
 

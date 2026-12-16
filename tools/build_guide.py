@@ -176,7 +176,7 @@ story.append(
     )
 )
 text(
-    "Select Course topic, Function and Run tool. The Index tab searches all functions. Restore example resets the inputs. Export HTML saves a static copy of the latest output. The dashboard needs a widget-capable frontend."
+    "Select Course topic, Function and Run tool. Export HTML saves figures, tables and the current quiz or route selection. Open the file link. Interactive 3D views need internet and WebGL."
 )
 sub("A regular Python script")
 story.append(
@@ -210,6 +210,7 @@ def dashboard_tour():
     text("Open Spectra → Compare unknowns. Run Compare structures for the ester. Select a candidate, then choose Assigned atom. Compare its supplied and estimated signals using Comparison zoom. Predictions use the midpoints of shift ranges. Select a 2D peak to see a correlation map. COSY relates proton signals; HSQC and HMBC link proton and carbon signals.")
     text("With anywidget, try clicking the numbered atom and then a peak. Turn off Enable plot and atom clicks to use static diagrams. Use the dropdowns for overlapping signals. Atom numbers start at zero and observed peak numbers start at one.")
     sub("Inspect a splitting pattern")
+    text("Try CCO in proton prediction. The CH₂ quartet is close to the purple OH signal. Fast proton exchange usually removes resolved OH or NH splitting; slow exchange can reveal coupling.")
     text("Choose Peak viewer and highlight a proton row. Try Zoom around row and change J₁, J₂ and Linewidth in Hz. J₂ varies the second spacing in compound patterns. The purple steps sum entered H counts. The line shapes illustrate first-order splitting, not a fit to measured data.")
     sub("Trace a preparation")
     text("In Retro → Compare routes, load Share an intermediate. Leave Draw routes on. Compare routes displays the molecular tree. Select Step to inspect reagents, changed bonds, carbon sources, stereo, competing products and cautions. A mechanism guide may be schematic. Use structure opens the selected drawing. When several routes fit, enable Compare two routes and select a different step in each panel.")

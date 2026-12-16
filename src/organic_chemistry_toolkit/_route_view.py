@@ -163,7 +163,10 @@ def _route_view(w, result, use_structure):
     if not routes:
         button = w.Button(description="Use target")
         button.on_click(lambda _: use_structure(result["target"]))
-        return w.VBox([header, html(_molecule(result["target"], "Target")), button])
+        target = html(_molecule(result["target"], "Target"))
+        view = w.VBox([header, target, button])
+        view._report_html = lambda: header.value + target.value
+        return view
 
     options = []
     for i, route in routes.items():
@@ -223,8 +226,10 @@ def _route_view(w, result, use_structure):
         pick.observe(show_step, names="value")
         selector.observe(show_route, names="value")
         show_route()
-        return w.VBox([selector, summary, tree, pick, structure, button, detail],
-                      layout=w.Layout(flex="1 1 390px", min_width="0"))
+        column = w.VBox([selector, summary, tree, pick, structure, button, detail],
+                        layout=w.Layout(flex="1 1 390px", min_width="0"))
+        column._report_html = lambda: summary.value + tree.value + detail.value
+        return column
 
     primary = panel("Route", options)
     panels = w.Box([primary], layout=w.Layout(display="flex", flex_flow="row wrap", width="100%"))
@@ -242,4 +247,6 @@ def _route_view(w, result, use_structure):
 
         compare.observe(toggle, names="value")
         children.append(compare)
-    return w.VBox([*children, panels], layout=w.Layout(width="100%"))
+    view = w.VBox([*children, panels], layout=w.Layout(width="100%"))
+    view._report_html = lambda: header.value + "".join(p._report_html() for p in panels.children)
+    return view
