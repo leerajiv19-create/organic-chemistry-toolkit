@@ -2,6 +2,9 @@
 
 ## 1.11.0
 
+- Clear old synthesis products and route exports after edits or a new
+  drawing transfer. Verify drawing-to-synthesis transfer in JupyterLab.
+
 - Add illustrated proton NMR predictions, comparisons of supplied spectral
   evidence and exact-stock synthesis proposals to worked exam answers.
 

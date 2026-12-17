@@ -62,8 +62,24 @@ def check(root):
                        ).to_have_value("CCO", timeout=15000)
                 page.locator("button.widget-button").filter(has_text="Name structure").click(timeout=15000)
                 page.get_by_text("Systematic name: ethanol", exact=False).first.wait_for(timeout=15000)
+                def dropdown(label):
+                    return page.locator(".widget-dropdown:visible").filter(
+                        has=page.get_by_text(label, exact=True)).locator("select")
+
+                dropdown("Send to").select_option(label="Synthesis · Starting material")
+                page.locator("button.widget-button").filter(has_text="Send structure").click()
+                start = page.locator(".widget-text:visible").filter(has_text="Starting material").locator("input")
+                expect(start).to_have_value("CCO", timeout=15000)
+                dropdown("Reaction").select_option(label="primary alcohol to aldehyde")
+                page.locator("button.widget-button:visible").filter(has_text="Run synthesis").click()
+                product = dropdown("Product or intermediate")
+                expect(product.locator("option:checked")).to_have_text("CC=O", timeout=15000)
+                start.fill("CCCO")
+                start.press("Tab")
+                expect(product).to_have_count(0, timeout=15000)
                 browser.close()
-                print("JupyterLab: canvas loaded, structure transferred and named.")
+                print("JupyterLab: canvas loaded, drawing named and transferred to Synthesis; "
+                      "ethanal predicted and cleared on edit.")
         finally:
             if info and server.poll() is None:
                 try:

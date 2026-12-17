@@ -89,6 +89,46 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     assert visited == set(tabs.titles), "Add a release exercise for each new tab."
 
 
+def test_workspace_transfer_invalidates_previous_product_and_route():
+    ui = kit.dashboard("Workspace")
+    tabs = ui.children[1]
+
+    def field(name):
+        return next(x for x in _walk(tabs.children[tabs.selected_index])
+                    if getattr(x, "description", None) == name)
+
+    def send(smiles, destination):
+        tabs.selected_index = tabs.titles.index("Draw")
+        field("Active SMILES").value = smiles
+        field("Send to").value = destination
+        field("Send structure").click()
+
+    send("CC(O)C", "Synthesis · Starting material")
+    field("Run synthesis").click()
+    assert field("Product or intermediate").value == "CC(C)=O"
+    assert not field("Export HTML").disabled
+    send("C[C@H](O)CC", "Synthesis · Starting material")
+    assert not field("Product or intermediate").options
+    assert field("Export HTML").disabled
+    field("Predict spectra").click()
+    assert tabs.titles[tabs.selected_index] == "Synthesis"
+    send("CCC(C)=O", "Synthesis · Target")
+    assert field("Workflow").value == "Plan a route"
+    assert field("Starting material").value == "CC[C@H](C)O"
+    field("Restrict to listed templates").value = True
+    field("Templates").value = "secondary alcohol to ketone"
+    field("Run synthesis").click()
+    assert any(isinstance(x, w.HTML) and "Route found" in x.value
+               for x in _walk(tabs.children[tabs.selected_index]))
+    field("Target").value = "CCO"
+    assert field("Export HTML").disabled
+    send("CCOC(C)=O", "Retrosynthesis · Target")
+    field("Compare routes").click()
+    assert not field("Export HTML").disabled
+    send("CCBr", "Retrosynthesis · Add to stock")
+    assert field("Export HTML").disabled
+
+
 def test_offline_index_examples(monkeypatch, tmp_path):
     """Use the actual form defaults; network, PySCF and notebook files are separate integrations."""
     monkeypatch.setattr(Path, "home", lambda: tmp_path)

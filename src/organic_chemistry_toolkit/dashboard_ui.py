@@ -1281,13 +1281,24 @@ def dashboard(tab="Home"):
                 item.layout.observe(lambda change, c=chooser: setattr(c.layout, "display", change.new),
                                     "display")
                 forms.append(chooser)
-        return panel(
+        frame = panel(
             "Synthesis",
             "Choose a workflow. For a map of possible products, select <b>Reaction network</b>.",
             [mode, hint, *forms, handoff],
             calculate,
             "Run synthesis",
         )
+
+        def clear_synthesis():
+            products.options = ()
+            frame.clear_previous()
+
+        for item in (first, second, goal, start, rx, category, search, strategy, steps, limit, top,
+                     subset, shortlist, sequence, compare, choices, automatic, reagents, depth, cap,
+                     extras, major, draw, explain, site, leaving, bulky, library, mech, view, forward,
+                     destination, route_length, path_limit):
+            listen(item, clear_synthesis)
+        return frame
 
     def retro():
         target = text("Target", "CCOC(C)=O")
@@ -1503,6 +1514,9 @@ def dashboard(tab="Home"):
             only.disabled = carbon.value
 
         listen(carbon, require_stock)
+        for item in (target, stock, depth, limit, verify, strict, variants, protect, avoid_minor,
+                     prefer, replay, exclude, only, carbon, assist, method, ahead, count, drawings):
+            listen(item, frame.clear_previous)
         show_settings()
         return frame
 
