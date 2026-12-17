@@ -22,7 +22,8 @@ def run():
         ("23.2", "CC(Br)C(C)C", "EtOH", "CCC(C)(C)OCC", "hydride shift", False),
         ("27a", "CCC(c1ccccc1)C(Cl)C", "MeOH", "CCC(OC)(CC)c1ccccc1", "hydride shift", True),
         ("27b", "CC(C)CC(C)=C", "H2O/H+", "CC(C)CC(C)(C)O", "Water attacks", True),
-        ("28", "OCCCC=C", "Br2", "BrCC1CCCO1", "bromonium", False),
+        ("28", "OCCCC=C", "Br2", "BrC[C@H]1CCCO1", "bromonium", False),
+        ("28", "OCCCC=C", "Br2", "BrC[C@@H]1CCCO1", "bromonium", False),
         ("29", "CC(C)=CCCCC1OC1(C)C", "H2O/H+", "CC(C)=C1CCCC(O)C1(C)C", "epoxide opens", False),
     ]:
         result = kit.generate_mechanism(substrate, reagent, show=False)

@@ -22,7 +22,7 @@ from .practice import (
 from .chmc42 import _course_pairs, _course_topics, course_quiz
 from ._course_examples import _course_lessons
 from .prediction import _profiles, _partners
-from .electron_flow import _donors
+from .electron_flow import _donors, _surface_keys
 from .route_planner import plan_retrosynthesis
 from .registry import (
     _exercise_checks,
@@ -1385,6 +1385,14 @@ def dashboard(tab="Home"):
 
         load.on_click(load_example)
         examples = line(preset, load)
+        def open_scheme(payload):
+            molecule, inventory = payload
+            kind.value = "Compare routes"
+            target.value, stock.value = molecule, "; ".join(inventory)
+            only.value = strict.value = carbon.value = replay.value = True
+            variants.value = assist.value = False
+            exclude.value = ""
+        shared["open_scheme"] = open_scheme
         switches = line(strict, variants, protect, only, drawings)
         advanced = shell.details("Search limits & strategy", [limit, count, strategy])
 
@@ -1698,11 +1706,14 @@ def dashboard(tab="Home"):
         model_line = local_file(local, "Load shift estimates", "shift-model.json")
         if len(model_line.children) > 1:
             model_line.children[1].on_click(lambda _: setattr(solvent, "index", 0))
-        if data and (data / "shift-model-v2.json").is_file():
-            load_v2 = button("Load V2 model", "folder-open")
+        for filename, label in (("shift-model-v2.json", "Load V2 model"),
+                                ("shift-model-v2-shell.json", "Load extended V2")):
+            if not data or not (data / filename).is_file():
+                continue
+            load_v2 = button(label, "folder-open")
 
-            def set_v2(_):
-                local.value = str(data / "shift-model-v2.json")
+            def set_v2(_, path=data / filename):
+                local.value = str(path)
                 if solvent.index == 0:
                     solvent.index = 1
 
@@ -2018,7 +2029,7 @@ def dashboard(tab="Home"):
         options = {
             ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth"],
             ("predict_reaction","reagent"):list(_profiles),
-            ("generate_mechanism", "reagent"): list(_donors),
+            ("generate_mechanism", "reagent"): [*_donors, *_surface_keys],
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
             ("pericyclic_rules", "mode"): ["thermal", "photochemical"],
             ("chair_reduction", "hydride"): ["small", "bulky"],
@@ -2178,6 +2189,7 @@ def dashboard(tab="Home"):
                 hints.append("Aldol addition: enter CCC=O and second CC=O. Check enumerate_faces to compare syn and anti. For Claisen rearrangement try C=C(OCC)OC(C(C)C)C=C(C)C without a second input.")
             if name == "generate_mechanism":
                 hints.append("Compare C=C(C)C with HBr and HBr/ROOR. A fishhook moves one electron. Try CC(C)C=C with HCl for a hydride shift.")
+                hints.append("Leave path_number blank for all routes or enter a candidate number starting at 1.")
             description.value = (
                 "<div style='line-height:1.5'><b>"
                 + escape(name)
@@ -2220,6 +2232,8 @@ def dashboard(tab="Home"):
                         editors["second"].value = _partners.get(key, "")
                     editors["temperature"].value = ""
                     editors["solvent"].value = ""
+                    if "path_number" in editors:
+                        editors["path_number"].value = ""
 
                 listen(editors["reagent"], load_reagent)
             if name == "mechanism_arrows":
@@ -2390,18 +2404,16 @@ def dashboard(tab="Home"):
         online = check("Try PubChem if unknown (sends InChIKey)")
         preview = w.HTML()
         message = w.HTML()
-        canvas = note("Paste SMILES below. To draw, build the local Ketcher editor and install anywidget.")
         load = button("Load into editor", "pencil")
         load.disabled = True
-        if (Path.home() / "ketcher-dev/dist/index.html").is_file():
-            try:
-                from ._retro_extras import _drawing
-                canvas = _drawing(active)
-                load.disabled = False
-            except ImportError:
-                canvas = note("Install anywidget in this kernel to draw, or paste SMILES below.")
-            except OSError as exc:
-                canvas = note("Could not start the editor: " + escape(str(exc)))
+        try:
+            from ._retro_extras import _drawing
+            canvas = _drawing(active)
+            load.disabled = False
+        except ImportError:
+            canvas = note("Install anywidget in this kernel to draw, or paste SMILES below.")
+        except OSError as exc:
+            canvas = note("Could not start the editor: " + escape(str(exc)))
 
         saved = shell.saved
         keep = button("Save structure", "plus")
@@ -2518,7 +2530,7 @@ def dashboard(tab="Home"):
         frame = panel(
             "Workspace",
             "Draw, then click <b>Use drawing</b> to update the active structure. "
-            "Naming and transfers use the preview below. The local editor starts automatically.",
+            "Naming and transfers use the preview below.",
             [canvas, line(active, load), preview, line(saved, keep, recall, remove),
              line(destination, position, send), message, project, online],
             identify, "Name structure",
@@ -2526,6 +2538,22 @@ def dashboard(tab="Home"):
         listen(active, frame.clear_previous)
         listen(online, frame.clear_previous)
         return frame
+
+    def study_library():
+        from ._practice_view import _practice_view
+        library = _practice_view(w, field, select, button, line, shared, shell.go)
+        mode = w.ToggleButtons(options=["Question library", "Quick quizzes"])
+        panel = w.VBox([library])
+        quiz = None
+
+        def switch(change):
+            nonlocal quiz
+            if change.new == "Quick quizzes" and quiz is None:
+                quiz = practice()
+            panel.children = (library if change.new == "Question library" else quiz,)
+
+        mode.observe(switch, "value")
+        return w.VBox([mode, panel])
 
     def exams():
         from ._exam import _study
@@ -2550,6 +2578,10 @@ def dashboard(tab="Home"):
         from ._reaction_view import _reaction_view
         return _reaction_view(w, shared, use_structure, send_to)
 
+    def problems():
+        from ._problem import _problem_panel
+        return _problem_panel(w, field, select, button, line, shared, shell.go)
+
     factories = {
         "Molecules": molecules,
         "Synthesis": synth,
@@ -2558,7 +2590,7 @@ def dashboard(tab="Home"):
         "Stereochemistry": stereo,
         "Quantum chemistry": quantum,
         "Laboratory": lab,
-        "Practice": practice,
+        "Practice": study_library,
         "Tool index": directory,
         "CHMC42": lambda: directory("CHMC42"),
         "Workspace": workspace,
@@ -2568,6 +2600,7 @@ def dashboard(tab="Home"):
         "Home": lambda: shell.home(),
         "Favorites": lambda: shell.home(),
         "Reactions": reactions,
+        "Problems": problems,
     }
     names = list(factories)
     short = [
@@ -2585,7 +2618,7 @@ def dashboard(tab="Home"):
         "CHMB41",
         "CHMB42",
         "Exams",
-        "Home", "Favorites", "Reactions",
+        "Home", "Favorites", "Reactions", "Problems",
     ]
     aliases = {label.casefold(): i for labels in (names, short) for i, label in enumerate(labels)}
     aliases.update({"network": 1, "reaction network": 1, "tools": 8, "all tools": 8})

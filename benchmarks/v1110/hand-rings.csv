@@ -1,0 +1,36 @@
+case,kind,expected,included,match,choices,proposals
+B41-01,drawing,CCCC(C)C(C)Br,1,gray,2,gray: CCCC(C)C(C)Br;thin: CCCCCC(C)CC(C)Br
+B41-02,drawing,CCCC(C)(Br)CC,1,lettering 2,2,lettering 1: CCCC(C)(C)Br;lettering 2: CCCC(C)(Br)CC
+B41-03,drawing,CC=C(C)C,1,geometry 1,1,geometry 1: CC=C(C)C
+B41-04,drawing,C=C(C)CC,1,geometry 1,2,geometry 1: C=C(C)CC;ink: CCC=C(C)C
+B41-05,drawing,C/C=C/C=C(C)C,0,,0,
+B41-06,drawing,CC(C)C1=CCCCC1,1,geometry 1,2,geometry 1: CC(C)C1=CCCCC1;ink: CC(C)C1CCCCCC1C
+B41-07,drawing,CC(C)C1=CCCCC1,1,geometry 1,2,geometry 1: CC(C)C1=CCCCC1;ink: CCC1(CC)CCCCC1C(C)C
+B41-08,drawing,CC(C)C1C=CCCC1,1,geometry 1,4,geometry 1: CC(C)C1C=CCCC1;ink: CC(C)C1C=CCCCC1;gray: CC(C)N1/C=C\CCCCC1;thin: CC(C)C1CCCC[C@@H]2C=C12
+B41-09,drawing,CCBr,1,lettering 1,1,lettering 1: CCBr
+B41-10,drawing,CCC#CCCC,0,,0,
+B41-11,drawing,C=CCBr,1,lettering 2,1,lettering 2: C=CCBr
+B41-12,drawing,O=CCCCCO,0,,0,
+B41-13,label,CO,1,CH3OH,1,CH3OH: CO
+B41-14,label,O,1,H2O,1,H2O: O
+B41-15,label,N,1,NH3,1,NH3: N
+B41-16,printed,CO,1,MeOH,1,MeOH: CO
+B41-17,printed,CO,1,MeOH,1,MeOH: CO
+B41-18,printed,CO,1,CH3OH,1,CH3OH: CO
+B41-19,printed,CCO,1,CH3CH2OH,1,CH3CH2OH: CCO
+B42-01,drawing,Cc1ccccc1,1,ring 1,1,ring 1: Cc1ccccc1
+B42-02,drawing,O=Cc1ccccc1,1,ring 1,2,ring 1: O=Cc1ccccc1;gray: C=CCC(N)[C@@]1(CC)C=CC=CC1
+B42-03,drawing,Nc1ccccc1,1,ring 1,2,ring 1: Nc1ccccc1;lettering 2: NC1CCCCC1
+B42-04,drawing,N#CC1CCCC(=O)C1,1,ring 2,2,ring 1: N#CC1CCC(=O)C1;ring 2: N#CC1CCCC(=O)C1
+B42-05,drawing,O=C1CCCC(C(=O)O)C1,1,ring 1,2,ring 1: O=C1CCCC(C(=O)O)C1;ink: OOC1CCCOC1
+B42-06,drawing,O=C1CCCCC1,1,geometry 1,3,geometry 1: O=C1CCCCC1;ink: OC1CCCCCCC1;thin: OC1=C2CCCCC[C@@H]12
+B42-07,drawing,O=C1CCCC1,1,geometry 1,2,geometry 1: O=C1CCCC1;ink: O=C1CCCCCC1
+B42-08,drawing,CC1CCCC1=O,1,geometry 1,1,geometry 1: CC1CCCC1=O
+B42-09,drawing,CC1(C)CCCC1=O,1,geometry 1,3,geometry 1: CC1(C)CCCC1=O;gray: CCCCCCC1(C)CCCCCC1O;lettering 1: CBC/C=C\CC1(C)CCCCO1
+B42-10,drawing,CC(=O)C(C(C)=O)C(CC=O)Cc1ccccc1,0,,0,
+B42-11,drawing,CCOC(=O)CC(C)=O,0,,0,
+B42-12,drawing,CC1=CC(=O)CC1,1,geometry 1,4,geometry 1: CC1=CC(=O)CC1;ink: CC1=C(C)C(O)CC1;gray: CC1=CC(O)CC1;thin: CC1=C(C)[N+](C)(C)C(C)C1
+B42-13,label,CO,1,CH3OH,1,CH3OH: CO
+B42-14,label,CCO,1,CH3CH2OH (corrected),1,CH3CH2OH (corrected): CCO
+B42-15,label,CBr,1,CH3Br,1,CH3Br: CBr
+B42-16,label,CCO,1,EtOH,1,EtOH: CCO

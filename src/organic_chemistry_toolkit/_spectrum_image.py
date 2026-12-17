@@ -30,7 +30,7 @@ def _rgb(image):
     return image.convert("RGB")
 
 
-def _page(data: bytes, page: int = 1) -> Image.Image:
+def _page(data: bytes, page: int = 1, *, reaction_prompt=False) -> Image.Image:
     """Decode a PNG/JPEG or render a one-based PDF page at 144 dpi."""
     if not isinstance(page, Integral) or isinstance(page, bool) or page < 1:
         raise ValueError("Page must be a positive integer starting at 1.")
@@ -46,7 +46,23 @@ def _page(data: bytes, page: int = 1) -> Image.Image:
                 with closing(document[int(page) - 1]) as sheet:
                     _check_size(*(np.ceil(2 * n) for n in sheet.get_size()))
                     with closing(sheet.render(scale=2)) as bitmap:
-                        return bitmap.to_pil().convert("RGB")
+                        image = bitmap.to_pil().convert("RGB")
+                    if reaction_prompt:
+                        from ._reaction_rows import _major_prompt
+                        try:
+                            with closing(sheet.get_textpage()) as text:
+                                prompt = text.get_text_bounded()
+                                image.info["major_product"] = _major_prompt(prompt)
+                                image.info["single_major"] = _major_prompt(prompt, single=True)
+                                if any(token in prompt for token in (
+                                        "MgBr", "MgCl", "MgI", "MeSO", "MsCl", "BH3",
+                                        "PCC", "ONa", "ether", "mCPBA", "H3O", "O3", "Br2", "Cl2",
+                                        "B(CH", "CH2", "CH3")):
+                                    from ._boxed_rows import _spans
+                                    image.info["reaction_spans"] = _spans(text, image.height)
+                        except pdfium.PdfiumError:
+                            pass  # Text is optional; the drawing can still be reviewed.
+                    return image
         except pdfium.PdfiumError as exc:
             raise ValueError("Cannot render PDF. Check for damage or password protection.") from exc
     if page != 1:
@@ -54,7 +70,11 @@ def _page(data: bytes, page: int = 1) -> Image.Image:
     try:
         with Image.open(BytesIO(data), formats=("PNG", "JPEG")) as image:
             _check_size(*image.size)
-            return _rgb(ImageOps.exif_transpose(image))
+            decoded = _rgb(ImageOps.exif_transpose(image))
+            decoded.info.pop("major_product", None)
+            decoded.info.pop("single_major", None)
+            decoded.info.pop("reaction_spans", None)
+            return decoded
     except (OSError, Image.DecompressionBombError) as exc:
         raise ValueError("Cannot read image. Choose a valid PNG, JPEG or PDF.") from exc
 

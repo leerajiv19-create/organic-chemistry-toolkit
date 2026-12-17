@@ -9,16 +9,20 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/tools/RETROSYNTHESIS.md) or
-[1.10.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/Organic_Chemistry_Toolkit_V1.10.0_Guide.pdf).
+Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/examples/Retrosynthesis.ipynb),
+[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/tools/RETROSYNTHESIS.md) or
+[1.11.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/Organic_Chemistry_Toolkit_V1.11.0_Guide.pdf).
+
+**New in 1.11.0:** [Build a worked exam answer PDF](#build-a-worked-exam-answer-pdf),
+[open a problem](#open-a-problem) or [try protected synthesis](#protected-synthesis).
 
 **New in 1.10.0:** [Read spectrum images](#from-a-spectrum-image-to-an-unknown)
 and [compare coupling routes and competing products](#coupling-partners-and-competing-products).
 Try **Solve puzzle → Run tool** to [fill a missing reagent and intermediate](tools/RETROSYNTHESIS.md#solve-a-synthesis-puzzle).
 For [drawing and structure naming](tools/RETROSYNTHESIS.md#draw-and-name-a-molecule),
 open `octk.dashboard("Workspace")` and choose **Use drawing → Name structure**.
-The local editor starts automatically after its one-time build. In **Compare routes**,
+For 1.10.0, [install the editor files once](#draw--name-shows-a-preview-but-no-drawing-canvas).
+In **Compare routes**,
 you can also [include verified AI suggestions](tools/RETROSYNTHESIS.md#optional-ai-proposals).
 Load **Recover dienophile geometry** to [work backwards from a trans cycloadduct](tools/RETROSYNTHESIS.md#check-stereochemistry-before-accepting-a-route).
 Try **Move a terminal double bond** to [compare double-bond position and E/Z geometry](tools/RETROSYNTHESIS.md#moving-a-double-bond-versus-predicting-its-geometry).
@@ -45,10 +49,110 @@ in a cell. Restart the kernel after installation or updates.
 Use `[all]` for the dashboard and PySCF, `[quantum]` for PySCF and 3D visualization,
 or omit the brackets for core tools. PySCF requires a compatible platform build.
 
-**Windows:** If Application Control blocks `rdFMCS.pyd`, upgrade to 1.8.1
+**Windows:** If importing `rdBase` fails with **“An Application Control
+policy has blocked this file”**, see [Run JupyterLab in Ubuntu on Windows](#run-jupyterlab-in-ubuntu-on-windows).
+Already installed it? [Restart JupyterLab](#restart-jupyterlab).
+
+If Application Control blocks only `rdFMCS.pyd`, upgrade to 1.8.1
 or later and restart the kernel. Only `common_structure` and
 `structure_difference` need that extension. They remain unavailable while
 it is blocked; the dashboard can start without it.
+
+### Run JupyterLab in Ubuntu on Windows
+
+Windows Smart App Control can block `rdBase.pyd` or an `RDKitRDBoost` DLL
+even after pip reports a successful installation. RDKit needs these files
+to start. On Windows 11, [Windows Subsystem for Linux (WSL)](https://learn.microsoft.com/windows/wsl/install)
+lets you run the Linux version locally while keeping Smart App Control on.
+You'll use your usual Windows browser.
+
+**1. In PowerShell (Run as administrator)**, install Ubuntu once:
+
+```powershell
+wsl --install -d Ubuntu
+```
+
+Restart Windows if prompted, then open **Ubuntu** from Start. Create a Linux
+username and password. **Nothing appears as you type a password**, not even
+asterisks. Press Enter, type it again and press Enter. Use this password
+when `sudo` asks for it.
+
+**2. In Ubuntu**, run these commands one line at a time. Check that Python
+is 3.11 or newer. This creates a Linux environment separate from Windows Python.
+
+```bash
+python3 --version
+sudo apt update
+sudo apt install -y python3-venv
+python3 -m venv ~/chemistry
+source ~/chemistry/bin/activate
+python -m pip install "organic-chemistry-toolkit[dashboard]" jupyterlab
+python -c "from rdkit import Chem; print(Chem.MolToSmiles(Chem.MolFromSmiles('CCO')))"
+```
+
+If the last line prints `CCO`, RDKit loaded. Start JupyterLab:
+
+```bash
+cd ~
+jupyter lab --no-browser
+```
+
+**3. In your Windows browser**, paste the full `http://localhost:…/lab?token=…`
+URL printed in Ubuntu. Keep the token private and the Ubuntu terminal open.
+Choose **Python 3 (ipykernel)** under **Notebook**, then run this cell with
+**Shift+Enter**:
+
+```python
+import organic_chemistry_toolkit as octk
+octk.dashboard()
+```
+
+### Restart JupyterLab
+
+If you closed the terminal, stopped the server or restarted Windows, open
+**Ubuntu** from Start (or run `wsl -d Ubuntu` in PowerShell). In Ubuntu:
+
+```bash
+cd ~
+source ~/chemistry/bin/activate
+jupyter lab --no-browser
+```
+
+Use the **new URL** printed in the terminal. Open your saved `.ipynb` file
+and rerun its cells. You don't need to reinstall anything. If you only closed
+the browser tab, run `jupyter server list` in a second Ubuntu terminal after
+activating the environment to find the running server.
+
+**Notebook missing?** Jupyter starts in the folder you launch it from.
+`cd ~` opens your Linux home. If you previously saved a notebook in your
+Windows user folder, replace `cd ~` with `cd "/mnt/c/Users/YourName"` using
+your Windows folder name, or use JupyterLab's **Upload Files** button.
+Save with **Ctrl+S** before stopping the server with **Ctrl+C** in Ubuntu.
+
+### Draw & name shows a preview but no drawing canvas
+
+The published **1.10.0** wheel expects a separate local Ketcher build.
+If **Load into editor** is disabled and you see “build the local Ketcher
+editor”, reinstalling the same wheel won't supply the missing files.
+Version **1.11.0** bundles the editor and starts it when you
+open **Draw & name**. Use the `[dashboard]` extra for `anywidget`.
+
+To repair 1.10.0 with the [editor bundle from this checkout](src/organic_chemistry_toolkit/ketcher.zip),
+copy `ketcher.zip` to the PC running Jupyter. Use **Upload Files** to place
+it next to your notebook. Run this once in that notebook so the files go
+into the correct home directory, including when the kernel runs in Ubuntu:
+
+```python
+from pathlib import Path
+from zipfile import ZipFile
+
+with ZipFile("ketcher.zip") as bundle:
+    bundle.extractall(Path.home() / "ketcher-dev")
+```
+
+Restart the kernel, rerun the dashboard and click **Draw & name**. Draw a
+structure and choose **Use drawing**. Check that **Active SMILES** changes.
+For a source build, see [local editor instructions](tools/RETROSYNTHESIS.md#draw-a-target-locally).
 
 ## First use
 
@@ -237,7 +341,7 @@ octk.dashboard("CHMB41")  # or "CHMB42" or "CHMC42"
 | --- | --- |
 | CHMB41 · 23 examples | Chapters 1–10 and final review. Try **9 · Substitution and elimination** and compare the SN2 and E2 candidates. |
 | CHMB42 · 27 examples | Lectures 1–11 and midterm review. Try **Midterm review · Spectral unknowns → 2013 Q11**. Predict how many distinct ethyl groups the spectrum shows. |
-| CHMC42 | Choose a course topic and function, or use **Practice → CHMC42** for a scored quiz. |
+| CHMC42 | Choose a course topic and function, or use **Practice → Quick quizzes → CHMC42** for a scored quiz. |
 
 For CHMB41 and CHMB42, choose **Course topic → Example → Run tool**.
 Open **Check your reasoning** for an explanation of the original example.
@@ -245,6 +349,26 @@ Change a field and rerun to compare, or click **Restore example**. Expand
 **Python example** to copy the original call. These exercises work offline.
 
 ### Practice and timed exams
+
+Run `octk.dashboard("Practice")` and open **Question library**. Filter the
+152 questions by course, chapter or paper, topic and difficulty. Pick a
+question or click **Random question** to favor unseen ones. The library
+includes 40 exam reactions, 8 Clayden reactions, 68 Clayden concept exercises
+and the 36 course questions also available in Exams.
+
+1. Try **Clayden → Acidity → 8.5**. Read the drawings labelled A and B.
+   Type your ranking using `>` with the strongest acid first and click
+   **Check answer**. **Show solution** explains the reference and runs the
+   calculation separately. Try `CC(=O)O; CCO` in **Try other structures**
+   and click **Calculate**. Midpoint comparisons are estimates; use
+   **Problems → Acidity** to check for overlapping ranges.
+2. For **Fall 2016 2b**, enter both product SMILES separated by a semicolon.
+   Order does not matter. Missing stereoisomers and incorrect configurations
+   count as errors. **Run in Reactions** opens the editable live prediction.
+3. The first scored answer counts once. Revealing a solution or running the
+   reaction before checking makes that question unscored. Changing filters
+   keeps your score until **Reset score** or a new dashboard. **Quick quizzes**
+   opens the original quiz modes.
 
 Run `octk.dashboard("Exams")` or click **Exams** beside the course buttons.
 Choose CHMB41, CHMB42 or CHMC42, then filter by chapter and difficulty.
@@ -364,6 +488,727 @@ plan = octk.plan_retrosynthesis(
 print(plan["status"], plan["limited"])
 print(plan["steps"][["step", "reaction", "depends_on", "check"]])
 ```
+
+### Open a problem
+
+Restart your kernel and run:
+
+```python
+import organic_chemistry_toolkit as octk
+octk.dashboard("Problems")
+```
+
+Click **Open problem** with the default example, then **Compare structures**.
+The tool converts the known singly charged ion to a neutral mass and opens
+an editable investigation. Check the leading structure, ethyl acetate, against
+the observations and inspect the next candidate. You can paste this text:
+
+```text
+Formula: C4H8O2
+HRMS: [M+H]+ 89.059706
+1H: 1.25 t 3; 2.05 s 3; 4.12 q 2
+13C: 14, 21, 60, 171
+IR: 1740, 1240
+```
+
+Use `Mass: 88.05243` **instead of** HRMS for a known neutral exact mass.
+Don't use fragment peaks as molecular ions. Optional fields are `Candidates`
+(SMILES separated by semicolons), `DEPT` and `Links` (e.g. `HSQC 1 1`).
+
+- **Load problem example** switches between spectra, product prediction,
+  stock planning and a single structure. Opening replaces the destination
+  inputs. Review the fields there before running.
+- Import UTF-8 text, a single MOL structure, SMILES or `stock.stock>>target`.
+  A dot on the stock side separates reusable inventory items. Atom maps are
+  removed. A scheme requests a route, not verification of a particular mechanism.
+- **Import problem** reads embedded SMILES in supported RDKit PNGs.
+  Other images and PDFs open **Read image**. Set the spectrum type, page
+  and crop. To read bonds from pixels, use **Read molecular drawings** instead.
+
+### Read molecular drawings
+
+Install the dashboard, ONNX Runtime and Java runtime with
+`python -m pip install -U "organic-chemistry-toolkit[drawings]"` and restart the kernel.
+Open `octk.dashboard("Problems")` and expand **Read molecular
+drawings**. Click **Download MolVec** if shown. This downloads the
+[NCATS MolVec](https://github.com/ncats/molvec) 1.0.1 engine from Maven
+Central and checks its SHA-256. The JAR is cached in `~/.octk/molvec`.
+Recognition runs locally in the notebook kernel without a network connection.
+
+1. Click **Try arrow example → Read arrow scheme**. Compare the originals
+   on the left with the redraws on the right. Check the oxygen double bond
+   in the starting ketone and the single bond in the alcohol.
+   If the previews differ, the example has no wedge or dash: choose the
+   matching redraw without an assigned stereocenter.
+2. Edit either SMILES if needed and press Enter to redraw. Check labels,
+   bond orders, wedges, dashed bonds and alkene geometry. An unspecified
+   stereocenter may be intentional or a lost wedge. A valid molecule can
+   still be a wrong reading.
+3. Click **Use reviewed drawing → Open problem → Compare routes**. The
+   example asks for a route from acetophenone to 1-phenylethanol. The
+   arrow supplies a start and target, not reagents or experimental evidence.
+
+For a photo, scan or PDF use **Choose drawing**, set **Drawing page** and
+move the pink edges to exclude surrounding text. **Uneven lighting** is on
+by default. It checks two readings, filters detached frame lines and can
+expand a printed left-edge `EtO` when the `t` touches the `O`. Verify the
+redraw shows an ethyl group attached through oxygen. If readings disagree,
+the field stays blank. **Preview thin strokes** appears when a third pass
+offers a distinct alternative. Choose a preview or type a correction.
+Turn off **Uneven lighting** to try a single pass without label expansion.
+For a single molecule, **Read molecule →
+Structure → Use reviewed drawing → Open problem** opens the drawing workspace.
+For a scheme with multiple inputs, read each crop separately, using **Add
+to stock** for each starting material and **Set target** for the product.
+Automatic arrow reading expects one nearly horizontal right arrow with
+one molecule on each side. Rotate sideways photos first. Tiny structures
+with fewer than two bonds, fragments and ambiguous labels may require
+manual entry. See the [drawing evaluation](benchmarks/v1110/drawing_cases.md).
+
+### Handwritten structures and chemical labels
+
+In **Problems → Read molecular drawings**, click **Download label model**
+once for optical character recognition. The toolkit checks the SHA-256 of
+[RapidOCR's PP-OCRv6 small recognition model](https://github.com/RapidAI/RapidOCR)
+(21 MB from ModelScope) and caches it in `~/.octk/labels`. The model reads
+pixels locally. You can also type `MeOH` directly in **Problem text** and
+click **Open problem** without downloading either model.
+
+1. **Choose drawing**, select the page and crop one item with the sliders.
+2. For a standalone label like `MeOH` or `CH₃OH`, click **Read chemical
+   label**. Compare the displayed text to the original. Click the matching
+   preview, or enter `MeOH` under **Chemical label** and click **Preview
+   label**. Both spellings should show methanol (`CO`). A correction is
+   marked explicitly. Attached groups such as `OEt` need the rest of the drawing.
+3. For bonds and rings, crop the whole molecule including its labels and
+   click **Read hand drawing**. Try each preview. Count the ring vertices,
+   check double bonds and verify attached groups such as `Br`. The geometry
+   reader does not infer wedge stereochemistry. Install both engines for
+   the full set of previews.
+4. Both modes start with blank **Drawing SMILES**. Choose or edit a
+   preview, then select **Structure → Use reviewed drawing → Open problem**.
+   If none matches, enter the structure manually. See the
+   [lecture examples and limitations](benchmarks/v1110/handwriting.md).
+
+### Read a page of product questions
+
+1. In **Problems → Read molecular drawings**, install both engines as above.
+   Use **Choose drawing** and select an upright page with one column of
+   horizontal reaction arrows, a substrate on the left, conditions above
+   or below, and blank space for the product on the right.
+2. Click **Find reaction rows**, pick a **Reaction row** and click **Read
+   selected row**. Check the starting molecule against the image. Review
+   **Reagent profile**, **Reaction solvent** and **Partner SMILES**. A blank
+   profile means you need to choose the conditions yourself. Use the exact
+   name from `octk.reagent_reference()`. A workup is not the reaction solvent.
+3. Click **Use reviewed drawing → Open problem → Predict reaction**. Compare
+   all the products. An unranked pair does not identify a major product.
+   Return to Problems to choose another row. Multistep and crowded schemes
+   can require manual entry. [Exam results](benchmarks/v1110/exam_pilot.md)
+   distinguish automatic readings from reviewed choices.
+
+To try the chemistry without a PDF, enter `Substrate: CCCC=O`, `Reagent:
+secondary amine/H+` and `Partner: CNC` on three separate lines in **Problem
+text**. Or run:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, reagent, partner in [
+    ("CCCC=O", "primary amine/H+", "CN"),
+    ("CCCC=O", "secondary amine/H+", "CNC"),
+    ("O=CCCCO", "TsOH (cat)", None),
+    ("O=C1CCCCC1", "ethylene glycol/H+", None),
+]:
+    result = octk.predict_reaction(substrate, reagent, second=partner)
+    print(result["candidates"][["products", "stereo", "rank"]])
+```
+
+The amines give imine and enamine candidates, respectively. A tethered
+alcohol can close onto an aldehyde to give a five- or six-membered
+hemiacetal. Ethylene glycol can protect an aldehyde or ketone. Check both
+configurations at a new stereocenter; the model does not predict their ratio.
+
+### Follow a sequence or check an ester hydrolysis
+
+In **Reactions**, choose one of the profiles below. The **Partner** for
+the Grignard sequence is the carbonyl compound, not the intermediate you
+make from the starting alcohol. Use **Predict reaction** and read the notes
+in order. If a stage has several possible intermediates, the sequence stops.
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, reagent, partner, solvent in [
+    ("COC(OC)CCc1ccccc1N", "H3O+ then TsOH", None, "benzene"),
+    ("CCCCO", "PBr3 then Mg then carbonyl", "O=Cc1ccccc1", "ether"),
+    ("CCCC(=O)OCCOC(=O)CCC", "NaOH/H2O (excess)", None, "water"),
+]:
+    result = octk.predict_reaction(substrate, reagent, second=partner, solvent=solvent)
+    print(result["notes"])
+    for row in result["candidates"].itertuples():
+        for step in row.changes.get("steps", []):
+            print(step["template"], step["product"])
+        print("Products together:", row.products)
+```
+
+The first sequence unmasks an aldehyde before closing a six-membered imine.
+The second uses dry ether for magnesium insertion and water only after
+carbonyl addition. Both new alcohol configurations are candidates. In the
+third example, count repeated fragments: two ester bonds consume two NaOH,
+giving two butyrate ions, two sodium ions and one ethylene glycol. The
+aqueous NaOH profile assumes enough base for complete cleavage of supported
+esters and no acid workup. Mixed functional groups can require manual review.
+
+Other profiles include `H2SO4/benzene`, `Hg(OAc)2/H2O`, `alkylamine/SNAr`,
+`P2O5` and `CH3I/K2CO3`. Try their editable examples in **Reactions**.
+`HCl (cold)` and `HCl/FeCl3` show competing capture sites on simple cyclic
+dienes. Neither identifies a unique major product.
+
+### Run a practice question with a checked answer
+
+Open **Reactions → Practice question**. Choose one of 40 exam examples
+or eight Clayden textbook subparts. The reactants are drawn above the
+editable fields. Predict the answer on paper, then click **Predict reaction**.
+The solver runs first. Compare its products with the reference drawings
+and explanation. A match checks the displayed structures, including any
+specified stereochemistry; it does not establish a yield or exclusivity.
+
+Try **Fall 2016 2a** and **2b** to compare a meso product with an
+enantiomeric pair, or **Clayden 10.8** to follow a lactone opening.
+Use **Explain selected path** when available. Editing an input switches to
+**Custom reaction** and clears the reference. Reselect the question to
+restore it. **Load example** loads the reagent's default instead.
+
+The prompts are adaptations with supplied structures, not full textbook
+solutions. They run offline without the source PDFs.
+
+### Check a printed reaction and its stereochemistry
+
+Leave **Uneven lighting** on for question pages. **Read selected row** compares
+two grayscale readings to preserve small charge marks and dashed bonds.
+If they disagree, the drawing normally stays blank. A narrow exception
+for upright bridge drawings uses two independent geometry checks below.
+Compare previews against the original; an enlarged reading is another
+option, not a deciding vote.
+Check the metal, counterion and solvent as well as the organic structure.
+
+For small printed **Br** labels with fine dashed bonds, the reader enlarges
+the drawing at two scales before comparing. On a PDF with selectable text,
+check **Major product requested** against the heading. You can also enter
+`Request: major product` in **Problem text**. When a preference is supported,
+the product picker shows the favored groups. Expand **Compare all paths** for
+alternatives, or clear the checkbox and predict again to inspect them.
+An unresolved preference leaves the candidates available for review.
+On a full page with one detected reaction, a request for the major product
+of that reaction can also check the box. A single candidate does not
+establish a preference. `major_answer` contains only supported favored
+groups; `displayed_groups` records the distinct groups in the picker when
+the box is checked. The full `candidates` table keeps every route.
+
+Read **Path assessment** before treating an alternative as a byproduct.
+For example, enter `C=CC(C)C`, **HBr**, and `CHCl3`. Compare direct
+bromide capture before a hydride shift (**minor candidate**) with the
+reverse orientation through an unstable primary carbocation
+(**mechanistically unfavorable**). A verified arrow sequence checks
+the bond changes; it cannot establish how much product forms.
+**Plausible, uncertain** means the route is credible but its importance
+is unresolved. **Not assessed** means no separate assessment applies.
+In Python, inspect `result["candidates"][["products", "rank", "assessment", "assessment_reason"]]`.
+
+For an isolated furan plus a dicyanoalkene under mild, irreversible heating,
+check both redraws, especially which side of the double bond each nitrile
+occupies. A matching printed layout can fill both structures after the
+reader checks the ring oxygen, bonds, methyl branch, nitrile labels and
+conditions. If only a suggestion is available, try **Preview reactant pair**.
+In **Reactions**, choose `Furan [4+2]` or run:
+
+```python
+import organic_chemistry_toolkit as octk
+
+pair = octk.predict_reaction("c1ccoc1", "Furan [4+2]", second=r"N#C/C=C(\C#N)C")
+print(pair["candidates"][["products", "formula", "verification"]])
+```
+
+The oxygen stays in the bridge. The two nitrile groups start on the same
+side and stay on the same side. Both endo and exo approaches remain possible.
+
+In **Reactions**, try the following substrates and profiles, or run:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, profile, solvent in [
+    ("CC/C(C)=C(C)/CC", "H2/Pt-C", ""),
+    ("C/C=C/C", "ICH2ZnI/ether", "ether"),
+    ("Br[C@H]1[C@H](C)CCCC1", "NaOtBu", "tBuOH"),
+    ("SCC[C@@H]1[C@H](Br)CCCC1", "NaOEt", "EtOH"),
+    ("C=CC(CC)(CC)CC", "H2O/H+", "water"),
+    ("C=CCCCO", "Br2", ""),
+]:
+    result = octk.predict_reaction(substrate, profile, solvent=solvent)
+    print(profile, result["notes"])
+    print(result["candidates"][["products", "formula", "rank"]])
+```
+
+- Hydrogen and the transferred methylene each add from one face. Change
+  the geometry of the starting alkene to see whether both approaches give
+  distinct products. Missing geometry can leave two new centers unassigned.
+- Sodium tert-butoxide favors accessible anti elimination. In the thiol
+  example, ethoxide first removes the thiol proton. The sulfur attacks
+  from behind, inverting the carbon that loses bromide.
+- In the hydration example three equivalent ethyl groups can migrate.
+  The preferred connectivity does not pick an enantiomer. Try **Show
+  mechanisms** to follow the migrating bond and subsequent water capture.
+- With bromine, compare the two cyclic ethers to the competing dibromides.
+  A question specifying **C5H9BrO** requires one bromine. Only the cyclic
+  pair fits. In **Problems**, check the editable **Product formula** against
+  the page. The reader recognizes a formula above an answer rule or a
+  two-line “molecular formula of this product” hint on some printed rows.
+  You can also type `Product formula: C5H9BrO` below the reagent. Clear the
+  field in **Reactions** to compare all paths.
+
+```python
+import organic_chemistry_toolkit as octk
+
+result = octk.predict_reaction("C=CCCCO", "Br2", product_formula="C5H9OBr")
+print(result["candidates"][["products", "rank", "verification"]])
+print(result["excluded"])
+flow = octk.generate_mechanism("C=CCCCO", "Br2", product_formula="C5H9BrO", show=False)
+print(flow["steps"][["path", "action"]])
+```
+
+Each retained group must contain a neutral product matching the formula.
+Matching does not establish a major product. **Checks** reports which
+atom, charge, carbon skeleton and spatial inversion checks ran. These
+compare the reported products with expected changes for supported reactions;
+they do not balance an entire flask. Failed checks withhold ranking.
+
+For `CC1=CCCC=C1`, compare `HCl (cold)` with `HCl (kinetic)`. Use the
+latter only for explicit irreversible conditions. Nearby chloride can
+capture the tertiary allylic site quickly. Both faces remain possible.
+Choose a product and click **Explain selected path** to see just its arrows.
+**Show mechanisms** compares all supported routes. The path number starts
+at 1; atom indices start at 0. Different routes can reach the same product.
+
+**Compare anti and syn addition.** In **Reactions**, enter `C/C=C/C`
+(trans-2-butene) and choose `Br2`, leaving the solvent blank. Predict,
+then choose **Show mechanisms**. Bromide opens the bromonium bridge
+from behind. The two approaches give the same meso dibromide. Repeat
+with `OsO4`: the cyclic osmate ester puts both oxygens on the same face,
+giving an enantiomeric pair after hydrolysis. No ratio is inferred.
+
+**Follow the carbon atoms.** Enter `O=C1OCCCC1` as substrate,
+`Grignard` as reagent and `C[Mg]I` as partner. The lactone uses two
+equivalents: the first opens the ring and the second attacks the new
+ketone. Hydronium is tracked for balance but only added at workup.
+Under **Reactive sites**, substrate and partner indices each start at
+zero. Arrow drawings instead number all fragments together.
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism("O=C1OCCCC1", "Grignard", second="C[Mg]I", show=False)
+print(flow["steps"][["step", "action", "after", "verified"]])
+```
+
+For a different use of nitrogen, try `alkylamine/SNAr` with substrate
+`Fc1ccc([N+](=O)[O-])cc1` and partner `CCN`. Compare the addition to the
+nitro-activated ring with backside substitution at a saturated carbon.
+The replay uses a second amine molecule as base. For an aldehyde, try
+`CCCC=O` with `secondary amine/H+` and `CNC`: inspect why the iminium
+ion loses an alpha proton to form an enamine.
+
+**Compare two chloride capture paths:**
+
+```python
+import organic_chemistry_toolkit as octk
+
+for number in (1, 5):
+    flow = octk.generate_mechanism(
+        "CC1=CCCC=C1", "HCl (kinetic)", path_number=number, show=False
+    )
+    print(flow["steps"][["path", "rank", "action", "after"]])
+```
+
+Here both routes start with the same allylic ion. In path 1, chloride
+attacks next to the protonated carbon. In path 5, chloride attacks the
+far end while the double bond shifts. Selecting path 5 does not make it
+favored. For `HCl/FeCl3` the arrows show net addition without modeling
+iron coordination or turnover.
+
+To compare competing reactions, enter `C1=CCCCC1` under **Substrate**,
+`HCl` under **Reagent** and `water` under **Solvent**. Click **Predict
+reaction**, then **Show mechanisms**. Chloride and water can each attack
+the same carbocation. The model lists chlorocyclohexane and cyclohexanol
+without picking a winner. A chlorohydrin would require a different chlorine
+source. This comparison covers unsubstituted five- to seven-membered
+cycloalkenes in aqueous HCl or HBr.
+
+```python
+flow = octk.generate_mechanism("C1=CCCCC1", "HCl", "water", show=False)
+print(flow["steps"][["path", "action", "after"]])
+```
+
+For `primary amine/H+`, try butanal (`CCCC=O`) and methylamine (`CN`)
+as **Partner**. Both imine geometries have six steps, including water
+loss and acid regeneration. `ICH2ZnI/ether` shows same-face methylene
+transfer. `Br2/FeBr3` shows ring attack and restoration of aromaticity
+with iron coordination omitted. For `Furan [4+2]`, follow the oxygen
+into the bridge. With `MsCl/base` and pyridine, follow the alcohol
+oxygen into the mesylate ester.
+
+When a printed scheme joins two branches, check **both intermediates**.
+For a sodium alkoxide and a straight-chain alkyl tosylate, choose
+**alkoxide/OTs** in **Reactions**. Click **Load example** to try the
+pair below, or enter the tosylate as **Substrate**
+and the negatively charged alkoxide as **Partner**, omitting sodium.
+**Explain selected path** shows the ether oxygen coming from the
+alkoxide. The original ester oxygen leaves with the tosylate ion.
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism(
+    "CCOS(=O)(=O)c1ccc(C)cc1", "alkoxide/OTs",
+    second="[O-]CCc1ccccc1", show=False,
+)
+print(flow["steps"][["action", "after", "verified"]])
+```
+
+**Find reaction rows** can read this bracketed layout on selected upright
+text PDFs. Check the charge symbols and the aromatic ring. Suggested
+preparations from the starting alcohols are separate from the final
+coupling. For a condensed vinyl drawing with H₂ and Pd/C, check which
+bond points toward you. Hydrogenation can make two substituents identical,
+so a stereocenter in the starting material can disappear.
+
+For `C=CC(C)C` with `HCl` or `C=CC(C)(C)C` with `HBr` and no solvent
+specified, **Course model** identifies the path through the tertiary
+carbocation. Compare it with direct capture. A more stable intermediate
+does not by itself tell you which process is faster.
+
+For `C=CC(C)(C)C` with `HBr` in `CH2Cl2`, the adjacent carbon has no H
+to migrate. Its three equivalent methyl groups offer the same 1,2 shift
+to a tertiary carbocation. Compare direct capture as an alternative.
+Leaving the medium blank withholds this preference. In the butanal and
+methylamine example, E places the alkyl groups farther apart, but both
+imine geometries remain available. See [the evidence](benchmarks/v1110/aldimine_evidence.md).
+
+**Preview bridge (no stereo)** gives connectivity. **Preview bridge perspective**
+can suggest configurations when the interrupted rear bond and downward
+Br bond are clear. If a grayscale reading supports the connectivity and
+two geometry models agree, the reader can fill the upright cage despite
+a conflicting single bridgehead tag. Check the perspective before transfer.
+Try `Br[C@H]1C[C@H]2CC[C@@H]1C2` with `NaOtBu`
+in `tBuOH`. If HX is lost, one site avoids a strained bridgehead double
+bond. The cage allows near-syn alignment, so there is no ordinary anti
+E2 arrow replay or major-product claim. Read the estimated dihedral angles
+in **Competition**: 0° is syn and 180° is anti. These are angles in one
+modeled reactant conformation, not measurements of a transition state.
+
+Compare `C1CCC[C@@H]2CCC=C[C@@]12C` with `ICH2ZnI/ether`. In this rigid
+trans-fused system the junction methyl crowds one face of the alkene.
+The toolkit favors approach from the opposite side as a steric estimate,
+while retaining both candidates. It withholds that estimate for cis fusion.
+
+### Working through an exam reaction
+
+In **Reactions**, enter a substrate, choose a reagent, then check the solvent.
+Compare the **favored** answer with the full candidate list. Try these examples:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, reagent, solvent in [
+    ("CC1=CCCCC1", "HBr/ROOR", ""),
+    ("C[C@@H](F)[C@@H](Br)c1ccccc1", "KOtBu", "tBuOH"),
+    ("C=CC1CCCCC1", "HCl", "CH2Cl2"),
+    ("BrCC(C)(C)CCCBr", "NaCN", "DMF"),
+    ("CC[C@H](Br)C", "dimethylamine", ""),
+    ("Cc1ccc(Br)cc1", "Mg then water", "ether"),
+]:
+    result = octk.predict_reaction(substrate, reagent, solvent)
+    print(reagent, result["favored_groups"], result["candidates"].products.tolist())
+```
+
+- **HBr with peroxide:** bromine addition and hydrogen abstraction happen
+  separately. Compare four configurations here. Plain HBr follows a different pathway.
+- **KOtBu:** align the departing Br opposite the neighboring H. For this
+  starting configuration, F and phenyl end up opposite each other (E).
+  Use **Show mechanisms** to follow the bond changes.
+- **HCl:** shifting a neighboring hydrogen with its bonding electrons gives
+  a tertiary carbocation. Direct capture remains possible.
+- **NaCN:** compare the two primary bromides. The nearby bulky branch
+  obstructs backside attack at one end. Only the first replacement is shown.
+- **Dimethylamine:** the first substitution inverts the attacked carbon.
+  Nitrogen has four bonds and a positive charge before deprotonation.
+- **Mg then water:** inspect the intermediate in the ordered steps. Mg
+  insertion happens in dry ether. Water added afterward replaces C–Mg with
+  C–H. **Partial** means that arrows show the water quench only. The metal
+  insertion is checked as a net change.
+
+### Build a worked exam answer PDF
+
+Run `octk.dashboard("Problems")` and expand
+**Worked exam answers**. Try it without a PDF first:
+
+1. Choose **Problem example → Predict products**, then **Load problem example**.
+   Click **Add Problem text**. Give the part a label such as `1A`.
+2. Check the substrate drawing, reagent and temperature. Add
+   `Request: major product` on its own line. Click **Preview inputs**,
+   then **Confirm inputs**. Repeat with **Mechanism steps** as `1B`.
+3. Click **Solve reviewed** and switch between answers with **Exam part**.
+   Compare the favored pathway with alternatives. Numbered curved arrows
+   show verified electron moves where supported. A product can be predicted
+   even when its mechanism replay is unavailable.
+4. Choose **Build answer PDF → Download worked answers**. Save the file
+   before clearing the paper or restarting the kernel.
+
+Repeat the same steps with these **Problem example** choices:
+
+- **Proton NMR** draws an indexed ester and a schematic spectrum. Match
+  the six methyl hydrogens to the doublet and the adjacent CH to the septet.
+  Two predicted shifts can overlap without the hydrogens being equivalent.
+- **Combined spectra** compares structures against entered observations.
+  Transcribe peaks from scanned questions and remove unused lines. Check
+  peak assignments, conflicts and suggested measurements. A single supplied
+  candidate is marked **Limited** because no alternative was compared.
+- **Stock to target** accepts `CC=O.CCBr>>CC(O)CC`. Check the intermediate
+  and replay of each step. The search uses exact reusable stocks, strict
+  stereochemistry, up to three steps and 50 nodes. A miss is inconclusive.
+
+For a real paper, choose **Exam PDF** inside this panel (up to 100 pages,
+64 MB). Set **First page** and **Last page**, then **Scan paper**. Start
+with one page on a slower computer. Later scans skip pages already read.
+For printed structures and conditions, set up the optional drawing readers
+under **Read molecular drawings**. You can also fill in the fields manually.
+
+Use **Inspect original page** to compare each drawing, condition and question
+number. Text prompts and reaction rows may describe the same question.
+Use **Exclude part** for a duplicate or cover sheet. **Use Problem text**
+replaces the current inputs; **Add Problem text** adds a missed question.
+Edits clear that part's calculation and the download link. Confirm and
+solve again to update the answer.
+
+The key lists the pages scanned and marks unreviewed, excluded and failed
+parts. **Calculated** means the model ran. **Limited** flags gaps such as
+overlapping acidity ranges, partial mechanism replay or a major-product
+request with no supported preference. Check the original for omitted
+questions. Free-form essays and arbitrary diagrams still need manual work.
+The PDF uses part labels, inputs and generated drawings, not the source pages.
+
+### Working through an exam
+
+In **Problems**, expand **Read molecular drawings**, select **Choose
+drawing** and upload the PDF. **Index exam PDF** lists up to 100 pages
+with topic hints from selectable text. Choose **Exam page** to jump there.
+Scanned pages may only say *inspect page*. For product questions use
+**Find reaction rows**. Repeated, aligned two-column layouts with a clear
+gutter are read down the left column first. A blank
+box may contain a small compound number. Check the drawing and both
+lines of conditions before transfer, especially a peroxide below HBr,
+a drawn alkoxide with its metal label, or two numbered workup stages.
+If the readings conflict, compare the previews with the paper and edit
+the SMILES before predicting.
+
+For repeated blank product boxes with **E1, E2, SN1, SN2** printed beside
+them, use the full upright page. Confirm the letter, substrate, solvent
+and **Row temperature (°C)** before transfer. An empty substrate needs a
+manual redraw. In **Worked exam answers**, compare the mechanism choices
+with the products. **Limited** can mean both pathways are plausible but
+the conditions do not establish which dominates.
+
+Try `CI` with `KOtBu` in `tBuOH`. There is no adjacent carbon to supply
+a beta hydrogen, so E2 is impossible. Change the substrate to `CCCCBr`:
+backside substitution and elimination now compete. The model checks this
+ether pathway for methyl and straight-chain primary bromides and iodides
+in tert-butanol. `KCN` uses the cyanide model with the counterion omitted
+from the arrows.
+
+Use **Find exam questions** on the current PDF page to list numbered
+prompts and supported curved-arrow drawings. Select **Exam question**,
+then **Load selected question**. Review **Problem text** and complete any
+empty inputs before **Open problem**. A listed prompt is not necessarily
+solvable. Scans without selectable text still need manual entry.
+
+Try **Curved arrows: elimination** from **Problem example**, or enter:
+
+```text
+Task: arrows
+Move: elimination
+Structures: C[O-]; CC(Br)C
+```
+
+Methoxide takes a hydrogen as the C=C bond forms and bromide leaves.
+The three arrows describe one concerted event. The answer includes
+propene, methanol and bromide. **Curved arrows: addition** instead follows
+a lone pair from hydroxide to trimethylborane. Oxygen becomes neutral
+and the four-coordinate boron carries the negative charge. The reader
+requires the matching condensed labels, charge and rightward curved
+arrows. It cannot infer arbitrary mechanisms from pictures.
+
+For a **Reaction row** showing two adjacent phenyl-bearing centers,
+check both solid wedges and both sets of dashes against the redraw.
+For hydration, these two examples show how direct capture competes with
+a hydride shift, and how attack from either face creates stereoisomers:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for alkene in ["C=CC(C)CC", "C=C1CCC2CCCCC2C1"]:
+    flow = octk.generate_mechanism(alkene, "H2O/H+", "water", show=False)
+    print(flow["candidates"][["products", "rank"]])
+    print(flow["steps"][["path", "action", "verified"]])
+```
+
+The first example does not assign product ratios. In the second,
+the new center is specified while unspecified ring junctions stay open.
+
+For connected boxes, start with the full upright PDF page with selectable
+text. **Reaction row** can offer both `BH3` for the first box and
+`BH3 then PCC` for the second. Both start from the original terminal
+alkene. Check **Ordered steps** for the alcohol before PCC oxidation.
+The model assumes isolation and a dry oxidation step. It stops if the
+intermediate is ambiguous. A downward `D2O` arrow requires a preformed
+alkylmagnesium halide above the arrow, not the earlier alcohol.
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, reagent in [
+    ("CC1=CCCCC1", "BD3"),
+    ("CC(C)CC[Mg]Br", "D2O"),
+    (r"C/C=C\C", "Hg(OAc)2 then NaBH4"),
+    ("C=CC1CCCC1", "BH3 then PCC"),
+]:
+    result = octk.predict_reaction(substrate, reagent, solvent="THF")
+    print(result["candidates"][["products", "formula", "stereo"]])
+```
+
+`[2H]` means deuterium. Try **Product formula** `C7H13DO` for the first
+example. With `BD3` followed by alkaline peroxide, D and OH appear on
+the same face. Switch products to compare **Product configurations**:
+the atom numbers refer to the product drawing. A change of R/S label
+alone does not prove spatial inversion. With `D2O`, D replaces the carbon–magnesium bond. For
+aqueous alkene oxymercuration followed by reduction, compare both
+configurations of 2-butanol. The final reduction need not give a fixed
+anti relationship. This last reduction is not replayed with arrows.
+
+**Track a workup.** In **Reactions**, choose `BD3`, enter `CC1=CCCCC1`
+in `THF` and click **Predict reaction → Explain selected path**. Follow
+one C–D bond through oxidation. The model uses three equivalent alkene
+copies to illustrate a trialkylborane. It does not predict which mixture
+of boranes forms. Arrow panels hide spectator fragments but keep the full
+atom numbers. Water and peroxide in the ledger are reserved for workup.
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism("CC1=CCCCC1", "BD3", "THF", path_number=1, show=False)
+print(flow["steps"][["step", "action", "verified"]])
+surface = octk.generate_mechanism("CC/C(C)=C(C)/CC", "H2/Pt-C", show=False)
+print(*surface["surface_paths"][1], sep="\n")
+```
+
+For `H2/Pt-C` or `H2/Pd-C`, the **Surface model** checks net H₂ addition
+and product geometry. It does not assign elementary electron-pair arrows
+to a metal surface. A request for arrow steps therefore remains **Limited**.
+Try `CCC#CCC` with `Hg(OAc)2/H2O` to follow an enol to a ketone. For
+`O=C(O)CCC(=O)O` with `P2O5`, inspect how activation lets phosphate leave
+instead of hydroxide. Both examples show possible formal paths. Neither
+determines the actual catalyst or phosphorus species present.
+
+In **Problems → Problem example**, try **Draw from name**. Load the
+example, edit `Name: (R)-3-methylpent-1-ene` and click **Open problem**.
+The offline reader supports selected short chains, rings, substituents
+and stereo descriptors. Positions in the name start at 1. A missing
+configuration stays unspecified. In **Worked exam answers**, check each
+lettered name against the PDF before confirming its draft.
+
+For **Configuration** or **Isomer relationship**, enter SMILES instead.
+Try `C[C@H](F)CC; C[C@@H](F)CC` for a mirror pair. Drawing indices start
+at 0. **Chair flip** compares axial crowding while preserving up and down.
+In **Resonance**, try `CC(=O)N` and compare the neutral and charge-separated
+drawings. Follow the numbered nitrogen lone pair and carbonyl pi bond.
+
+For a conceptual question, choose **Problem example → Hybridization**,
+click **Load problem example**, edit `Structures` and click **Open problem**.
+Use one SMILES per entry, separated by semicolons. Also try **Acidity**,
+**Carbon classes**, **Resonance**, **Conformation** or **Naming**.
+For **Basicity**, try `Nc1ccccc1; CCN`. The stronger base has the higher
+conjugate-acid pKa. The model ranks selected nitrogen bases only when
+ranges separate. **Carbocation stability** compares simple acyclic alkyl
+ions before rearrangement. **Aromaticity** explains how conjugation and
+planarity affect electron counting. For **Resonance**, try `CC(=O)[O-]`
+to compare contributors with the same atom numbers.
+Carbon classes count directly bonded carbon neighbors. The numbered drawings use
+input order starting at zero. Acidity uses approximate donor ranges and
+normally leaves overlaps unranked. For a question about ordering methanol,
+ethanol, isopropanol and tert-butanol in water, the reader can load all
+four condensed labels and explain the aqueous trend. Naming requires an exact offline library match.
+These are guided tools: the page index does not supply the structures.
+
+For **Missing reagent and intermediate**, try this in **Problem text**:
+
+```text
+Task: synthesis
+Structures: C=CCC; ?; CCCC=O
+Reagents: ?; PCC
+Choices: BH3; HBr
+```
+
+Here hydroboration and oxidation give butan-1-ol; PCC converts it to
+butanal. A match is relative to the supplied choices. Use `Starts` for a
+missing initial molecule or `Partners` for a coupling, with `-` for each
+arrow without a partner. `formula:C2H5D` distinguishes D from H.
+
+**Mechanism steps** shows each intermediate and electron transfer. For
+curved arrows in **Reactions**, click **Explain selected path**. Compare
+two proton transfers with these executable examples:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for substrate, reagent, solvent in [
+    ("CC[Mg]Br", "D2O", "THF"), ("CC#C", "NaNH2", "liquid ammonia")
+]:
+    flow = octk.generate_mechanism(substrate, reagent, solvent, show=False)
+    print(flow["steps"][["action", "arrow_guide", "after"]])
+```
+
+The first tracks both deuteriums and shows formal magnesium and OD
+fragments. In the second, amide takes the terminal alkyne proton to
+form ammonia. These diagrams track electrons, not solution speciation.
+
+See the [frozen Fall 2015 benchmark](benchmarks/v1110/f15_protocol.md)
+for the difference between reading a page and solving a supplied reaction.
+
+See [the Fall 2016 retest](benchmarks/v1110/exam_pilot.md#fall-2016-development-retest)
+for the difference between automatic results, reviewed structures and
+predictions made from supplied structures.
+
+### Protected synthesis
+
+Try `CC(O)CC(=O)OC.C[Mg]Br>>CC(O)CC(C)(C)O` in Problems. Set **Total steps**
+to 4 and **Forward levels** to 1 in Retro. Click **Compare routes**.
+The alcohol would consume the organometallic reagent. The protected route
+masks it, uses the same stock partner twice, then restores the alcohol.
+The ketone is a formal intermediate, not a proposed isolation.
+
+```python
+import organic_chemistry_toolkit as octk
+plan = octk.plan_retrosynthesis(
+    "CC(O)CC(C)(C)O", ["CC(O)CC(=O)OC", "C[Mg]Br"],
+    max_steps=4, max_nodes=100, forward_depth=1,
+    carbon_stock=True, review_competition=True, show=False)
+print(plan["steps"][["reaction", "check", "rationale"]])
+```
+
+The planner can also mask a competing amine for alcohol acylation, or a
+carbonyl before making a Grignard reagent for epoxide opening. Review
+workup compatibility and possible acyl migration. See [seven new reaction
+rules](benchmarks/v1110/families.md) and the [stock checks](benchmarks/v1110/challenges.md).
 
 ### Coupling partners and competing products
 
@@ -544,17 +1389,34 @@ To include those peaks on a straight scale, set the horizontal crop first,
 check **Keep my horizontal crop**, then click **Read horizontal axis**.
 Positions beyond the ticks are extrapolated (up to 20% of the axis span).
 
+**Warped NMR scan or several plots on one page?** Set the two horizontal
+edges and their ppm values, high to low. End the vertical crop just above
+the printed axis. Click **Find intermediate ticks** to follow the rule
+below that panel. It estimates a regular ppm grid from the edges and tick
+count, without reading the numbers. Check the pink marks and the proposed
+ppm values against the print. Correct **Interior ticks** as needed: one
+`pixel ppm` pair per line, in left-to-right order, excluding endpoints.
+Use pixels from the full page. Clear this field to return to linear mapping.
+For practice click **Try carbon example → Find intermediate ticks**:
+`250 160` means pixel 250 marks 160 ppm. Then click **Extract peaks**.
+
 **IR units:** Choose the printed unit yourself. For a wavelength axis
 select **µm** or **nm** and enter the tick values as printed. The reader
 converts each position to cm⁻¹ after locating it. Near-IR peaks outside
 400–4000 cm⁻¹ are available as CSV but do not transfer to mid-IR tools.
-If tick spacing changes at 2000 cm⁻¹, read the two sections separately.
-Keep the first list before changing the crop.
+If spacing changes at a printed tick, choose **Read split IR scale (cm⁻¹)**
+before **Read horizontal axis**. Leave crop extrapolation off. Check the
+junction and endpoints. The reader needs three labelled intervals per side.
+If it fails, uncheck split mode, read one linear section at a time and save
+the first list before changing the crop.
 Check missed peaks, grid lines and solvent signals. EI positions go only
 to **Overlay**. The reader does not interpret question text.
 
 **¹H review:** After **Extract peaks**, choose the solvent, optionally
-flag water, then click **Suggest groups**. Inspect the individual line
+flag water, then click **Suggest groups**. For apparent J estimates enter
+the proton frequency in MHz first (0 means unknown). At 400 MHz a 0.0175 ppm
+spacing corresponds to 7 Hz. A tentative `dd` can also be two doublets;
+unresolved or overlapping lines may have no estimate. Inspect the individual line
 positions and printed relative areas. Nearby lines can belong to different
 signals; try a smaller maximum gap if they merge. Printed brackets keep
 their lines together, so turn off **Read printed integrals** to split a
@@ -569,6 +1431,11 @@ unresolved. `7.28 d ?` means the count needs review; `7.28 ? 2` means
 the splitting is unknown. **Overlay** needs only positions; **Send to
 unknowns** requires a positive count for each retained group. Verify
 all counts and splitting against the original. Peak heights aren't areas.
+
+Optional: [fit a local extended V2 model](benchmarks/v1110/shifts.md) for
+rare carbon environments. In Overlay click **Load extended V2** when the
+file is detected, or enter its path and choose **V2 pooled**. A `local v2 pooled
+shell` estimate uses related sites without a solvent correction.
 
 In **Overlay**, click **Compare positions**, then choose a predicted line
 or atom to highlight its partners. These are proposed assignments. Leave
@@ -1032,7 +1899,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.10.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.10.0/Organic_Chemistry_Toolkit_V1.10.0_Guide.pdf)
+📖 [V1.11.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/Organic_Chemistry_Toolkit_V1.11.0_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

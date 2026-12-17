@@ -252,6 +252,12 @@ _RETRO_TEMPLATES = [
         "C-C disconnection",
     ),
     (
+        "Terminal alkyne from ethyne and a primary or methyl bromide",
+        "[CH;D1:1]#[C:2]-!@[CX4;H2,H3:3]>>[CH:1]#[CH:2].[C:3]Br",
+        "acetylide alkylation",
+        "C-C disconnection",
+    ),
+    (
         "Internal alkyne from acetylide alkylation",
         "[#6:1][C:2]#[C:3][CX4;H2,H3:4]>>[#6:1][C:2]#[CH:3].[C:4]Br",
         "acetylide alkylation",

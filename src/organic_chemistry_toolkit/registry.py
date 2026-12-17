@@ -179,6 +179,7 @@ _cases = [
     ("CCBr", "halide to azide", ("CCN=[N+]=[N-]",)),
     ("CBr", "halide to methyl ether", ("COC",)),
     ("CCBr", "halide to ethyl ether", ("CCOCC",)),
+    ("CI", "halide to tert-butyl ether", ("COC(C)(C)C",)),
     ("CCCl", "halide to acetate", ("CCOC(C)=O",)),
     ("CCI", "halide to thiol", ("CCS",)),
     ("CCN=[N+]=[N-]", "azide reduction", ("CCN",)),

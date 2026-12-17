@@ -1,0 +1,38 @@
+"""CHMB42 handwritten examples. One-based PDF pages, Pillow boxes at 144 dpi."""
+
+_L9 = "Lecture 9 B42 2025_Carbonyl compounds III_42479686.pdf"
+
+CASES = [
+    ("Lecture 6.pdf", 45, (75, 15, 425, 393), "drawing", "Cc1ccccc1",
+     "Toluene; explicit CH3 and three inner strokes."),
+    ("Lecture 7,8.pdf", 36, (810, 8, 1120, 315), "drawing", "O=Cc1ccccc1",
+     "Benzaldehyde; explicit aldehydic H."),
+    ("Lecture 7,8.pdf", 60, (130, 8, 298, 360), "drawing", "Nc1ccccc1",
+     "Aniline; aromatic circle and NH2."),
+    ("Lecture 7,8.pdf", 78, (168, 775, 382, 1048), "drawing", "N#CC1CC(=O)CCC1",
+     "3-Cyanocyclohexanone; CN, no wedge."),
+    ("Lecture 7,8.pdf", 78, (598, 833, 834, 1077), "drawing", "O=C(O)C1CC(=O)CCC1",
+     "3-Oxocyclohexanecarboxylic acid; COOH, no wedge."),
+    (_L9, 33, (114, 12, 298, 371), "drawing", "O=C1CCCCC1",
+     "Cyclohexanone; small gap at lower right."),
+    (_L9, 46, (95, 52, 262, 365), "drawing", "O=C1CCCC1",
+     "Cyclopentanone; unsubstituted starting ring."),
+    (_L9, 46, (503, 55, 765, 327), "drawing", "CC1CCCC1=O",
+     "2-Methylcyclopentanone; CH3, no wedge."),
+    (_L9, 46, (690, 284, 946, 535), "drawing", "CC1(C)CCCC1=O",
+     "2,2-Dimethylcyclopentanone; two CH3 labels on the same carbon."),
+    (_L9, 51, (225, 9, 855, 398), "drawing", "O=CCC(Cc1ccccc1)C(C(C)=O)C(C)=O",
+     "Branched aldehyde with benzyl and two acetyl groups; no wedge."),
+    ("Lecture 10.pdf", 5, (260, 27, 934, 234), "drawing", "CC(=O)CC(=O)OCC",
+     "Ethyl acetoacetate; condensed chain ending in OEt."),
+    ("Lecture 10.pdf", 18, (1100, 792, 1317, 1071), "drawing", "CC1=CC(=O)CC1",
+     "3-Methylcyclopent-2-en-1-one; CH3 on beta carbon."),
+    ("Lecture 6.pdf", 33, (1038, 976, 1226, 1076), "label", "CO",
+     "CH3OH (methanol, equivalent to MeOH)."),
+    ("Lecture 7,8.pdf", 36, (1189, 134, 1425, 245), "label", "CCO",
+     "CH3CH2OH (ethanol)."),
+    (_L9, 46, (282, 259, 453, 342), "label", "CBr",
+     "CH3Br (bromomethane)."),
+    ("Lecture 10.pdf", 5, (929, 255, 1098, 360), "label", "CCO",
+     "EtOH (ethanol)."),
+]

@@ -366,8 +366,8 @@ print(octk.structure_name("Cn1c(=O)c2c(ncn2C)n(C)c1=O", online=True))
 
 ## Draw a target locally
 
-After the one-time build below, restart the notebook kernel once
-after updating, then run the dashboard. Opening **Draw & name** or **Draw
+Restart the notebook kernel after installing or updating the editor,
+then run the dashboard. Opening **Draw & name** or **Draw
 target** starts the editor automatically. No extra terminal is needed.
 The local kernel serves the three editor files on an available loopback
 port shared by its widgets. Shutting down the kernel stops it. Use a browser
@@ -378,7 +378,9 @@ update Target. To start from a different target, close and reopen the drawing.
 The editor sends SMILES and a Molfile; the planner reads SMILES.
 After restarting the kernel, rerun the dashboard cell to reconnect the editor.
 
-To build on Windows, install `anywidget` in the dashboard
+The 1.11 package includes a prebuilt editor. The 1.10.0 wheel
+requires the separate assets; see [the repair steps](../README.md#draw--name-shows-a-preview-but-no-drawing-canvas).
+To rebuild from source on Windows, install `anywidget` in the dashboard
 kernel, install Node.js (tested with 26), then run from the checkout:
 
 ```powershell
@@ -387,6 +389,10 @@ Copy-Item tools/editor/package.json "$HOME/ketcher-dev/"
 npm.cmd install --prefix "$HOME/ketcher-dev" --legacy-peer-deps
 node tools/editor/build.cjs "$HOME/ketcher-dev"
 ```
+
+Maintainers: `python tools/bundle_editor.py "$HOME/ketcher-dev"` builds
+the portable archive including third-party notices. The packaged archive
+takes precedence over a separate build.
 
 ## Optional AI proposals
 

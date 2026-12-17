@@ -1,0 +1,16 @@
+case,page,row,substrate,profile,solvent,products
+1-8B1,7,,CC(Br)C,NaOMe,,CO.C=CC.[Br-]
+1-8B2,7,,CB(C)C,,,O[B-](C)(C)C
+2-5A,4,,C=C[C@@H](C)CC,H2/Pd-C,,CCC(C)CC
+2-5B,4,1,CC1=CCCC1,BH3,,C[C@H]1[C@H](O)CCC1;C[C@@H]1[C@@H](O)CCC1
+2-5C,4,,CC1=C(C)CCCC1,Br2,water,C[C@]1(Br)[C@](C)(O)CCCC1;C[C@@]1(Br)[C@@](C)(O)CCCC1
+2-5D,5,,C/C=C(\C)CC,O3/H2O2,,CC(=O)O.CCC(C)=O
+2-5E,5,1,C=C1CCC2CCCCC2C1,H2O/H+,water,C[C@]1(O)CCC2CCCCC2C1;C[C@@]1(O)CCC2CCCCC2C1
+2-5F,5,2,CC1=C(C)CCCC1,Hg(OAc)2 then NaBH4,,C[C@H]1[C@](O)(C)CCCC1;C[C@H]1[C@@](O)(C)CCCC1;C[C@@H]1[C@](O)(C)CCCC1;C[C@@H]1[C@@](O)(C)CCCC1
+3-7A,4,,CCOS(=O)(=O)c1ccc(C)cc1,,,CCOCCc1ccccc1
+3-7B,4,,CC(C)(C)Br,NaOEt,EtOH,C=C(C)C
+3-7C,4,,CCBr,Mg/ether,ether,CC[Mg]Br
+3-7D,4,,CCCCCO,PCC,CH2Cl2,CCCCC=O
+3-7E,5,1,C[C@H](c1ccccc1)[C@@](Br)(C)c1ccccc1,NaOEt,EtOH,C/C(c1ccccc1)=C(/C)c1ccccc1
+3-7H,5,,CC1=CCCCC1,mCPBA,benzene,C[C@]12CCCC[C@H]1O2;C[C@@]12CCCC[C@@H]1O2
+3-7I,5,,C=CC(C)CC,H2O/H+,water,CCC(O)(C)CC;CCC(C)C(O)C

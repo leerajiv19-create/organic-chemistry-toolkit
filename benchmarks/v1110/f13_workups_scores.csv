@@ -1,0 +1,10 @@
+case,detected,correct_fill,wrong_fill,conditions,included,full_exact,ranked,favored_exact,picker_exact,manual_included,manual_exact,manual_favored,manual_products
+2-5A,1,1,0,1,1,0,1,1,0,1,0,1,OC1(CCl)CCCCC1;OCC1(Cl)CCCCC1
+2-5B,1,1,0,1,1,1,0,0,1,1,1,0,O=C(O)CC[C@H]1CCCC[C@@H]1C(=O)O
+2-5C,1,1,0,1,1,1,0,0,1,1,1,0,[2H][C@@]1(C)CCCC[C@H]1O;[2H][C@]1(C)CCCC[C@@H]1O
+2-5D,1,1,0,1,1,0,1,1,0,1,0,1,CC(C)(C)CCO;CC(C)C(C)(C)O;CC(O)C(C)(C)C
+2-5E,1,1,0,1,1,1,0,0,1,1,1,0,C[C@@H]1C[C@@H](C)[C@@H](Br)[C@@H]1Br;C[C@@H]1C[C@@H](C)[C@H](Br)[C@H]1Br
+2-5F,1,1,0,1,1,1,0,0,1,1,1,0,CC[C@@H](C)O;CC[C@H](C)O
+3-4A,1,1,0,1,1,1,0,0,1,1,1,0,[2H]CCC(C)C
+3-4D,1,1,0,1,0,0,0,0,0,0,0,0,CC(C)CCCOS(C)(=O)=O
+3-4E,1,1,0,1,1,1,0,0,1,1,1,0,OCCC1CCCC1

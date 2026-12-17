@@ -29,13 +29,40 @@
 
 Only publishing a non-prerelease GitHub release triggers PyPI publication.
 The tag must equal `v` plus the project version. The workflow tests wheels on
-Python 3.11 and 3.14, then uploads the tested 3.11 job's universal wheel and
-source archive. Inspect **Actions → Publish to PyPI** for the result. Do not
-also upload the same filenames manually.
+Python 3.11 and 3.14, then runs the installed dashboard gate below on the
+3.11 job's universal wheel and source archive. Only those tested files are
+uploaded. Do not also upload the same filenames manually.
 
-After publication, verify the version in a new environment:
+## Required dashboard gate for every release
+
+`tests.yml` calls `dashboard.yml` before publishing. The jobs use temporary
+homes and virtual environments outside the checkout. They install `[dashboard]`
+from the exact release artifacts, check dependency consistency and import
+location, and exercise the installed widgets on Linux, Windows and macOS.
+Linux also tests a source install and a real Chromium session in JupyterLab:
+the editor must load, transfer a changed structure and name it correctly.
+Opening a fallback SMILES form is not a pass.
+
+Keep a regression for each new workflow and asset. `test_dashboard_install.py`
+requires an exercise for every tab. Extend `tools/check_distribution.py` for
+new installed-package tests. Optional external engines, models, GPU features
+and machine-specific Windows policies need separate checks where applicable.
+
+To reproduce locally, build into a `dist` folder containing one release only,
+then run these from the checkout with Python 3.11+:
 
 ```sh
-python -m pip install "organic-chemistry-toolkit[dashboard]==1.7.1"
-python -c "import organic_chemistry_toolkit as octk; print(octk.__version__)"
+python tools/check_distribution.py wheel --browser
+python tools/check_distribution.py sdist
 ```
+
+The browser check installs Chromium in the temporary test directory
+unless `OCTK_BROWSER_CHANNEL` selects a local Playwright channel such as
+`chrome`. Use `--dist PATH` to select a different artifact directory.
+
+After publication, **Actions → Publish to PyPI → verify-pypi** downloads the
+exact version from PyPI without a package cache, verifies both SHA-256 hashes
+against the release files and repeats the gate. To reproduce, add `--pypi`
+to the commands above with the original release artifacts. A failed
+post-publication check does not undo an upload. Investigate before marking
+the release verified; a correction needs a new version.

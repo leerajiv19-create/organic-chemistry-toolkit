@@ -57,7 +57,13 @@ def _tokens(raw):
 
 
 def _inputs(fields):
-    values = {key: control.value for key, control in fields.items()}
+    return _evidence_inputs({key: control.value for key, control in fields.items()})
+
+
+def _evidence_inputs(data):
+    values = dict.fromkeys(("formula", "pool", "h", "c", "dept", "links", "ir", "mass"), "")
+    values.update(partial=False, ppm=5, absent=(), top=5)
+    values.update(data)
     protons, links = [], []
     for key, rows in (("h", protons), ("links", links)):
         for n, line in enumerate(values[key].splitlines(), 1):
@@ -67,7 +73,8 @@ def _inputs(fields):
                 a, b, c = _tokens(line)
                 rows.append((float(a), b.lower(), float(c)) if key == "h" else (a.upper(), int(b), int(c)))
             except ValueError:
-                raise ValueError(f"Check {fields[key].description} line {n}.") from None
+                label = "¹H peaks" if key == "h" else "Cross-peaks"
+                raise ValueError(f"Check {label} line {n}.") from None
     phases = {"+": 1, "+1": 1, "1": 1, "-": -1, "−": -1, "-1": -1, "0": 0, "?": None}
     try:
         dept = [phases[x] for x in _tokens(values["dept"])]
@@ -536,7 +543,20 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         tabs.selected_index = 0
 
     from ._image_lab import _image_lab
-    shared["image_panel"] = _image_lab(w, field, select, button, line, check, transfer)
+    shared["image_panel"], preview_image = _image_lab(w, field, select, button, line, check, transfer)
+
+    def open_image(file):
+        tabs.selected_index = tabs.titles.index("Read image")
+        preview_image(file)
+
+    def open_evidence(data):
+        preset.value = "Blank investigation"
+        load()
+        for key, value in data.items():
+            fields[key].value = value
+        tabs.selected_index = 0
+
+    shared.update(open_image=open_image, open_evidence=open_evidence)
     viewer = _peak_viewer(w, field, select, button, line, fields, tabs)
     tabs.children = (editor, viewer, prediction, coupled, lookup)
     for i, label in enumerate(("Compare unknowns", "Peak viewer", "Predict from structure", "Coupled CH₂",

@@ -1,0 +1,10 @@
+case,page,row,substrate,conditions,profile,solvent,products
+2-5A,4,,C=C1CCCCC1,Cl2 + water,Cl2,water,OC1(CCl)CCCCC1
+2-5B,5,,C1CC[C@@H]2C=CCC[C@H]2C1,O3 then H2O2,O3/H2O2,,O=C(O)[C@@H]1[C@@H](CCC(=O)O)CCCC1
+2-5C,5,1,CC1=CCCCC1,BD3 in THF then alkaline peroxide,,THF,C[C@]1([2H])[C@@H](O)CCCC1;C[C@@]1([2H])[C@H](O)CCCC1
+2-5D,5,2,C=CC(C)(C)C,water + 1 M nitric acid,H2O/H+,water,CC(O)(C)C(C)C
+2-5E,6,,C[C@H]1C=C[C@H](C)C1,Br2,Br2,,C[C@H]1[C@@H](Br)[C@H](Br)[C@H](C)C1;C[C@H]1[C@H](Br)[C@@H](Br)[C@H](C)C1
+2-5F,6,1,C/C=C\C,aqueous Hg(OAc)2 in THF then alkaline NaBH4,,THF,C[C@H](O)CC;C[C@@H](O)CC
+3-4A,3,,CC(C)CC[Mg]Br,D2O,,,CC(C)CC[2H]
+3-4D,4,,CC(C)CCCO,MeSO2Cl and pyridine,MsCl/base,pyridine,CC(C)CCCS(=O)(=O)C
+3-4E,4,,C=CC1CCCC1,BH3 in THF then alkaline peroxide,BH3,THF,OCCC1CCCC1

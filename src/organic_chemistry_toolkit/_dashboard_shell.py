@@ -249,6 +249,7 @@ class _Shell:
             ("", [("Home", "Home", "home")]),
             ("Study", [(c, c, "book") for c in ("CHMB41", "CHMB42", "CHMC42", "Exams", "Practice")]),
             ("Workspace", [
+                ("Open problem", "Problems", "folder-open"),
                 ("Draw & name", "Workspace", "pencil"), ("Molecules", "Molecules", "flask"),
                 ("Reactions", "Reactions", "exchange"), ("Synthesis", "Synthesis", "share-alt"),
                 ("Retro", "Retrosynthesis", "sitemap"), ("Spectra", "Spectroscopy", "line-chart"),
@@ -347,9 +348,10 @@ class _Shell:
         if self.current == "Favorites":
             return w.VBox(favorites)
         actions = [self._link(*item, tile=True) for item in (
+            ("Open a problem", "Problems", "folder-open"),
             ("Draw a molecule", "Workspace", "pencil"), ("Predict a reaction", "Reactions", "flask"),
             ("Plan a synthesis", "Retrosynthesis", "sitemap"), ("Interpret spectra", "Spectroscopy", "line-chart"),
-            ("Explore mechanisms", "generate_mechanism", "exchange"), ("Practice questions", "Exams", "book"))]
+            ("Explore mechanisms", "generate_mechanism", "exchange"), ("Practice questions", "Practice", "book"))]
         progress = []
         for course in ("CHMB41", "CHMB42", "CHMC42"):
             record = self.data["exam"].get("courses", {}).get(course, {})

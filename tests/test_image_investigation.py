@@ -14,6 +14,27 @@ def _walk(widget):
         yield from _walk(child)
 
 
+def test_piecewise_nmr_edits_clear_stale_transfers():
+    with capture_output():
+        ui = kit.dashboard("Spectroscopy")
+        f = {t.description: t for t in _walk(ui) if hasattr(t, "description")}
+        f["Try carbon example"].click()
+        inner = f["Interior ticks"]
+        f["Find intermediate ticks"].click()
+        assert "250 160" in inner.value.splitlines()
+        inner.value = "550 120"
+        f["Extract peaks"].click()
+        assert list(map(float, f["Reviewed peaks"].value.split())) == pytest.approx(
+            [176.8, 72, 25.2, 16.8], abs=.4)
+        for bad in ("550 120; 550 110", "550 nan", "10 120", "650 40\n700 80", "550"):
+            inner.value = bad
+            f["Extract peaks"].click()
+            assert f["Send to overlay"].disabled and not f["Reviewed peaks"].value
+        inner.value = "550 120"
+        f["Left axis value"].value = 210
+        assert not inner.value
+
+
 def test_review_to_mass_search_and_linked_overlay():
     with capture_output():
         ui = kit.dashboard("Spectroscopy")

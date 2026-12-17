@@ -41,3 +41,8 @@ jobs:
           name: distributions
           path: dist/
       - uses: pypa/gh-action-pypi-publish@release/v1
+  verify-pypi:
+    needs: publish
+    uses: ./.github/workflows/dashboard.yml
+    with:
+      published: true

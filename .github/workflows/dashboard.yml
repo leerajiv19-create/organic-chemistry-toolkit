@@ -1,0 +1,37 @@
+name: Installed dashboard
+on:
+  workflow_call:
+    inputs:
+      published:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  dashboard:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, python: "3.11", package: wheel, browser: true}
+          - {os: ubuntu-latest, python: "3.14", package: sdist}
+          - {os: windows-latest, python: "3.14", package: wheel}
+          - {os: macos-latest, python: "3.13", package: wheel}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: distributions
+          path: dist/
+      - name: Exercise the exact distribution outside the checkout
+        run: >-
+          python tools/check_distribution.py ${{ matrix.package }}
+          ${{ inputs.published && '--pypi' || '' }}
+          ${{ matrix.browser && '--browser' || '' }}

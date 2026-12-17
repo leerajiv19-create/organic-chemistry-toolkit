@@ -1,0 +1,32 @@
+paper,page,row,profile,solvent,partner,previews,products,status
+51DWF16ex1,1,0,,,,,,no row
+51DWF16ex1,2,0,,,,,,no row
+51DWF16ex1,3,0,,,,,,no row
+51DWF16ex1,4,1,HBr,,,CC1=CCCCC1;CC1=CCCCC1,CC1(Br)CCCCC1;CC1CCCCC1Br,ranked
+51DWF16ex1,4,2,HCl,,,C=CC(C)C;C=CC(C)C,CC(C)C(C)Cl;CC(C)CCCl;CCC(C)(C)Cl,unranked
+51DWF16ex1,4,3,H2/Pd-C,,,CC1=CCCCC1;CC1=CCCCC1,CC1CCCCC1,unranked
+51DWF16ex1,4,4,H2O/H+,water,,C=CC(CC)(CC)CC;C=CC(CC)(CC)CC,CCC(C)C(O)(CC)CC;CCC(CC)(CC)C(C)O;CCC(CC)(CC)CCO,ranked
+51DWF16ex1,5,0,,,,,,no row
+51DWF16ex1,6,0,,,,,,no row
+51DWF16ex2,1,0,,,,,,no row
+51DWF16ex2,2,0,,,,,,no row
+51DWF16ex2,3,1,Br2,,,CC/C=C/CC;CC/C=C/CC,CC[C@@H](Br)[C@@H](Br)CC,unranked
+51DWF16ex2,3,2,Br2,,,C/C=C\CC;C/C=C\CC,CC[C@@H](Br)[C@@H](C)Br;CC[C@H](Br)[C@H](C)Br,unranked
+51DWF16ex2,3,3,H2/Pt-C,,,CC/C(C)=C(\C)CC;CC/C(C)=C(\C)CC,CC[C@@H](C)[C@H](C)CC;CC[C@H](C)[C@@H](C)CC,unranked
+51DWF16ex2,3,4,Br2,,,Br[C@H]1C=CCC1;Br[C@H]1C=CCC1,BrC1[C@H](Br)CC[C@H]1Br;Br[C@H]1[C@H](Br)CC[C@@H]1Br,unranked
+51DWF16ex2,3,5,Br2,,,C=CCCCO;C=CCCCO,BrC[C@@H]1CCCO1;BrC[C@H]1CCCO1;OCCC[C@@H](Br)CBr;OCCC[C@H](Br)CBr,unranked
+51DWF16ex2,4,0,,,,,,no row
+51DWF16ex2,5,0,,,,,,no row
+51DWF16ex2,6,0,,,,,,no row
+51DWF16ex3,1,0,,,,,,no row
+51DWF16ex3,2,0,,,,,,no row
+51DWF16ex3,3,0,,,,,,no row
+51DWF16ex3,4,1,NaN3,DMSO,,CCC[C@@H](C)Br;CCC[C@@H](C)O,,review substrate
+51DWF16ex3,4,2,NaOEt,EtOH,,SCC[C@H]1CCCC[C@H]1S;SCC[C@H]1CCCC[C@H]1Br;SCCCCCCCCBr,,review substrate
+51DWF16ex3,4,3,ICH2ZnI/ether,ether,,C[C@@]12C=CCC[C@H]1CCCC2;C[C@@]12C=CCC[C@H]1CCCC2,C[C@]12CCCC[C@@H]1CC[C@@H]1C[C@@H]12;C[C@]12CCCC[C@@H]1CC[C@H]1C[C@H]12,unranked
+51DWF16ex3,4,4,NaOtBu,tBuOH,,C[C@@H]1CCCC[C@H]1Br;C[C@@H]1CCCCC1Br,,review substrate
+51DWF16ex3,4,5,NaOtBu,tBuOH,,CC1CC2CC23CC13;BrC1C[C@@H]2CCC1C2,,review substrate
+51DWF16ex3,5,0,,,,,,no row
+51DWF16ex3,6,0,,,,,,no row
+51DWF16ex3,7,0,,,,,,no row
+51DWF16ex3,8,0,,,,,,no row

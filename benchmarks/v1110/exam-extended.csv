@@ -1,0 +1,16 @@
+case,profile,agreement,wrong_fill,correct_preview,included,exact_set,favored,partner,solvent,readings,products
+9a,H2SO4/benzene,1,0,1,1,1,0,c1ccccc1,,CC1=CCCC1;CC1=CCCC1,CC1(c2ccccc2)CCCC1
+9b,Hg(OAc)2/H2O,1,0,1,1,1,0,,water,CCC#CCC;CCC#CCC,CCCC(=O)CC
+9c,HCl (cold),0,0,1,1,0,0,,,Cc1ccccc1;CC1=CCCC=C1,CC1=CCCC[C@@H]1Cl;CC1=CCCC[C@H]1Cl;CC1=C[C@@H](Cl)CCC1;CC1=C[C@H](Cl)CCC1;C[C@@]1(Cl)C=CCCC1;C[C@]1(Cl)C=CCCC1
+9d,HCl/FeCl3,0,0,1,1,0,0,,,Cc1ccccc1;CC1=CCCC=C1,CC1=CCCC[C@@H]1Cl;CC1=CCCC[C@H]1Cl;CC1=C[C@@H](Cl)CCC1;CC1=C[C@H](Cl)CCC1;C[C@@]1(Cl)C=CCCC1;C[C@]1(Cl)C=CCCC1
+9e,,0,0,0,0,0,0,,,,
+10a,Br2/FeBr3,0,0,1,1,0,1,,,O=Cc1ccc(NO)cc1;COc1ccc([N+](=O)[O-])cc1;O=Cc1ccc([N-]O)cc1,COc1ccc([N+](=O)[O-])c(Br)c1;COc1ccc([N+](=O)[O-])cc1Br
+10b,H3O+ then TsOH,1,0,1,1,1,0,,benzene,COC(CCc1ccccc1N)OC;COC(CCc1ccccc1N)OC,C1=Nc2ccccc2CC1
+10c,alkylamine/SNAr,0,0,1,1,1,0,CCCN,,NOc1ccc(F)cc1;O=[N+]([O-])c1ccc(F)cc1,CCCNc1ccc([N+](=O)[O-])cc1
+10d,PBr3 then Mg then carbonyl,1,0,1,0,0,0,O=Cc1ccccc1,ether,CCCCO;CCCCO,CCCC[C@@H](O)c1ccccc1;CCCC[C@H](O)c1ccccc1
+10e,EtOH,1,0,1,1,0,0,,,C/C=C(\Br)C(C)(C)Br;C/C=C(\Br)C(C)(C)Br,C/C=C(\Br)C(C)(C)OCC;C=C(C)/C(Br)=C/C
+11a,NaOH,0,0,1,1,1,0,,water,CCCC(=O)CCCCCC(C)/C(=C\Cl)CCC;CCCC(=O)OCCOC(=O)CCC;CCCC1[C@H](OCCCOCC2(CCC)C[C@@H]2O)[C@H]2O[C@@H]12,CCCC(=O)[O-].CCCC(=O)[O-].OCCO.[Na+].[Na+]
+11b,P2O5,0,0,1,1,1,0,,,;C[C@H](C(=O)O)[C@@H](C)C(=O)O,C[C@@H]1C(=O)OC(=O)[C@@H]1C
+11c,CH3I/K2CO3,0,0,1,1,1,0,,,;CC1(C(=O)O)CCCC1;CC1(C)CCCC1,COC(=O)C1(C)CCCC1
+11d,LiAlH4,0,0,1,1,1,0,,ether,[IH]=C(CC1CCCC1)c1ccccc1;O=C(OC1CCCC1)c1ccccc1;C=C(CC1CCCC1)c1ccccc1,OC1CCCC1.OCc1ccccc1
+11e,NaBH4,0,0,1,1,1,0,,,;CC(=O)CCC(=O)O,CC(O)CCC(=O)O

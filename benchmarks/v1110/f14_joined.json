@@ -1,0 +1,659 @@
+{
+  "source": "7984438b843ad12b6084848ea6e5f3482163a651a247cee9cff0839e62edadad",
+  "runner": "acb0167595ccd2d1ab3b5c62e399390e8d1dab83ec383f416f249b2bc72390bb",
+  "exams": [
+    {
+      "paper": "51ZTF14ex1",
+      "sha256": "e6fdf9376f7de373b9400d8f79f98f0b7dbf70b41f20051b86955a462ea622c3",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page",
+          "questions": []
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 resonance",
+          "questions": [
+            {
+              "label": "1A \u00b7 other"
+            },
+            {
+              "label": "1B \u00b7 resonance"
+            },
+            {
+              "label": "1C \u00b7 resonance"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 acidity",
+          "questions": [
+            {
+              "label": "2A \u00b7 other"
+            },
+            {
+              "label": "2B \u00b7 acidity"
+            },
+            {
+              "label": "2C \u00b7 other"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "rows": [],
+          "topics": "Page 4 \u00b7 carbon classes, hybridization, conformation",
+          "questions": [
+            {
+              "label": "3A \u00b7 carbon classes"
+            },
+            {
+              "label": "3B \u00b7 hybridization"
+            },
+            {
+              "label": "4 \u00b7 conformation"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "rows": [],
+          "topics": "Page 5 \u00b7 naming",
+          "questions": [
+            {
+              "label": "5 \u00b7 other"
+            },
+            {
+              "label": "7A \u00b7 naming"
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 inspect page",
+          "questions": [
+            {
+              "label": "B \u00b7 naming"
+            },
+            {
+              "label": "8A \u00b7 mechanism"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 products",
+          "questions": [
+            {
+              "label": "Curved arrows 1",
+              "draft": "Task: arrows\nMove: elimination\nStructures: C[O-]; CC(Br)C",
+              "report": {
+                "task": "arrows",
+                "move": "elimination",
+                "structures": [
+                  "C[O-]",
+                  "CC(Br)C"
+                ],
+                "products": [
+                  "C=CC",
+                  "CO",
+                  "[Br-]"
+                ],
+                "arrows": [
+                  "An oxygen lone pair forms a bond to the indicated beta hydrogen.",
+                  "The C\u2013H pair forms the C=C pi bond.",
+                  "The C\u2013Br pair leaves with the halide."
+                ],
+                "charge": -1
+              }
+            },
+            {
+              "label": "Curved arrows 2",
+              "draft": "Task: arrows\nMove: addition\nStructures: [OH-]; CB(C)C",
+              "report": {
+                "task": "arrows",
+                "move": "addition",
+                "structures": [
+                  "[OH-]",
+                  "CB(C)C"
+                ],
+                "products": [
+                  "C[B-](C)(C)O"
+                ],
+                "arrows": [
+                  "Donate one oxygen lone pair to the empty orbital on boron, forming an O\u2013B bond."
+                ],
+                "charge": -1
+              }
+            },
+            {
+              "label": "B \u00b7 products"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF14ex2",
+      "sha256": "35bc167eb7bfa7d866969736147b83f2a86464d6294018b38a2a1dab91e1e328",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page",
+          "questions": []
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 conformation",
+          "questions": [
+            {
+              "label": "1 \u00b7 other"
+            },
+            {
+              "label": "2 \u00b7 conformation"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 synthesis",
+          "questions": [
+            {
+              "label": "3 \u00b7 other"
+            },
+            {
+              "label": "4 \u00b7 synthesis"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "CC1=CCCC1",
+              "reagent": "BH3",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@H]1CCC[C@H]1O"
+                ],
+                [
+                  "C[C@H]1CCC[C@@H]1O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[C@@H]1CCC[C@H]1O"
+                ],
+                [
+                  "C[C@H]1CCC[C@@H]1O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "CC1=C(C)CCCC1",
+              "reagent": "Br2",
+              "solvent": "water",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@]1(O)CCCC[C@@]1(C)Br"
+                ],
+                [
+                  "C[C@]1(O)CCCC[C@]1(C)Br"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[C@@]1(O)CCCC[C@@]1(C)Br"
+                ],
+                [
+                  "C[C@]1(O)CCCC[C@]1(C)Br"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "C=C[C@@H](C)CC",
+              "reagent": "H2/Pd-C",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CCC(C)CC"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CCC(C)CC"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ],
+          "topics": "Page 4 \u00b7 products",
+          "questions": [
+            {
+              "label": "5 \u00b7 products"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C=C1CCC2CCCCC2C1",
+              "reagent": "H2O/H+",
+              "solvent": "water",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@]1(O)CCC2CCCCC2C1"
+                ],
+                [
+                  "C[C@]1(O)CCC2CCCCC2C1"
+                ],
+                [
+                  "OCC1CCC2CCCCC2C1"
+                ]
+              ],
+              "favored": [
+                [
+                  "C[C@@]1(O)CCC2CCCCC2C1"
+                ],
+                [
+                  "C[C@]1(O)CCC2CCCCC2C1"
+                ]
+              ],
+              "displayed": [
+                [
+                  "C[C@@]1(O)CCC2CCCCC2C1"
+                ],
+                [
+                  "C[C@]1(O)CCC2CCCCC2C1"
+                ],
+                [
+                  "OCC1CCC2CCCCC2C1"
+                ]
+              ],
+              "status": "ranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "CC1=C(C)CCCC1",
+              "reagent": "Hg(OAc)2 then NaBH4",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@H]1CCCC[C@@]1(C)O"
+                ],
+                [
+                  "C[C@@H]1CCCC[C@]1(C)O"
+                ],
+                [
+                  "C[C@H]1CCCC[C@@]1(C)O"
+                ],
+                [
+                  "C[C@H]1CCCC[C@]1(C)O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[C@@H]1CCCC[C@@]1(C)O"
+                ],
+                [
+                  "C[C@@H]1CCCC[C@]1(C)O"
+                ],
+                [
+                  "C[C@H]1CCCC[C@@]1(C)O"
+                ],
+                [
+                  "C[C@H]1CCCC[C@]1(C)O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "C/C=C(\\C)CC",
+              "reagent": "O3/H2O2",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CC(=O)O",
+                  "CCC(C)=O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CC(=O)O",
+                  "CCC(C)=O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ],
+          "topics": "Page 5 \u00b7 inspect page",
+          "questions": []
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 mechanism, synthesis, products",
+          "questions": [
+            {
+              "label": "6 \u00b7 mechanism"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 inspect page",
+          "questions": []
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF14ex3",
+      "sha256": "86662c8454a938e34d3b50d3be00d8cc7ae82f64701ef98983d83e892fb1de95",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page",
+          "questions": []
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 inspect page",
+          "questions": [
+            {
+              "label": "1 \u00b7 other"
+            },
+            {
+              "label": "2 \u00b7 other"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 acidity",
+          "questions": [
+            {
+              "label": "3 \u00b7 acidity",
+              "draft": "Task: acidity\nStructures: CC(C)(C)O; CCO; CO; CC(C)O",
+              "report": {
+                "task": "acidity",
+                "answer": "Atom indices start at 0 in each parsed SMILES.\nIn water, increasing acidity: CC(C)(C)O < CC(C)O < CCO < CO. Removing the O-H proton gives an alkoxide. More methyl groups around the oxygen-bearing carbon hinder hydration of the negative oxygen, making the conjugate base less stabilized. The methanol\u2013ethanol difference is small; do not assume this order in other solvents."
+              }
+            },
+            {
+              "label": "4 \u00b7 other"
+            },
+            {
+              "label": "5 \u00b7 other"
+            },
+            {
+              "label": "6 \u00b7 other"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "CC(C)(C)Br",
+              "reagent": "NaOEt",
+              "solvent": "EtOH",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C=C(C)C"
+                ]
+              ],
+              "favored": [
+                [
+                  "C=C(C)C"
+                ]
+              ],
+              "displayed": [
+                [
+                  "C=C(C)C"
+                ]
+              ],
+              "status": "ranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "CCBr",
+              "reagent": "Mg/ether",
+              "solvent": "ether",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[CH2][Mg][Br]"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[CH2][Mg][Br]"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "CCCCCO",
+              "reagent": "PCC",
+              "solvent": "CH2Cl2",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CCCCC=O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CCCCC=O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 4,
+              "fill": "CCOS(=O)(=O)c1ccc(C)cc1",
+              "reagent": "alkoxide/OTs",
+              "solvent": "",
+              "partner": "[O-]CCc1ccccc1",
+              "major": false,
+              "products": [
+                [
+                  "CCOCCc1ccccc1"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CCOCCc1ccccc1"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ],
+          "topics": "Page 4 \u00b7 synthesis, products",
+          "questions": [
+            {
+              "label": "7 \u00b7 synthesis"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C[C@H](c1ccccc1)[C@](C)(Br)c1ccccc1",
+              "reagent": "NaOEt",
+              "solvent": "EtOH",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C/C(=C(/C)c1ccccc1)c1ccccc1"
+                ],
+                [
+                  "C=C(c1ccccc1)[C@H](C)c1ccccc1"
+                ]
+              ],
+              "favored": [
+                [
+                  "C/C(=C(/C)c1ccccc1)c1ccccc1"
+                ]
+              ],
+              "displayed": [
+                [
+                  "C/C(=C(/C)c1ccccc1)c1ccccc1"
+                ],
+                [
+                  "C=C(c1ccccc1)[C@H](C)c1ccccc1"
+                ]
+              ],
+              "status": "ranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "CC1=CCCCC1",
+              "reagent": "mCPBA",
+              "solvent": "benzene",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@]12CCCC[C@@H]1O2"
+                ],
+                [
+                  "C[C@]12CCCC[C@H]1O2"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[C@@]12CCCC[C@@H]1O2"
+                ],
+                [
+                  "C[C@]12CCCC[C@H]1O2"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "C=CC(C)CC",
+              "reagent": "H2O/H+",
+              "solvent": "water",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CCC(C)C(C)O"
+                ],
+                [
+                  "CCC(C)(O)CC"
+                ],
+                [
+                  "CCC(C)CCO"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CCC(C)C(C)O"
+                ],
+                [
+                  "CCC(C)(O)CC"
+                ],
+                [
+                  "CCC(C)CCO"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ],
+          "topics": "Page 5 \u00b7 synthesis",
+          "questions": [
+            {
+              "label": "8 \u00b7 synthesis"
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 mechanism, synthesis",
+          "questions": [
+            {
+              "label": "7 \u00b7 mechanism"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 inspect page",
+          "questions": []
+        }
+      ]
+    }
+  ]
+}

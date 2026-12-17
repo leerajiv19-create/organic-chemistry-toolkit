@@ -42,5 +42,5 @@ def test_birch_donor_and_endo_closure():
     for s in ("Cc1ccccc1", "COc1ccc([N+](=O)[O-])cc1"):
         assert k.predict_reaction(s, "Na/NH3")["candidates"].empty
     report = k.generate_mechanism("CC(C)=CCCC(C)O", "Br2", show=False)
-    assert len(report["steps"]) == 3 and report["steps"].verified.all()
-    assert report["status"] == "partial"
+    assert report["steps"].groupby("path").size().tolist() == [2, 2, 3]
+    assert report["steps"].verified.all() and report["status"] == "unranked"

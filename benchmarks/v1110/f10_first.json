@@ -1,0 +1,820 @@
+{
+  "hashes": {
+    "__init__.py": "56184d6308e3987aeca0f32622511bcde4dc7ab2609128eb0c62e1e0f6b385c9",
+    "_advanced_cuts.py": "75fc281a47fe6b264c41bce43844b3601b8090e967992efa0ac1643dcc2d8c0a",
+    "_advanced_families.py": "9a54a9ddc210766a5f545c60df7639da5fa3921dae5e291e5967d0622a9cd51f",
+    "_answer_key.py": "4f58bd2b6a4e398639baf7aa462480392dd7b98ca83c5c7964f8ac3a94f631b7",
+    "_aromatic_nmr.py": "caf912b45cc65d8677e8e8f0a5ea12af9bfe235f7488a6d017d58d67b9d0c4cb",
+    "_axis_reader.py": "96cdb1d78e8bffe79a04791bc3bb8930811ce2105d54e09dd6cf8c0beba61bcc",
+    "_borane_flow.py": "5cf3b0045a5f436d5037a016a7c0468d40d79890124472d39ced16b7a51ebbad",
+    "_boronate_families.py": "16aba00a70050d2e9283c2796134463f2ec9d2d20d30acea5f0271b0e96876c4",
+    "_boxed_rows.py": "fedf2df9a54b9cf33334b1ab03f3c05304ecb0e76ad6e3bb4e526277a8060a78",
+    "_bridge_geometry.py": "02f85aafbf1ed5f4ce9ea73afdc56a34feddea11f79f6f82d6e1ce96de47fdf3",
+    "_bridge_review.py": "934551cd5f88a30f50cf5f9a0fd4cab7e8d3429b3d5c859ba43128b6020acad7",
+    "_bridged_elimination.py": "56ff1f097451949f9b0c33f76fe3f4f63b75ab513dca276ecd96ad952d0445b5",
+    "_bromoether_stereo.py": "fdce69fedb1340b87e26891c3ae3830d46050a561dce85a053687e5bb0f1f46e",
+    "_carbonyl_flow.py": "efb87c43405d9afa45ea4c7fa7b4a4c8201b68b7a7c34def271d40f5b2277eee",
+    "_chair_reasoning.py": "0c49ace45382b30fd7de51f1e6997a973a58a1115fe5e25324a5a979083c9e1f",
+    "_concept_examples.py": "691df0ac1cbb8378bb6ac8d068e5cdf2d341baa22cb5cb8410315087b3affdfa",
+    "_condensed_chiral.py": "1af96a9bc14bb718f39a3ebbc417295f3c58f630050e19aeaf4ba64580be0657",
+    "_course_examples.py": "4f364529c8f712a11f3374c2a32d0faf10d1f18eb1be34caf33400a7d748ec34",
+    "_course_hub.py": "19ca863f26f80afd64ab08d2c05b182e5c0b309edec01a2eb8f95db772ac3855",
+    "_dashboard_shell.py": "5d62b5d4f7468d0185867660b9ca9934ee0e0c1140e3c462e25a5388415a0de8",
+    "_diagnostics.py": "29ec231a0a8022b13c330ccb7ab822ec01c7f6e2cba52600d5d3167f7963748d",
+    "_diaryl_reader.py": "57cdbe1b5f3238160b02e8d47cbaf8219ff91e48c4ae2e77bfac969394d8805d",
+    "_dihalide_flow.py": "561a6d807cb4765c520bcc5fb0ee61d79994b39b4d335373795b755ac86fad9e",
+    "_disconnections.py": "b995805d92f238a4dcc998e59b0451c8837fb354dc6d0fe11970bfd62d2c70c8",
+    "_drawing_panel.py": "211680fae0bbc1b6af04e13e9162a1fcd980bd9af888049a2f56f031bb9858e4",
+    "_drawing_reader.py": "1745b047f00fe9f3005cc2c86e4a9808e7e1f0f34335fd9dc7bf9e38df20c02b",
+    "_editor.py": "4bfc34237968aed51b18bfda815880b2b74fc06d6c3e92e5f1ee71ed2cf4c3b2",
+    "_ester_hydrolysis.py": "a8358920d2d7c4a549ca8ccd27080218b05a318ae31c0e85d5d3a8cc1460d1f9",
+    "_exam.py": "6a540a3b27f828f15b59724d0e0c5132ab476d0952923f2c5af6b4283b58299d",
+    "_exam_arrows.py": "46395afc9eebb8804e6768935cda69ddd9eb5423b3305f8fe731bef23c82414c",
+    "_exam_carbonyl.py": "7bd85326e160c212c186d4d9f01768ca4e2a75bf506a7845f465e63c143ab082",
+    "_exam_concepts.py": "9751caf6ad2a2c44d175d99cdc94253b0cd93304866e78f127b8134da9b96c61",
+    "_exam_names.py": "2b741950f2ff4eeaa2d9c3e2f75741c8503c2b96854b7e51205f173680fb31a5",
+    "_exam_practice.py": "8107c57440fcbfecc45a9beb7fc8f8fb021f842031da7bcaab2dcdcf6ca41278",
+    "_exam_questions.py": "528fc6a3292fe942d3e4a9db9f206c36ec999badfffcfee8d4526608969220ec",
+    "_exam_sheet.py": "930ec91800b063bc17c13c69fd5eaec02bf7210a54a2d1a5907818b90817ded9",
+    "_exam_stereo.py": "3f2aebe96a981bdc9877eb121e111537c86b67e93b5bbb2ef6b878ce8cb0ba77",
+    "_exam_transformations.py": "eb3c49c38c5e9897cc543eed0db38c388c31e5a686a51efe41de1854ca518f79",
+    "_exam_workups.py": "d110d30761c0dc4304930c1c5132de3dab24f78af5a4dde890aff5fe08a6e079",
+    "_families.py": "dbfa762ee509c91062d00be43ab63bb9b1416b064d9894684bac4be4bb1ab337",
+    "_frontier.py": "ad2f127053d36275b99e596b700b8913ad4c3ba319742479ca9a072434548e18",
+    "_hand_bonds.py": "75d5b032e915366b4384e40bae1898d0e80d799076259953d08cba121e63ea29",
+    "_hand_labels.py": "bb951abaa952adca0762094d404c56e2dd5cb0a60671ab75f3498472276aa827",
+    "_handwriting.py": "29bb125751c20efe3ef5912af0de4fc1a65d5fd97f0813a3a823ec3376ce21e7",
+    "_image_lab.py": "c54a99f68eb593cdb1ce73a0c66dcd2812437c1a8f23da9ac77afeed749d07f2",
+    "_imine_flow.py": "6d546b0882333b84d3b263f4b9b9194999fe89149bcea8deb325664a8cdd9e46",
+    "_integral_reader.py": "1a0253b0089ca9a7f67afb49892bf879bb7a5a9c9812be7153dd2068f45fab86",
+    "_ir_evidence.py": "92eab6e658299742aebfcc908b78a36d05d167e121a9a2931d3eb37df114917c",
+    "_ir_plot.py": "992cebe1a1d2005aa8cb884c0d730b6e99a298eb7b7030e2a51169feb63a1a78",
+    "_jcamp.py": "bf24430dbd9d83dbdcef4d206c2f124f698970a20437ca2706f3b7bb6e8614aa",
+    "_joined_rows.py": "043cea7ee6c9d27e4ca18c391a3b31244bbe492f059c9a3e460ac10802119ecd",
+    "_linked_peaks.py": "b9ba4425d27b3ada193383a897fc3316457fe7f3cf60eea88bc9bf2317fe1390",
+    "_local_shifts.py": "edad9cd9713ce6c4c99df457a8d32f32afb591288055e4cf8136db93e69d573b",
+    "_mercury_flow.py": "189b89b3f992152ebb65ea444f6453f8cc35f76af4a30fa5e1889dfbf35e4541",
+    "_overlay.py": "9e75394422ee56b30565d53df4a34dc8cce867bf50a584949e651610b547f6d4",
+    "_paired_drawing.py": "bb528a9d6e089a8c8773cbdbf28a52f7fefa9e8e297e7836c5fe7949ae7fc758",
+    "_paired_geometry.py": "218cfae23dee5af41dee1a01c74d767d013e87def7a40c325b8e9a8eae74607c",
+    "_paper_scan.py": "9c324b37cfc8aae1a41c61a52b32677220f4efef1dd3bb4ed8b6676e1b6b8f7c",
+    "_paper_view.py": "1e87f33ba4f2003019d9b9bdacba983071d0fceca65ce80ebd9704910f11efa8",
+    "_path_assessment.py": "2ff06136ac6ef2be33446a5c6aa94c7302e44dc0fca06aff0b918c51b413de81",
+    "_pericyclic_selectivity.py": "2bbb33825737559b34c9ec29523c97cff656b4c7bbd4d528445e311630a5aafd",
+    "_polar_flow.py": "de4c4498174d58f9af8d30e478c8fb38dde54ce2e7a0ff9e41ed3a8e045cd7ac",
+    "_practice_reactions.py": "909b370ad6737570146d2a14c5088426b976ebc97802040115013fba2d972854",
+    "_practice_view.py": "d84ca79441c174d74e672da5d1119b220846b8fb7a5b06df90085c6fb53b7d2e",
+    "_problem.py": "1964ca3b6ffea8052c7b4fa0efc3e9eeac870c94e8cda7d49388888ae48450f0",
+    "_product_review.py": "b8927d407427f9ccdfa1e5e760f2594045aff146c7f00e2d3c34aa3ef05a2869",
+    "_project.py": "c31fb28ea1c26647758e3ce108cb7ade27338e7d61441e3432bdd4421cc8bfab",
+    "_proton_groups.py": "9bd78c805818e17cb8814f5434fdce478059abfc8312c9b8831a89408a0e7b43",
+    "_pubchem_spectra.py": "bbff80b55d596c24998877d7ab9f02da6b3db672f9388dfa32a52bf88eff955f",
+    "_puzzle_inference.py": "342d621843253ac02547aff348f476830c93cbaba3a6187ce5251cd850733364",
+    "_reaction_rows.py": "17b4a21557eb049603f3186b0d3a6f1888ed0be0aacc57c000a2a8ed07eddfa0",
+    "_reaction_sites.py": "e990ed033219e35becae0a89f2e76eeb3a1b0e9df0116f7c3351cf087c0a650d",
+    "_reaction_view.py": "572d38e41e2e919e8b114accd5219320c0639dad7c979203bef7a1c76cc272da",
+    "_rearrangement_scope.py": "06defd98202156249aef6df55e0d7208c451cbd0416a422f0c554feff6b67b0c",
+    "_resonance_reasoning.py": "501ed4922c57d890be79536b18a3fe964c3c0599475783901b03713a5dec9f84",
+    "_retro_extras.py": "cdbc6c0cc6affacf93bed863048b7efe9bbf5ffba669409d6a8ec79c08406b06",
+    "_retro_worker.py": "0daffa436f960cbbd37619fc5b9bef73fdea35b6cbd78d28e6f2c5411ddffe76",
+    "_route_competition.py": "5304a21073b2c673bf55258c35e13b5be62f7a2060cb83003366b6010eeb582e",
+    "_route_view.py": "3ec0b7bce438610d922239e53b6393d223d902e9b4d5aed00ce4d0a08e24591f",
+    "_shift_v2.py": "4baf0c972083e08b63ebda36b1e72d4bea6dbda1becd387cf812ca0a4d9fd17f",
+    "_skeleton.py": "e29a577927681575deec97daadf6732c2373656fa632be8490b20e4da78cb972",
+    "_spectra_workspace.py": "d42bfd018bbb435ba4a100703226107df98a9190aa262bb4a86e5f36b0fda26c",
+    "_spectrum_image.py": "350f0dbb85f39b25286857ef154c591c9df06c0a1d19713963f87ce58dff5f16",
+    "_spectrum_plot.py": "60407cdd5ad3edc5c3f2f1b4e82a9e79796beb2b8a37188d50e6280db7a1d869",
+    "_spin_lab.py": "f06df7e748b53d71236e2cdefeba35085942551dd8b23f6824d75709515bade0",
+    "_split_axis.py": "280193756362a0dd3f4a59599402e322aecb8cdc7953a91e41b53c0938c59152",
+    "_surface_flow.py": "2a1f263c4d5c9f4e7dedf9ee87478fdef64a5c93ffbf182aa0e68c15d25e09c0",
+    "_tick_assist.py": "041b56bbfc9880d3ad8e82bda8e1dd749aa61f7bb817b9b30766a8d4836afddc",
+    "_unknown_review.py": "5c07a57c438f96497da75a1985ede63b4fd34bdb77949edb223c2c134441a38f",
+    "_worked_reaction.py": "88e70300142433615d3eeb251a33d8608e2e75c9ef407d0b0e4de716d3aea81c",
+    "acidity.py": "808a20a24a6b1b2719e0bb54c008305a78da781a55f9c62c65c4f0708df836f3",
+    "analysis.py": "f07c1d9410cb7be1ec40fe20877698ae2a474a82c0258f6da02e0392ec3a952b",
+    "carbohydrates.py": "3b892b9a78b919f757bf3c2b8ad815bfbfa7f86fbab6e8c4569819e77bfd11dc",
+    "chmc42.py": "79af46dd7d1346bc923a2d74e67e49425d8fb643ac7a541e384d62ac76b1680e",
+    "composition.py": "edb78d1fc52e8fb72635c307a0c8331bca1c959ce1bd8476ef9ec74250c2d781",
+    "core.py": "dc497dd77014d52378803f359a1c1303751137c0b7ed3b3f134e5b67d199a885",
+    "dashboard_ui.py": "6a4b4639f27eb74b2386eab8497299e676d2cab2dcf57839b8ddee3f22e58b9e",
+    "electron_flow.py": "a9257ec5fa34c37ccde528618951eed034b5a9241def222db98ca7db929a1248",
+    "export.py": "f3f367cbeb728aefb1b2f21d3c94e7a5a3eaedb6f29fc25dbd5c21a138e59cc4",
+    "laboratory.py": "4d766d37ac8c31ac564c5267b3aaedad536c4d0abbd9c05c1da9be71c752e7af",
+    "lookup.py": "616ec50bb994d964a1c82839a806348ab0f168f5aabfd06c958a07502f62f0ef",
+    "mechanisms.py": "538eb2b03344d1a0d041eec87fb106d30f4c4039fd276b9956e0d872dbb6481c",
+    "naming.py": "7d52d0a689c0596290fb7e216cfb901062dead31540660061987b297316d79da",
+    "networks.py": "cf0f7931acf28e3c53d67e7822784d8485e57526a469c9ff17e789074c2f5c56",
+    "pathway.py": "f6bb5d0409c3960edb55f3cf7b49a2742baef4752cf6c9afff12db072d8b835d",
+    "planning.py": "9dff273251ab94a191acba2f8925a5874fc079d6562a98b04d26b910a66edd7a",
+    "practice.py": "5a7b53a11459a0db79b6eafe1c64caa4e20fe213ee11cc6dd3383f5693537683",
+    "prediction.py": "cf298a09826a1c232edcc259971b532fb041862e87e649d2b06aba745ff576c4",
+    "puzzles.py": "77edc8657bf60aa65e69a6c3cd0d42ffa4b841244ac80ad3e49c0430b70c7f13",
+    "quantum.py": "a8c9843f8586e9094b0571fa8e5af24b6dfb548fd22d6f5828ad43b6a0006fea",
+    "reactions.py": "b1fd13bd01d1b0e389e7e9d3d05d788a33fedfe3fa6da35530677c5731b35d5e",
+    "registry.py": "893270705e3d199eb566b53bf12b66b28c41a518ce892ad76e3aa083a7c5908d",
+    "route_planner.py": "457a75ea7172212002bb5fbf88e498fb2758c10eb11eb34433e23e9189645e8d",
+    "routes.py": "beee0f174b3bdc8965248623dc7799c83043c00155cc44625fda8e7b7077c6d2",
+    "spectroscopy.py": "a875c1d09380bb081d5f4b407ff04f1267e559d8e4fe3b35200d50e357bda854",
+    "stereochemistry.py": "c0793ee552cd59b6eff0662a880c5d993fba371ae27a2d3dbf4ae3af497b7994",
+    "structure_search.py": "a2cb8ab95abbae71ec8fba8bf2e5faa92ac3e451f5f39b634d2d1d4d4097f333",
+    "templates.py": "ee4c2a2277e6374dfe3f1fbdfeda3320237777a7b3e8073bbae744d7cc01cb8d",
+    "validation.py": "c6ddc25c41fa302cdf8a78e25e07a2d525d2919057e478311c0646fb111133e1",
+    "visualization.py": "e72c0590502444ca63c3d2e1f1ae5293f93dd3ff941b9e2f039cebbd30db07c2",
+    "blind_f10.py": "db802d2cbea90f2e36e615c16fc8df354f1beadd191357344ad18182cea6ca00"
+  },
+  "papers": [
+    {
+      "paper": "51HYF10ex1",
+      "sha256": "19e1d9331638c836f8991269c7a6402d8ea28f1c2aeaa83811070f6c6faa8c79",
+      "pages": [
+        {
+          "page": 1,
+          "entries": []
+        },
+        {
+          "page": 2,
+          "entries": [
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "1C \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "entries": [
+            {
+              "label": "D \u00b7 acidity",
+              "state": "Review"
+            },
+            {
+              "label": "E \u00b7 naming",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "entries": [
+            {
+              "label": "2 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "entries": [
+            {
+              "label": "4 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4B \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4C \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4D \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4E \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "entries": [
+            {
+              "label": "5 \u00b7 conformation",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "entries": [
+            {
+              "label": "6 \u00b7 resonance",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "entries": [
+            {
+              "label": "7 \u00b7 mechanism",
+              "state": "Review"
+            },
+            {
+              "label": "7A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "7C \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 9,
+          "entries": [
+            {
+              "label": "8 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "8B \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 10,
+          "entries": [
+            {
+              "label": "9 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 11,
+          "entries": [
+            {
+              "label": "10A \u00b7 products",
+              "state": "Review"
+            },
+            {
+              "label": "10B \u00b7 synthesis",
+              "state": "Review"
+            },
+            {
+              "label": "10C \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "10D \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 12,
+          "entries": [
+            {
+              "label": "11 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "11A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "11B \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 13,
+          "entries": [
+            {
+              "label": "12 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "paper": "51HYF10ex2",
+      "sha256": "586b35ed1b4cefe49d83270b65d861fc5e56fdd0d15ac220ef72a4b52fc9ad45",
+      "pages": [
+        {
+          "page": 1,
+          "entries": []
+        },
+        {
+          "page": 2,
+          "entries": [
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "1I \u00b7 products",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "entries": [
+            {
+              "label": "V \u00b7 naming",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "entries": [
+            {
+              "label": "2 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "2C \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "entries": [
+            {
+              "label": "3 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "3C \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "entries": [
+            {
+              "label": "4A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "4B \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "entries": [
+            {
+              "label": "5 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "entries": [
+            {
+              "label": "Reaction row 1",
+              "state": "Review",
+              "draft": "Substrate: \nReagent: "
+            },
+            {
+              "label": "Reaction row 2",
+              "state": "Review",
+              "draft": "Substrate: CC=C(C)C\nReagent: "
+            },
+            {
+              "label": "Reaction row 3",
+              "state": "Review",
+              "draft": "Substrate: CC=C(C)C\nReagent: "
+            }
+          ]
+        },
+        {
+          "page": 9,
+          "entries": [
+            {
+              "label": "7 \u00b7 relationship",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 10,
+          "entries": [
+            {
+              "label": "8 \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 11,
+          "entries": [
+            {
+              "label": "9 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 12,
+          "entries": [
+            {
+              "label": "10 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 13,
+          "entries": []
+        }
+      ]
+    },
+    {
+      "paper": "51HYF10ex3",
+      "sha256": "c9aa3cdf314931ae34db67d014f19e38f3b229e5963f4a6693829582c1d79739",
+      "pages": [
+        {
+          "page": 1,
+          "entries": []
+        },
+        {
+          "page": 2,
+          "entries": [
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "2 \u00b7 acidity",
+              "state": "Review"
+            },
+            {
+              "label": "3 \u00b7 acidity",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "entries": [
+            {
+              "label": "4 \u00b7 basicity",
+              "state": "Review"
+            },
+            {
+              "label": "5 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "6 \u00b7 products",
+              "state": "Review"
+            },
+            {
+              "label": "Reaction row 1",
+              "state": "Review",
+              "draft": "Substrate: CCCBr\nReagent: "
+            },
+            {
+              "label": "Reaction row 2",
+              "state": "Review",
+              "draft": "Substrate: C[C@@H]1CCC[C@@](C)(Br)C1\nReagent: "
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "entries": [
+            {
+              "label": "2 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "3 \u00b7 mechanism",
+              "state": "Review"
+            },
+            {
+              "label": "Reaction row 1",
+              "state": "Review",
+              "draft": "Substrate: \nReagent: "
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "entries": [
+            {
+              "label": "4 \u00b7 products",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "entries": [
+            {
+              "label": "5 \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "entries": [
+            {
+              "label": "6 \u00b7 synthesis",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "entries": [
+            {
+              "label": "7 \u00b7 products",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 9,
+          "entries": [
+            {
+              "label": "8 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "8B \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 10,
+          "entries": [
+            {
+              "label": "9 \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 11,
+          "entries": [
+            {
+              "label": "10 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 12,
+          "entries": [
+            {
+              "label": "11 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "Reaction scan incomplete",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 13,
+          "entries": []
+        },
+        {
+          "page": 14,
+          "entries": []
+        }
+      ]
+    },
+    {
+      "paper": "51HYF10ex4",
+      "sha256": "19a7c184cfd70d142dc46ee94d387e76b9b740a253728f40ddf6f98eca45fa8e",
+      "pages": [
+        {
+          "page": 1,
+          "entries": []
+        },
+        {
+          "page": 2,
+          "entries": [
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "1 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "3 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 3,
+          "entries": [
+            {
+              "label": "2 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "entries": [
+            {
+              "label": "3 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "3A \u00b7 mechanism",
+              "state": "Review"
+            },
+            {
+              "label": "3I \u00b7 basicity",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "entries": [
+            {
+              "label": "Reaction row 1",
+              "state": "Review",
+              "draft": "Substrate: C=CC(C)(C)C\nReagent: "
+            },
+            {
+              "label": "Reaction row 2",
+              "state": "Calculated",
+              "draft": "Substrate: CC=C1CCCC1\nReagent: BH3",
+              "explanation": "CC=C1CCCC1 with BH3\nPrediction: unranked\nMajor product unresolved. Candidate inclusion alone does not establish preference.\n\nWhy: The alkene donates to electron-poor boron as the B\u2013H bond delivers H to the other carbon on the same face. Boron favors the less hindered end. Peroxide attacks boron; alkyl migration to oxygen with retention and hydrolysis give the alcohol. No free carbocation is required.\nIncludes oxidative workup. Fully substituted alkenes are outside this model.\n\nCompare paths. Atom indices start at zero in each structure. A change in CIP label alone does not establish spatial inversion.\n\nPath 1 \u00b7 unranked \u00b7 hydroboration (internal alkene hydroboration)\nReactive sites (input indices): B attaches to C[1] and H to C[2] from the same face. Follow C[1] through migration: oxygen replaces boron with retention. Workup breaks the O\u2013B bond, not the C\u2013O bond.\nC[C@@H](O)C1CCCC1 (C7H14O) \u00b7 C[1] R\nLess substituted site preferred; equal substitution can give alternatives. The template attaches the new group to C[1] in input 1. That carbon has 2 carbon neighbor(s); the other site, C[2], has 3.\nNet bond changes: C[1] in input 1 \u2013 C[2] in input 1: double \u2192 single; C[1] in input 1 \u2013 new O #2 in product 1: no bond \u2192 single\nnot assessed: No separate pathway assessment is available for this case.\nStereochemistry: Syn addition; relative configuration only for defined geometry.\nProduct checks: Parsed product structures; net atom and charge changes match; carbon skeleton retained.\n\nPath 2 \u00b7 unranked \u00b7 hydroboration (internal alkene hydroboration)\nReactive sites (input indices): B attaches to C[1] and H to C[2] from the same face. Follow C[1] through migration: oxygen replaces boron with retention. Workup breaks the O\u2013B bond, not the C\u2013O bond.\nC[C@H](O)C1CCCC1 (C7H14O) \u00b7 C[1] S\nLess substituted site preferred; equal substitution can give alternatives. The template attaches the new group to C[1] in input 1. That carbon has 2 carbon neighbor(s); the other site, C[2], has 3.\nNet bond changes: C[1] in input 1 \u2013 C[2] in input 1: double \u2192 single; C[1] in input 1 \u2013 new O #2 in product 1: no bond \u2192 single\nnot assessed: No separate pathway assessment is available for this case.\nStereochemistry: Syn addition; relative configuration only for defined geometry.\nProduct checks: Parsed product structures; net atom and charge changes match; carbon skeleton retained.\n\nMechanism replay: complete\nOne illustrative trialkylborane uses three copies of the same alkene and approach. This does not predict the degree of alkylation or a face preference. Hydroperoxide (from H2O2/base) and water are reserved for later workup. B(OH)3 and hydroxide are formal balance species, not a borate speciation model. Arrow panels show only reacting fragments, retaining the full ledger indices.\nSchematic 2D arrows; explicit transferring H is representative. Counterions omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form.\nVerified steps check electron flow and balance, not preference. Arrow atom 0 corresponds to map :1, atom 1 to :2, and so on.\nPath 1, step 1: Syn addition 1: the pi bond donates to B as the B\u2013H pair forms C[2]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.CC=C1CCCC1.CC=C1CCCC1.[H]B([H])[H].[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 CC=C1CCCC1.CC=C1CCCC1.[H]B([H])[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [B:22]([H:32])([H:33])[H:34].[CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][CH:2]=[C:3]1[CH2:4][CH2:5][CH2:6][CH2:7]1.[CH3:8][CH:9]=[C:10]1[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 2\u20131 \u2192 bond 1\u201321; 2: bond 21\u201331 \u2192 bond 31\u20132\nPath 1, step 2: Syn addition 2: the pi bond donates to B as the B\u2013H pair forms C[9]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.CC=C1CCCC1.[H]B([H])[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 CC=C1CCCC1.[H]B([C@H](C)C1([H])CCCC1)[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([H:33])[H:34].[CH3:8][CH:9]=[C:10]1[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 9\u20138 \u2192 bond 8\u201321; 2: bond 21\u201332 \u2192 bond 32\u20139\nPath 1, step 3: Syn addition 3: the pi bond donates to B as the B\u2013H pair forms C[16]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.[H]B([C@H](C)C1([H])CCCC1)[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 [H]C1([C@@H](C)B([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[H:34].[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 16\u201315 \u2192 bond 15\u201321; 2: bond 21\u201333 \u2192 bond 33\u201316\nPath 1, step 4: Oxidation 1: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@@H](C)B([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 [H]C1([C@@H](C)[B-](OO)([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: atom 22 \u2192 bond 22\u201321\nPath 1, step 5: C[1] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@@H](C)[B-](OO)([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O \u2192 [H]C1([C@@H](C)OB([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B-:22]([C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)([C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 21\u20131 \u2192 bond 1\u201322; 2: bond 22\u201323 \u2192 atom 23\nPath 1, step 6: Oxidation 2: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@@H](C)OB([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[OH-] \u2192 [H]C1([C@@H](C)O[B-](OO)([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24]\nArrows (2 e\u207b each): 1: atom 24 \u2192 bond 24\u201321\nPath 1, step 7: C[8] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@@H](C)O[B-](OO)([C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-] \u2192 [H]C1([C@@H](C)OB(O[C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-].[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B-:22]([C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)([C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24]\nArrows (2 e\u207b each): 1: bond 21\u20138 \u2192 bond 8\u201324; 2: bond 24\u201325 \u2192 atom 25\nPath 1, step 8: Oxidation 3: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@@H](C)OB(O[C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-].[OH-] \u2192 [H]C1([C@@H](C)O[B-](OO)(O[C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:25][C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26]\nArrows (2 e\u207b each): 1: atom 26 \u2192 bond 26\u201321\nPath 1, step 9: C[15] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@@H](C)O[B-](OO)(O[C@H](C)C2([H])CCCC2)[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-] \u2192 [H]C1([C@@H](C)OB(O[C@H](C)C2([H])CCCC2)O[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B-:22]([C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)([O:25][C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26]\nArrows (2 e\u207b each): 1: bond 21\u201315 \u2192 bond 15\u201326; 2: bond 26\u201327 \u2192 atom 27\nPath 1, step 10: Net hydrolysis 1: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]C1([C@@H](C)OB(O[C@H](C)C2([H])CCCC2)O[C@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[C@H](C)C1([H])CCCC1)O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([O:25][C@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:27][C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 28 \u2192 bond 28\u201321; 2: bond 21\u201322 \u2192 atom 22; 3: atom 22 \u2192 bond 22\u201334; 4: bond 28\u201334 \u2192 atom 28\nPath 1, step 11: Net hydrolysis 2: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]OB(O[C@H](C)C1([H])CCCC1)O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[H])O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][H:35].[CH3:8][C@H:9]([C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:25][B:22]([O:27][C@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:29][H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 29 \u2192 bond 29\u201321; 2: bond 21\u201324 \u2192 atom 24; 3: atom 24 \u2192 bond 24\u201336; 4: bond 29\u201336 \u2192 atom 29\nPath 1, step 12: Net hydrolysis 3: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]OB(O[H])O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[H])O[H].[H]O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[H]O[C@H](C)C1([H])CCCC1.[OH-].[OH-].[OH-]\nMapped start: [CH3:15][C@H:16]([C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:27][B:22]([O:29][H:36])[O:30][H:38].[CH3:1][C@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][H:35].[CH3:8][C@H:9]([C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:25][H:37].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 30 \u2192 bond 30\u201321; 2: bond 21\u201326 \u2192 atom 26; 3: atom 26 \u2192 bond 26\u201338; 4: bond 30\u201338 \u2192 atom 30\nPath 2, step 1: Syn addition 1: the pi bond donates to B as the B\u2013H pair forms C[2]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.CC=C1CCCC1.CC=C1CCCC1.[H]B([H])[H].[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 CC=C1CCCC1.CC=C1CCCC1.[H]B([H])[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [B:22]([H:32])([H:33])[H:34].[CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][CH:2]=[C:3]1[CH2:4][CH2:5][CH2:6][CH2:7]1.[CH3:8][CH:9]=[C:10]1[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 2\u20131 \u2192 bond 1\u201321; 2: bond 21\u201331 \u2192 bond 31\u20132\nPath 2, step 2: Syn addition 2: the pi bond donates to B as the B\u2013H pair forms C[9]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.CC=C1CCCC1.[H]B([H])[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 CC=C1CCCC1.[H]B([C@@H](C)C1([H])CCCC1)[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([H:33])[H:34].[CH3:8][CH:9]=[C:10]1[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 9\u20138 \u2192 bond 8\u201321; 2: bond 21\u201332 \u2192 bond 32\u20139\nPath 2, step 3: Syn addition 3: the pi bond donates to B as the B\u2013H pair forms C[16]\u2013H on the same face; no free carbocation\nCC=C1CCCC1.[H]B([C@@H](C)C1([H])CCCC1)[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 [H]C1([C@H](C)B([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O\nMapped start: [CH3:15][CH:16]=[C:17]1[CH2:18][CH2:19][CH2:20][CH2:21]1.[CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[H:34].[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 16\u201315 \u2192 bond 15\u201321; 2: bond 21\u201333 \u2192 bond 33\u201316\nPath 2, step 4: Oxidation 1: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@H](C)B([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[O-]O \u2192 [H]C1([C@H](C)[B-](OO)([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B:22]([C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O-:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: atom 22 \u2192 bond 22\u201321\nPath 2, step 5: C[1] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@H](C)[B-](OO)([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O \u2192 [H]C1([C@H](C)OB([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[B-:22]([C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)([C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:23][OH:24].[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40]\nArrows (2 e\u207b each): 1: bond 21\u20131 \u2192 bond 1\u201322; 2: bond 22\u201323 \u2192 atom 23\nPath 2, step 6: Oxidation 2: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@H](C)OB([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[O-]O.[OH-] \u2192 [H]C1([C@H](C)O[B-](OO)([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O-:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24]\nArrows (2 e\u207b each): 1: atom 24 \u2192 bond 24\u201321\nPath 2, step 7: C[8] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@H](C)O[B-](OO)([C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-] \u2192 [H]C1([C@H](C)OB(O[C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-].[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B-:22]([C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)([C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:25][OH:26].[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24]\nArrows (2 e\u207b each): 1: bond 21\u20138 \u2192 bond 8\u201324; 2: bond 24\u201325 \u2192 atom 25\nPath 2, step 8: Oxidation 3: hydroperoxide anion donates a lone pair to electron-poor boron\n[H]C1([C@H](C)OB(O[C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[O-]O.[OH-].[OH-] \u2192 [H]C1([C@H](C)O[B-](OO)(O[C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:25][C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1.[O-:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26]\nArrows (2 e\u207b each): 1: atom 26 \u2192 bond 26\u201321\nPath 2, step 9: C[15] migrates from B to O with retention as the O\u2013O bond cleaves to expel hydroxide\n[H]C1([C@H](C)O[B-](OO)(O[C@@H](C)C2([H])CCCC2)[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-] \u2192 [H]C1([C@H](C)OB(O[C@@H](C)C2([H])CCCC2)O[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B-:22]([C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)([O:25][C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:27][OH:28].[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26]\nArrows (2 e\u207b each): 1: bond 21\u201315 \u2192 bond 15\u201326; 2: bond 26\u201327 \u2192 atom 27\nPath 2, step 10: Net hydrolysis 1: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]C1([C@H](C)OB(O[C@@H](C)C2([H])CCCC2)O[C@@H](C)C2([H])CCCC2)CCCC1.[H]O[H].[H]O[H].[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[C@@H](C)C1([H])CCCC1)O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][B:22]([O:25][C@@H:9]([CH3:8])[C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:27][C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1.[O:29]([H:35])[H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 28 \u2192 bond 28\u201321; 2: bond 21\u201322 \u2192 atom 22; 3: atom 22 \u2192 bond 22\u201334; 4: bond 28\u201334 \u2192 atom 28\nPath 2, step 11: Net hydrolysis 2: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]OB(O[C@@H](C)C1([H])CCCC1)O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[H].[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[H])O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[H].[OH-].[OH-].[OH-]\nMapped start: [CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][H:35].[CH3:8][C@@H:9]([C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:25][B:22]([O:27][C@@H:16]([CH3:15])[C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:29][H:36].[O:30]([H:37])[H:38].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 29 \u2192 bond 29\u201321; 2: bond 21\u201324 \u2192 atom 24; 3: atom 24 \u2192 bond 24\u201336; 4: bond 29\u201336 \u2192 atom 29\nPath 2, step 12: Net hydrolysis 3: release the alcohol by cleaving B\u2013O, retaining C\u2013O\n[H]OB(O[H])O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[H].[OH-].[OH-].[OH-] \u2192 [H]OB(O[H])O[H].[H]O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[H]O[C@@H](C)C1([H])CCCC1.[OH-].[OH-].[OH-]\nMapped start: [CH3:15][C@@H:16]([C:17]1([H:34])[CH2:18][CH2:19][CH2:20][CH2:21]1)[O:27][B:22]([O:29][H:36])[O:30][H:38].[CH3:1][C@@H:2]([C:3]1([H:32])[CH2:4][CH2:5][CH2:6][CH2:7]1)[O:23][H:35].[CH3:8][C@@H:9]([C:10]1([H:33])[CH2:11][CH2:12][CH2:13][CH2:14]1)[O:25][H:37].[O:31]([H:39])[H:40].[OH-:24].[OH-:26].[OH-:28]\nArrows (2 e\u207b each): 1: atom 30 \u2192 bond 30\u201321; 2: bond 21\u201326 \u2192 atom 26; 3: atom 26 \u2192 bond 26\u201338; 4: bond 30\u201338 \u2192 atom 30",
+              "products": [
+                [
+                  "C[C@@H](O)C1CCCC1"
+                ],
+                [
+                  "C[C@H](O)C1CCCC1"
+                ]
+              ],
+              "displayed": [
+                [
+                  "C[C@@H](O)C1CCCC1"
+                ],
+                [
+                  "C[C@H](O)C1CCCC1"
+                ]
+              ],
+              "favored": [],
+              "replay": "complete"
+            },
+            {
+              "label": "Reaction row 3",
+              "state": "Review",
+              "draft": "Substrate: \nReagent: "
+            },
+            {
+              "label": "Reaction row 4",
+              "state": "Review",
+              "draft": "Substrate: \nReagent: "
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "entries": [
+            {
+              "label": "5 \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "entries": [
+            {
+              "label": "6 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "entries": [
+            {
+              "label": "7A \u00b7 products",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 9,
+          "entries": [
+            {
+              "label": "8 \u00b7 synthesis",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 10,
+          "entries": [
+            {
+              "label": "9A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "9B \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 11,
+          "entries": [
+            {
+              "label": "10 \u00b7 relationship",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 12,
+          "entries": [
+            {
+              "label": "11 \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "11A \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "11B \u00b7 other",
+              "state": "Review"
+            },
+            {
+              "label": "11C \u00b7 mechanism",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 13,
+          "entries": [
+            {
+              "label": "12 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 14,
+          "entries": [
+            {
+              "label": "13 \u00b7 conformation",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 15,
+          "entries": [
+            {
+              "label": "14 \u00b7 other",
+              "state": "Review"
+            }
+          ]
+        },
+        {
+          "page": 16,
+          "entries": []
+        },
+        {
+          "page": 17,
+          "entries": []
+        }
+      ]
+    }
+  ]
+}

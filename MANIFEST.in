@@ -1,7 +1,9 @@
 include CHANGELOG.md
 include RELEASING.md
 include tools/build_guide.py
+include tools/bundle_editor.py
 include tools/check_install.py
+include tools/check_distribution.py tools/check_dashboard_browser.py
 include benchmarks/synthesis_nmr.py
 include examples/Toolkit_Starter.ipynb
 include examples/dashboard-home.jpg examples/ethanol-ir.png examples/ethyl-acetate-splitting.png
@@ -18,4 +20,5 @@ recursive-include benchmarks/v170 *.py *.csv *.md
 recursive-include benchmarks/v180 *.py *.md
 recursive-include benchmarks/v190 *.py *.md
 recursive-include benchmarks/v1100 *.py *.md *.csv
+recursive-include benchmarks/v1110 *.py *.md *.csv
 recursive-include tests *.py

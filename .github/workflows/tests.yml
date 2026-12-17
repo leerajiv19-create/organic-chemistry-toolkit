@@ -10,6 +10,9 @@ permissions:
   contents: read
 
 jobs:
+  dashboard:
+    needs: wheel
+    uses: ./.github/workflows/dashboard.yml
   wheel:
     runs-on: ubuntu-latest
     strategy:

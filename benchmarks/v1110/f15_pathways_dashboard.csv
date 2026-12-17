@@ -1,0 +1,16 @@
+case,structure,reagent,solvent,correct_fill,wrong_fill,conditions,ui_attempted,ui_connectivity,ui_included,ui_exact,ui_ranked,ui_favored
+1-5a,CC1=CCCC1,HBr,,1,0,1,1,1,1,0,1,1
+2-2a,CC/C=C(\C)CC,Br2,MeOH,1,0,1,1,1,1,0,1,1
+2-2b,CC1CC=CC1,Br2,CH2Cl2,1,0,1,1,1,1,1,0,0
+2-2c,C=CC(C)(C)C,HBr,,1,0,1,1,1,1,0,0,0
+2-2d,CC1=C(C)C[C@H](C)[C@@H](C)C1,H2/Pd-C,,1,0,1,1,1,1,1,0,0
+2-2e,CC1=CCCCC1,HBr/ROOR,,1,0,1,1,1,1,1,0,0
+2-4b,C=C1C[C@H](C)C[C@@H](C)C1,HBr/ROOR,,1,0,1,1,1,1,0,1,1
+2-5a,C=CC1CCCCC1,HCl,CH2Cl2,1,0,1,1,1,1,0,1,1
+3-2a,C/C=C/CC,ICH2ZnI/ether,ether,1,0,1,1,1,1,1,0,0
+3-2b,CC(C)(CBr)CCCBr,NaCN,DMF,1,0,1,1,1,1,1,1,1
+3-2c,C[C@@H]1CCC[C@H]2CCCC[C@@]21Br,NaOMe,MeOH,1,0,1,1,1,1,0,1,1
+3-2d,BrCCC1CCCCC1,KOtBu,tBuOH,1,0,1,1,1,1,1,1,1
+3-2e,Cc1ccc(Br)cc1,Mg then water,ether,1,0,1,1,1,1,1,0,0
+3-5a,CC[C@@H](C)Br,dimethylamine,,1,0,1,1,1,1,1,1,1
+3-5c,C[C@@H](F)[C@@H](Br)c1ccccc1,KOtBu,tBuOH,1,0,1,1,1,1,1,1,1

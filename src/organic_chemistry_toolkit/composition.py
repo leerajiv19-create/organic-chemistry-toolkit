@@ -14,14 +14,14 @@ _elements = {_table.GetElementSymbol(i) for i in range(1, 119)}
 _organic = set("CHNOSFI") | {"Cl", "Br"}
 
 
-def _counts(formula):
+def _counts(formula, *, deuterium=False):
     if not isinstance(formula, str) or not formula or len(formula) > 512:
         raise ValueError("Enter a plain formula such as C6H5Cl.")
     counts = Counter()
     pos = 0
     for match in re.finditer(r"([A-Z][a-z]?)([1-9][0-9]{0,5})?", formula):
         symbol, n = match.groups()
-        if match.start() != pos or symbol not in _elements:
+        if match.start() != pos or (symbol not in _elements and not (deuterium and symbol == "D")):
             raise ValueError("Use element symbols and positive integers only; expand parentheses first.")
         counts[symbol] += int(n or 1)
         pos = match.end()

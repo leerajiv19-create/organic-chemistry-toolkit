@@ -1,4 +1,4 @@
-"""Optional local shift calibration; see benchmarks/v190/shifts.md."""
+"""Optional local shift calibration; see benchmarks/{v190,v1110}/shifts.md."""
 
 from functools import lru_cache
 import json
@@ -61,6 +61,20 @@ def _pair_class(atom):
     if atom.GetHybridization() == Chem.HybridizationType.SP2:
         return "vinyl"
     return "ring" if atom.IsInRing() else "chain"
+
+
+def _backoff_keys(atom):
+    """Pool rare first shells without losing bond order or heteroatom identity."""
+    center = (f"{atom.GetHybridization()}:{atom.GetFormalCharge()}:"
+              f"{atom.GetTotalNumHs()}:{int(atom.IsInRing())}")
+    detailed, simple = [], []
+    for bond in atom.GetBonds():
+        other = bond.GetOtherAtom(atom)
+        label = f"{bond.GetBondType()}:{other.GetAtomicNum()}:{other.GetFormalCharge()}"
+        simple.append(label)
+        detailed.append(f"{label}:{other.GetHybridization()}")
+    for shell in (detailed, simple):
+        yield center + "/" + "/".join(sorted(shell))
 
 
 def _pair_sites(mol):
@@ -128,12 +142,17 @@ def _estimate(context, estimates, solvent):
 
 
 def _refine_v2(mol, table, filename, solvent=""):
-    import pandas as pd
-
     path = Path(filename).expanduser().resolve()
     model = _load(path, path.stat().st_mtime_ns)
+    return _apply_v2(mol, table, model, solvent)
+
+
+def _apply_v2(mol, table, model, solvent):
+    import pandas as pd
+
     solvent = _solvent(solvent)
     kind = "H" if "H" in table else "C"
+    backoff = model.get("backoff", {}).get(kind, {})
     sites = set(_pair_sites(mol)) if kind == "H" else set()
     contexts = _contexts(mol)
     rows = []
@@ -143,6 +162,12 @@ def _refine_v2(mol, table, filename, solvent=""):
         row.update(method="rule", support=0)
         if i in contexts and all(contexts.get(j) == contexts[i] for j in ids):
             result = _estimate(contexts[i], model[kind], solvent)
+            if result is None and backoff:
+                for key in _backoff_keys(mol.GetAtomWithIdx(i)):
+                    if key in backoff:
+                        value, support = backoff[key]
+                        result = value, support, "local v2 pooled shell"
+                        break
             if result:
                 value, support, method = result
                 row.update(ppm=value, support=support, method=method)

@@ -342,6 +342,12 @@ def _ei_fragments(mol):
     return pd.DataFrame(sorted(rows.values()), columns=columns)
 
 
+_ION_OFFSETS = {
+    "[M]+•": -0.00054858, "[M+H]+": 1.007276, "[M-H]-": -1.007276,
+    "[M+Na]+": 22.989221, "[M+K]+": 38.963158, "[M+NH4]+": 18.033826,
+}
+
+
 def mass_spec(name, *, fragments=False):
     """Display exact mass and adducts. Set fragments=True for unranked EI single cuts and alcohol water loss."""
     mol = molecule(name)
@@ -350,14 +356,7 @@ def mass_spec(name, *, fragments=False):
     if Chem.GetFormalCharge(mol) != 0:
         print("Note: input species has nonzero formal charge.")
 
-    ions = {
-        "[M]+•": M - 0.00054858,
-        "[M+H]+": M + 1.007276,
-        "[M-H]-": M - 1.007276,
-        "[M+Na]+": M + 22.989221,
-        "[M+K]+": M + 38.963158,
-        "[M+NH4]+": M + 18.033826,
-    }
+    ions = {ion: M + offset for ion, offset in _ION_OFFSETS.items()}
     for ion, mass in ions.items():
         print(f"{ion}: {mass:.5f}")
     if fragments:

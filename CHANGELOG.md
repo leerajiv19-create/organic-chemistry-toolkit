@@ -1,5 +1,79 @@
 # Changes
 
+## 1.11.0
+
+- Add illustrated proton NMR predictions, comparisons of supplied spectral
+  evidence and exact-stock synthesis proposals to worked exam answers.
+
+- Recognize selected boxed substitution and elimination questions with
+  mechanism menus, retain temperatures and KCN labels, and explain
+  competing paths. Include tert-butoxide substitution for selected
+  methyl and primary halides in tert-butanol.
+- Scan lettered compound names and point-prefixed questions. Draw selected
+  names offline, compare isomers and chair flips, and explain numbered
+  resonance contributors in Problems and exported answer keys.
+- Track hydroboration and deuteroboration through alkaline peroxide workup,
+  show formal alkyne hydration and cyclic anhydride formation, and replay
+  aryl Grignard quenching. Separate net surface hydrogenation checks and
+  rigid-cage alignment estimates from electron-pair arrows.
+- Add stereospecific halogen and osmate addition, selected Grignard and
+  acid-catalyzed carbonyl reactions, aromatic substitutions, ester formation
+  and acetal-to-imine replay. Identify reactive atoms on input drawings in
+  Reactions and worked answers.
+- Bundle the offline Ketcher canvas with the Python package. Fresh dashboard
+  installations can draw without a separate Node.js build.
+- Scan exam PDFs, review question drafts, compare reaction paths and export
+  illustrated worked answers with numbered electron moves where available.
+- Filter 152 offline practice questions, check answers and track first attempts
+  per dashboard. Compare 48 live reaction predictions and 68 conceptual
+  calculations with checked references. Revisit 36 course questions.
+- Explore basicity, alkyl carbocation stability, aromaticity and numbered
+  resonance contributors in Problems.
+- Cross-check an upright brominated cage against four projected stereoisomers
+  and validate separated furan/cyanoalkene drawings against their bond geometry.
+
+- Replay syn methylene transfer, aromatic bromination, straight-chain
+  aldimine formation, furan cycloaddition and mesylation. Compare aqueous
+  halide and water capture on simple five- to seven-membered cycloalkenes.
+  Check the joined carbon skeleton in the alcohol-to-Grignard sequence.
+
+- Read selected condensed vinyl stereocenters and bracketed alkoxide/tosylate
+  pairs from text PDFs. Replay Williamson substitution with an editable
+  `second` partner. Explain the course-model rearrangement path separately
+  from evidence for product predominance.
+
+- Explain individual reaction paths in the dashboard and candidate table.
+  Distinguish potential minor products, uncertain competitors and unfavorable
+  routes, including those outside the major-product picker.
+
+- Extract numbered PDF prompts and selected curved-arrow exercises, track
+  charged coproducts, count carbon neighbors and compare an aqueous alcohol
+  series. Read paired diaryl stereocenters and replay supported hydration
+  hydride shifts and stereochemical branches.
+
+- Index exam PDF topics, split aligned two-column grids, and work through editable synthesis, mechanism and concept questions in Problems. Replay supported Grignard deuterolysis and terminal alkyne deprotonation.
+
+- Read selected boxed and vertical PDF reactions. Track deuterium in BD3 oxidation and Grignard D2O workup, compare aqueous oxymercuration products, and inspect the alcohol intermediate before PCC oxidation.
+
+- Replay a selected mechanism with `path_number` or **Explain selected path**. Compare 1,2 and 1,4 chloride capture, distinguish methyl and hydride migration, and inspect imine geometry. Recognize singular major-product prompts and distinguish visible answers from ranked groups.
+
+- Compare radical faces, transfer anti elimination geometry, evaluate trans-decalin junction elimination and model selected hydride shifts and dibromide substitutions. Inspect an ammonium intermediate or an ordered aryl Grignard workup.
+- Read numbered blanks and boxed intermediates, split solvent lines, drawn peroxide, dimethylamine and potassium tert-butoxide. Check the intermediate structures in the dashboard's ordered steps.
+
+- Improve fine dashed bromide readings, review bridge perspective and paired furan drawings, and recognize explicit major-product requests. Preserve oxygen and alkene geometry in furan cycloaddition and compare steric approaches to a trans-fused alkene.
+- Review printed product formulas, filter predictions and arrow replays, and inspect excluded candidates and structure checks. Compare irreversible allylic capture, preview a printed bridged bromide and evaluate conditional elimination on fully specified 2-halonorbornanes.
+- Open structured problems, molecular files, embedded PNG SMILES and spectrum images in editable dashboard workspaces.
+- Locate blank product rows on upright exam pages and review starting structures, reagent profiles, partners and solvents before prediction.
+- Replay two ordered sequences with intermediates, count all fragments of supported aqueous ester hydrolyses, and expand recognition of drawn partners, catalysts and workups.
+- Compare printed structures in grayscale and recognize additional drawn bases, salts and catalysts. Preserve syn stereochemistry in alkene hydrogenation and methylene transfer predictions. Replay terminal bromoether stereoisomers, thiolate ring closure and selected ethyl shifts.
+- Add five- and six-membered cyclic hemiacetal formation, expose ketal protection and amine condensations in reagent prediction, and compare new stereochemistry for terminal hydroboration, hemiacetals, imines and enamines.
+- Preview handwritten rings, alkenes and attached labels. Read isolated chemical labels locally with optional PP-OCRv6 or type a supported abbreviation such as MeOH in Problems.
+- Read single molecular drawings and simple right-arrow schemes from pixels using optional local MolVec. Review and edit redraws before sending them to the workspace or planner.
+- Improve scanned drawings with joined EtO recognition, frame cleanup and a thin-stroke preview. Calibrate distorted NMR panels with editable intermediate ticks estimated from the printed scale.
+- Convert labelled singly charged HRMS ions to neutral mass. Recognize supported split IR scales and estimate apparent proton couplings at a supplied frequency.
+- Support optional pooled estimates for rare NMR environments in extended local V2 models.
+- Add seven constrained forward and reverse transformations and a terminal alkyne cut. Extend exact-stock planning for ethyne, protected ester additions, epoxide opening and alcohol acylation.
+
 ## 1.10.0
 
 ### Synthesis and stereochemistry

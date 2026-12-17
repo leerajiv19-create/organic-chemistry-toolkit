@@ -1,0 +1,16 @@
+case,input,products
+9a,CC1=CCCC1,CC1(c2ccccc2)CCCC1
+9b,CCC#CCC,CCC(=O)CCC
+9c,CC1=CCCC=C1,C[C@]1(Cl)C=CCCC1;C[C@@]1(Cl)C=CCCC1
+9d,CC1=CCCC=C1,CC1=C[C@H](Cl)CCC1;CC1=C[C@@H](Cl)CCC1
+9e,c1ccoc1,C[C@@]1(C#N)[C@@H]2C=C[C@@H](C2)[C@@H]1C#N;C[C@]1(C#N)[C@H]2C=C[C@H](C2)[C@H]1C#N
+10a,COc1ccc([N+](=O)[O-])cc1,COc1ccc([N+](=O)[O-])cc1Br
+10b,COC(OC)CCc1ccccc1N,c1ccc2c(c1)CCC=N2
+10c,O=[N+]([O-])c1ccc(F)cc1,CCCNc1ccc([N+](=O)[O-])cc1
+10d,CCCCO,CCC[C@H](O)c1ccccc1;CCC[C@@H](O)c1ccccc1
+10e,C/C=C(\Br)C(C)(C)Br,C/C=C(\Br)C(C)(C)OCC
+11a,CCCC(=O)OCCOC(=O)CCC,CCCC(=O)[O-].[Na+].CCCC(=O)[O-].[Na+].OCCO
+11b,O=C(O)[C@@H](C)[C@@H](C)C(=O)O,O=C1[C@@H](C)[C@@H](C)C(=O)O1
+11c,CC1(CCCC1)C(=O)O,CC1(CCCC1)C(=O)OC
+11d,O=C(OC1CCCC1)c1ccccc1,OCc1ccccc1.OC1CCCC1
+11e,CC(=O)CCC(=O)O,CC(O)CCC(=O)O

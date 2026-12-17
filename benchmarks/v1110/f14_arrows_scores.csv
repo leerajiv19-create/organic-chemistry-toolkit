@@ -1,0 +1,16 @@
+case,detected,correct_fill,wrong_fill,conditions,included,full_exact,ranked,favored_exact,picker_exact,manual_included,manual_exact,manual_favored,manual_ranked,manual_products
+1-8B1,1,1,0,1,1,1,0,0,1,0,0,0,0,C=CC;COC(C)C
+1-8B2,1,1,0,1,1,1,0,0,1,0,0,0,0,
+2-5A,0,0,0,0,0,0,0,0,0,1,1,0,0,CCC(C)CC
+2-5B,1,1,0,1,1,1,0,0,1,1,1,0,0,C[C@@H]1CCC[C@H]1O;C[C@H]1CCC[C@@H]1O
+2-5C,1,1,0,1,1,1,0,0,1,1,1,0,0,C[C@@]1(O)CCCC[C@@]1(C)Br;C[C@]1(O)CCCC[C@]1(C)Br
+2-5D,1,1,0,1,1,1,0,0,1,1,1,0,0,CC(=O)O.CCC(C)=O
+2-5E,1,1,0,1,1,0,1,1,0,1,0,1,1,C[C@@]1(O)CCC2CCCCC2C1;C[C@]1(O)CCC2CCCCC2C1;OCC1CCC2CCCCC2C1
+2-5F,1,1,0,1,1,1,0,0,1,1,1,0,0,C[C@@H]1CCCC[C@@]1(C)O;C[C@@H]1CCCC[C@]1(C)O;C[C@H]1CCCC[C@@]1(C)O;C[C@H]1CCCC[C@]1(C)O
+3-7A,0,0,0,0,0,0,0,0,0,0,0,0,0,
+3-7B,1,1,0,1,1,1,1,1,1,1,1,1,1,C=C(C)C
+3-7C,1,1,0,1,1,1,0,0,1,1,1,0,0,C[CH2][Mg][Br]
+3-7D,1,1,0,1,1,1,0,0,1,1,1,0,0,CCCCC=O
+3-7E,1,1,0,1,1,0,1,1,0,1,0,1,1,C/C(=C(/C)c1ccccc1)c1ccccc1;C=C(c1ccccc1)[C@H](C)c1ccccc1
+3-7H,1,1,0,1,1,1,0,0,1,1,1,0,0,C[C@@]12CCCC[C@@H]1O2;C[C@]12CCCC[C@H]1O2
+3-7I,1,1,0,1,1,0,0,0,0,1,0,0,0,CCC(C)(O)CC;CCC(C)C(C)O;CCC(C)CCO

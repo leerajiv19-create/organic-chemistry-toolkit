@@ -1,0 +1,23 @@
+# Polar additions: independent alternative review
+
+Compared the key drawings at the pages below with `f15_exam1.csv`, `f15_exam2.csv`, `f16_key.csv`, `exam_key.csv`, `f13_key.csv` and `f14_key.csv`. RDKit confirmed carbon conservation in all 13 keyed structures and checked substitution and unspecified stereocentres. The diagrams support the CSV connectivity; note the qualification for 3-7I. A major-only key does not establish absence of other products.
+
+**Classes:** **Minor** = explicitly supported for that substrate/reagent; **plausible** = credible competing capture, abundance uncertain; **unfavorable** = poor ionic route under the printed conditions. Primary products below require reverse protonation toward an unstabilized primary cation. No radical initiator is shown in these HBr rows.
+
+| Key and PDF page | Keyed pathway | Alternatives and evidence |
+|---|---|---|
+| F15 ex1 p7, 1-5a | 1-Bromo-1-methylcyclopentane via tertiary cation | **Plausible:** 1-bromo-2-methylcyclopentane via secondary cation. Six-membered analogue in B242; no cis/trans ranking. |
+| F16 ex1 p4, 1a | 1-Bromo-1-methylcyclohexane | **Minor:** 1-bromo-2-methylcyclohexane, the actual HBr example in B242. Do not suppress as a primary-cation route. |
+| S18 `13answer` p4, 13a | 2-Chloro-2-methylbutane directly from 2-methyl-2-butene | **Minor:** 2-chloro-3-methylbutane (B242, same alkene and HCl). Both alkene carbons are substituted. |
+| F15 ex2 p3, 2-2c | 2-Bromo-2,3-dimethylbutane after methyl shift | **Plausible:** 3-bromo-2,2-dimethylbutane by immediate bromide capture; B248–249 and L13/15 use HCl for this skeleton. **Unfavorable:** 1-bromo-3,3-dimethylbutane. The adjacent quaternary carbon has no migrating H. |
+| F15 ex2 p7, 2-5a | 1-Chloro-1-ethylcyclohexane after ring CH donates hydride | **Plausible:** (1-chloroethyl)cyclohexane; L13–14 show the bromide analogue. **Unfavorable:** (2-chloroethyl)cyclohexane. Ring-bond migration would expand six to seven and leave a secondary cation; no clear advantage over hydride shift. |
+| F16 ex1 p4, 1b | 2-Chloro-2-methylbutane after hydride shift from C3 | **Plausible:** 2-chloro-3-methylbutane by direct trapping (B248 uses HBr on this terminal alkene). **Unfavorable:** 1-chloro-3-methylbutane. Same chloride pair as 13a, different route. |
+| S18 `13answer` p4, 13d | 2-Bromo-2-methylbutane after hydride shift | **Minor:** 2-bromo-3-methylbutane (B248, same alkene and HBr). **Unfavorable:** 1-bromo-3-methylbutane. |
+| F16 ex1 p4, 1d | 3-Ethyl-4-methylhexan-3-ol after ethyl shift | **Plausible:** 3,3-diethylpentan-2-ol by direct hydration. **Unfavorable:** 3,3-diethylpentan-1-ol. Three equivalent ethyl donors give one shifted connectivity; its new CH stereocentre is unspecified. |
+| F13 ex2 p5, 2-5D | 2,3-Dimethylbutan-2-ol after methyl shift, aqueous nitric acid | **Plausible:** 3,3-dimethylbutan-2-ol before migration. **Unfavorable:** 3,3-dimethylbutan-1-ol. B248–249 and L15 support the shift, not an alcohol ratio. |
+| F14 ex2 p5, 2-5E | Both faces of the tertiary ring cation give OH at the former ring alkene carbon and convert exocyclic CH₂ to methyl | **Unfavorable:** hydroxymethyldecalin (external OH). The key distinguishes the new R/S centre but leaves both junctions unspecified. One unspecified alcohol misses face detail; a fixed fusion could make the faces diastereotopic. |
+| F14 ex3 p5, 3-7I | 3-Methylpentan-3-ol after hydride shift; direct 3-methylpentan-2-ol also in CSV | **Plausible, key ambiguous:** secondary alcohol drawn beside a question-marked second box. Retain both connectivities without claiming co-major status. **Unfavorable:** 3-methylpentan-1-ol. Direct capture leaves two unspecified centres; shifted product has equivalent ethyl groups. |
+
+**Pathway checks.** The older `f14_shafts_scores.csv` misses shifted 3-7I and collapses 2-5E faces. A separate possible route is deprotonation/reprotonation through an isomerized alkene (C434), especially during reversible acid hydration; it can converge on the same alcohol. No evidence here warrants adding a separate major product for it. Keep direct secondary capture distinct from reverse primary capture even when neither appears in a major-only answer.
+
+**Sources.** B = supplied CHMB41 + 42 text, printed pp. 242, 244–246, 248–249 (PDF 277, 279–281, 283–284): regioisomer comparisons, hydration and competing shifts. L = CHMB41 chapter 6, PDF pp. 11, 13–17, 29–30: cation preference, migrations and water capture. C = CHMC42 Clayden text, printed pp. 433–434 (PDF 460–461, scan checked by OCR); also solutions manual p. 194 (PDF 196) contrasting acid hydration and hydroboration. Analogies do not establish exact solvent-specific selectivity.

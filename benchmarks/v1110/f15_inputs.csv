@@ -1,0 +1,16 @@
+case,exam,page,substrate,reagent,solvent
+1-5a,1,7,CC1=CCCC1,HBr,
+2-2a,2,3,CC/C(C)=C/CC,Br2,MeOH
+2-2b,2,3,CC1CC=CC1,Br2,CH2Cl2
+2-2c,2,3,C=CC(C)(C)C,HBr,
+2-2d,2,3,C[C@H]1CC(C)=C(C)C[C@@H]1C,H2/Pd-C,
+2-2e,2,3,CC1=CCCCC1,HBr/ROOR,
+2-4b,2,6,C=C1C[C@H](C)C[C@@H](C)C1,HBr/ROOR,
+2-5a,2,7,C=CC1CCCCC1,HCl,CH2Cl2
+3-2a,3,3,C/C=C/CC,ICH2ZnI/ether,ether
+3-2b,3,3,BrCC(C)(C)CCCBr,NaCN,DMF
+3-2c,3,3,[C@H]12CCCC[C@]1(Br)[C@H](C)CCC2,NaOMe,MeOH
+3-2d,3,3,BrCCC1CCCCC1,KOtBu,tBuOH
+3-2e,3,3,Cc1ccc(Br)cc1,Mg then water,ether
+3-5a,3,7,CC[C@H](Br)C,dimethylamine,
+3-5c,3,8,C[C@@H](F)[C@@H](Br)c1ccccc1,KOtBu,tBuOH

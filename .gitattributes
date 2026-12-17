@@ -1,1 +1,3 @@
 *.pdf binary
+# Preserve the exact byte hashes of frozen exam predictions on every OS.
+benchmarks/v1110/*.json -text whitespace=cr-at-eol

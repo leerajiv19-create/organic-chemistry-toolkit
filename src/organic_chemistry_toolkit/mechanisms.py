@@ -8,6 +8,11 @@ def draw_mechanism(
     smiles, arrows=None, numbering=False, title=None, figsize=(9, 5), *, single_electron=False
 ):
     """Draw a 2D mechanism panel with curved electron-pushing arrows."""
+    _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron)
+    plt.show()
+
+
+def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron, *, figure=None):
     import io
     from matplotlib.patches import FancyArrowPatch
     from PIL import Image
@@ -20,13 +25,27 @@ def draw_mechanism(
     if mol is None:
         raise ValueError(f"Invalid SMILES: {smiles!r}")
 
+    original = list(range(mol.GetNumAtoms()))
+    focus = mol.HasProp("_focus_arrows") and bool(arrows)
+    if focus:
+        active = {idx for source, target, _ in arrows for point in (source, target)
+                  for idx in (point if isinstance(point, tuple) else (point,))}
+        omit = {idx for frag in Chem.GetMolFrags(mol) if active.isdisjoint(frag) for idx in frag}
+        editor = Chem.RWMol(mol)
+        for idx in sorted(omit, reverse=True):
+            editor.RemoveAtom(idx)
+            original.pop(idx)
+        mol = editor.GetMol()
+        if numbering:
+            for i, idx in enumerate(original):
+                mol.GetAtomWithIdx(i).SetProp("atomNote", str(idx))
     Chem.Kekulize(mol, clearAromaticFlags=True)
     rdDepictor.Compute2DCoords(mol)
 
     width, height = 900, 500
     drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
     options = drawer.drawOptions()
-    options.addAtomIndices = numbering
+    options.addAtomIndices = numbering and not focus
     options.padding = 0.2
     drawer.DrawMolecule(mol)
 
@@ -34,12 +53,15 @@ def draw_mechanism(
     for atom in mol.GetAtoms():
         i = atom.GetIdx()
         p = drawer.GetDrawCoords(i)
-        coords[i] = np.array([p.x, p.y])
+        coords[original[i]] = np.array([p.x, p.y])
 
     drawer.FinishDrawing()
     image = Image.open(io.BytesIO(drawer.GetDrawingText()))
 
-    fig, ax = plt.subplots(figsize=figsize)
+    if figure is None:
+        fig, ax = plt.subplots(figsize=figsize)
+    else:
+        fig, ax = figure, figure.subplots()
     ax.imshow(image)
 
     def position(point):
@@ -53,16 +75,21 @@ def draw_mechanism(
     if arrows is not None:
         for number, (source, target, curvature) in enumerate(arrows, 1):
             color = ("#155e75", "#a43270", "#854d0e", "#4338ca")[(number - 1) % 4]
+            a, b = position(source), position(target)
+            distance = np.linalg.norm(b - a)
+            # Bond midpoints can be very close to the accepting atom. Leave
+            # enough arc for an arrowhead and keep the number off the shaft.
+            gap = min(10, .08 * distance)
             arrow = FancyArrowPatch(
-                position(source),
-                position(target),
+                a,
+                b,
                 connectionstyle=f"arc3,rad={curvature}",
                 arrowstyle="->",
-                mutation_scale=20,
+                mutation_scale=min(20, max(9, .19 * distance)),
                 linewidth=1.8,
                 color=color,
-                shrinkA=10,
-                shrinkB=10,
+                shrinkA=gap if not isinstance(source, tuple) else 1,
+                shrinkB=gap if not isinstance(target, tuple) else 1,
             )
             if single_electron:
                 # Retain the shaft and just one side of the open arrow head.
@@ -81,17 +108,23 @@ def draw_mechanism(
             ax.add_patch(arrow)
             if numbering:
                 # Number near the bend of the quadratic arc, away from atom labels.
-                a, b = position(source), position(target)
                 dx, dy = b - a
-                bend = (a + b) / 2 + curvature * np.array([-dy, dx]) / 2
+                offset = curvature / 2 + (1 if curvature >= 0 else -1) * 19 / max(distance, 1)
+                bend = (a + b) / 2 + offset * np.array([-dy, dx])
                 ax.annotate(str(number), bend, ha="center", va="center", color=color,
                             fontsize=8, bbox=dict(boxstyle="circle,pad=.18", fc="white", ec=color))
 
     if title:
-        ax.set_title(title, fontsize=16)
+        from textwrap import fill
+
+        width = max(24, int(figsize[0] * 8))
+        lines = str(title).splitlines()
+        long = any(len(line) > width for line in lines)
+        ax.set_title("\n".join(fill(line, width) for line in lines) if long else title,
+                     fontsize=12 if long else 16)
     ax.axis("off")
-    plt.tight_layout()
-    plt.show()
+    fig.tight_layout()
+    return fig
 
 
 def mechanism(reaction=None, numbering=False, step=None, figsize=(9, 5)):

@@ -50,7 +50,7 @@ def _infer(clues, reagents, arrows, partners, seeds, max_checks, top, predict):
         key = product, clue
         if key not in comparisons:
             if clue.startswith("formula:"):
-                formula = CalcMolFormula(Chem.MolFromSmiles(product))
+                formula = CalcMolFormula(Chem.MolFromSmiles(product), separateIsotopes=True)
                 comparisons[key] = (
                     "exact_match" if formula == clue[8:] else "formula_mismatch"
                 )

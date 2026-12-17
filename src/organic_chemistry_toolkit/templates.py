@@ -462,6 +462,10 @@ def _extend_transformations():
         add(sulfonate, f"[C@;X4;!H0;+0{guard}:1]OS(=O)(=O)[#6]>>[C@@:1]" + fragment, conditions)
         reaction_stereochemistry[sulfonate] = reaction_stereochemistry[name]
         reaction_selectivity_notes[sulfonate] = reaction_selectivity_notes[name]
+    add("halide to tert-butyl ether", "[CH3,CH2;X4;+0;!$(C[!#6;!Br;!I]);!$([CH2][CX4;H0,H1]):1][Br,I]>>[C:1]OC(C)(C)C",
+        "KOtBu in tert-butanol; methyl or unhindered primary bromides and iodides. E2 can compete.")
+    reaction_selectivity_notes["halide to tert-butyl ether"] = (
+        "Backside attack by tert-butoxide forms an ether. A methyl halide has no beta carbon for E2.")
     add(*_AROMATIZATION)
     add("alcohol acylation with acid chloride",
         "[CX4:1][OH:2].[#6:3][C:4](=[O:5])Cl>>[C:1][O:2][C:4](=[O:5])[#6:3]",
@@ -716,9 +720,17 @@ def _extend_transformations():
         add(f"conjugated diene 1,4 H{halogen} addition",
             f"[CX3:1]=[CX3:2]-[CX3:3]=[CX3:4]>>[C:1]-[C:2]=[C:3]-[C:4]{halogen}",
             f"One equivalent H{halogen}; allylic capture, no kinetic or equilibrium ratio")
+    add("alkene hydration with hydride shift",
+        "[CH;!R:1](=[CH2:2])[C@H;X4;!R:3]([CH3:4])[CX4;!R:5]>>"
+        "[CH2:1]([CH3:2])[C;H0:3](O)([CH3:4])[*:5]",
+        "Acid hydration; 1,2 hydride migration before water capture. Direct capture can compete.")
     add("alkene hydration with methyl shift",
         "[CX3:1]=[CH:2][CX4;H0:3]([CH3:4])([#6:5])[#6:6]>>[C:1][CH:2]([CH3:4])[C:3](O)([#6:5])[#6:6]",
         "Acid hydration; methyl migrates to a secondary cation before water capture")
+    add("alkene hydration with ethyl shift",
+        "[CH2:1]=[CH:2][CX4;H0;!R:3]([CH2:4][CH3:7])([CX4:5])[CX4:6]"
+        ">>[CH3:1][CH:2]([CH2:4][CH3:7])[C:3](O)([*:5])[*:6]",
+        "Acid hydration; 1,2 ethyl migration to a secondary cation before water capture")
     add("alkene methoxymercuration",
         "[CX3:1]=[CX3:2]>>[C:1](OC)[C:2]",
         "Hg(OAc)2 in methanol then NaBH4; stereochemistry unresolved")
@@ -1117,6 +1129,10 @@ def _course_templates():
         if scope:
             reaction_selectivity_notes[name] = scope
 
+    from ._exam_carbonyl import _register
+    _register(add)
+    from ._exam_transformations import _register as register_exam
+    register_exam(add)
     add(
         "Sonogashira coupling",
         "[c:1][Br,I].[CH;D1:2]#[C:3]>>[c:1]-[C:2]#[C:3]",
@@ -1406,6 +1422,8 @@ _paired_rules()
 
 
 def _family_rules():
+    from ._advanced_families import _advanced_restrictions
+    reaction_restrictions.update(_advanced_restrictions())
     for name, rule, inverse, conditions, inputs, _ in _families():
         library = coupling_library if len(inputs) == 2 else synthesis_library
         library[name] = rule

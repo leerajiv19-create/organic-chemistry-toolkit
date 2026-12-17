@@ -1,0 +1,592 @@
+{
+  "source": "d09728118b5190a379e1307e87172b6730534aea10b3566b8cdca3522a6bff74",
+  "runner": "2521a2bb79b91b280213ea067ce107b1deeba02d5db4500909d6a27c7c964f13",
+  "exams": [
+    {
+      "paper": "51DWF15ex1",
+      "sha256": "3d94c8fa4e99d880795ed65e16842cd5f3e5f0423221969719a4df8934552f36",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "6596416a0730b193a62d0fb97c41d4780e9d8fb78793b322b0057f860b37d02c",
+              "formula": "",
+              "readings": [
+                "CC1=CCCC1",
+                "CC1=CCCC1"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr",
+                "",
+                ""
+              ],
+              "fill": "CC1=CCCC1",
+              "products": [
+                [
+                  "CC1(Br)CCCC1"
+                ],
+                [
+                  "CC1CCCC1Br"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC1(Br)CCCC1"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51DWF15ex2",
+      "sha256": "82209dbc798263d13376edfa197012c9a6be495377de0eaea0b524eab0771583",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": true,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "d39ebd6b01af189ff499ae37e920600813c1bae843ea6222977ac4028aa76f3f",
+              "formula": "",
+              "readings": [
+                "CC/C=C(\\C)CC",
+                "CC/C=C(\\C)CC"
+              ],
+              "pair": [],
+              "profile": [
+                "Br2",
+                "MeOH",
+                ""
+              ],
+              "fill": "CC/C=C(\\C)CC",
+              "products": [
+                [
+                  "CC[C@@H](Br)[C@](C)(CC)OC"
+                ],
+                [
+                  "CC[C@H](Br)[C@@](C)(CC)OC"
+                ],
+                [
+                  "CC[C@@H](OC)[C@@](C)(Br)CC"
+                ],
+                [
+                  "CC[C@H](OC)[C@](C)(Br)CC"
+                ],
+                [
+                  "CC[C@@H](Br)[C@@](C)(Br)CC"
+                ],
+                [
+                  "CC[C@H](Br)[C@](C)(Br)CC"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC[C@@H](Br)[C@](C)(CC)OC"
+                ],
+                [
+                  "CC[C@H](Br)[C@@](C)(CC)OC"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            },
+            {
+              "row": 2,
+              "crop": "3f2ba1f6c72cd8e54940203bf5df3e6ec46cece30578e3b40789ce657619fb05",
+              "formula": "",
+              "readings": [
+                "CC1CC=CC1",
+                "CC1CC=CC1"
+              ],
+              "pair": [],
+              "profile": [
+                "Br2",
+                "CH2Cl2",
+                ""
+              ],
+              "fill": "CC1CC=CC1",
+              "products": [
+                [
+                  "CC1C[C@@H](Br)[C@H](Br)C1"
+                ],
+                [
+                  "CC1C[C@H](Br)[C@@H](Br)C1"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 3,
+              "crop": "a630a7b2452715ed3d1c762ae7c920da765d1f34376872786f9369853fb0e2bb",
+              "formula": "",
+              "readings": [
+                "C=CC(C)(C)C",
+                "C=CC(C)(C)C"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr",
+                "",
+                ""
+              ],
+              "fill": "C=CC(C)(C)C",
+              "products": [
+                [
+                  "CC(Br)C(C)(C)C"
+                ],
+                [
+                  "CC(C)C(C)(C)Br"
+                ],
+                [
+                  "CC(C)(C)CCBr"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 4,
+              "crop": "af3d671d55669062ef23ac1b7f6cd14e158b619753e065f21f413bca6615d9ef",
+              "formula": "",
+              "readings": [
+                "CC1=C(C)C[C@H](C)[C@@H](C)C1",
+                "CC1=C(C)C[C@H](C)[C@@H](C)C1"
+              ],
+              "pair": [],
+              "profile": [
+                "H2/Pd-C",
+                "",
+                ""
+              ],
+              "fill": "CC1=C(C)C[C@H](C)[C@@H](C)C1",
+              "products": [
+                [
+                  "C[C@@H]1C[C@H](C)[C@@H](C)C[C@@H]1C"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 5,
+              "crop": "c40bc8680b0ec4939eeac03bb60a3a59aa4b38da082c22ec99a325b1e93eb31b",
+              "formula": "",
+              "readings": [
+                "CC1=CCCCC1",
+                "CC1=CCCCC1"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr/ROOR",
+                "",
+                ""
+              ],
+              "fill": "CC1=CCCCC1",
+              "products": [
+                [
+                  "C[C@@H]1CCCC[C@@H]1Br"
+                ],
+                [
+                  "C[C@@H]1CCCC[C@H]1Br"
+                ],
+                [
+                  "C[C@H]1CCCC[C@@H]1Br"
+                ],
+                [
+                  "C[C@H]1CCCC[C@H]1Br"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "804a9cda5eebae731421daacba302f5ab942906c7b7bbc3f994af53881410031",
+              "formula": "",
+              "readings": [
+                "C=C1C[C@H](C)C[C@@H](C)C1",
+                "C=C1C[C@H](C)C[C@@H](C)C1"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr/ROOR",
+                "",
+                ""
+              ],
+              "fill": "C=C1C[C@H](C)C[C@@H](C)C1",
+              "products": [
+                [
+                  "C[C@H]1CC(CBr)C[C@H](C)C1"
+                ],
+                [
+                  "C[C@@H]1C[C@@H](C)CC(C)(Br)C1"
+                ]
+              ],
+              "favored": [
+                [
+                  "C[C@H]1CC(CBr)C[C@H](C)C1"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "7e3c370be7a72233471ab09332bc55a76655373e0ae4b5edd804ac1e31a43888",
+              "formula": "",
+              "readings": [
+                "C=CC1CCCCC1",
+                "C=CC1CCCCC1"
+              ],
+              "pair": [],
+              "profile": [
+                "HCl",
+                "CH2Cl2",
+                ""
+              ],
+              "fill": "C=CC1CCCCC1",
+              "products": [
+                [
+                  "CCC1(Cl)CCCCC1"
+                ],
+                [
+                  "CC(Cl)C1CCCCC1"
+                ],
+                [
+                  "ClCCC1CCCCC1"
+                ]
+              ],
+              "favored": [
+                [
+                  "CCC1(Cl)CCCCC1"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51DWF15ex3",
+      "sha256": "7b421dea258676f114a2720facf3a4ddb701f17f42a43aeb1f5ad50a23de6b79",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": true,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "735687c9c0d87bcbe5e09cfef507168d2de6da32db92153879e3d16ddf4c8259",
+              "formula": "",
+              "readings": [
+                "C/C=C/CC",
+                "C/C=C/CC"
+              ],
+              "pair": [],
+              "profile": [
+                "ICH2ZnI/ether",
+                "ether",
+                ""
+              ],
+              "fill": "C/C=C/CC",
+              "products": [
+                [
+                  "CC[C@@H]1C[C@H]1C"
+                ],
+                [
+                  "CC[C@H]1C[C@@H]1C"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 2,
+              "crop": "887cb0f318424ae2cc6b7a13b95ecdc3f3a4f9a1fefa361c753b9425761a6890",
+              "formula": "",
+              "readings": [
+                "CC(C)(CBr)CCCBr",
+                "CC(C)(CBr)CCCBr"
+              ],
+              "pair": [],
+              "profile": [
+                "NaCN",
+                "DMF",
+                ""
+              ],
+              "fill": "CC(C)(CBr)CCCBr",
+              "products": [
+                [
+                  "CC(C)(CBr)CCCC#N"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC(C)(CBr)CCCC#N"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            },
+            {
+              "row": 3,
+              "crop": "2f981f0955ad3acf427f0f580c3499bde9048969ebb2c472d79639e6a919ed28",
+              "formula": "",
+              "readings": [
+                "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br",
+                "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br"
+              ],
+              "pair": [],
+              "profile": [
+                "NaOMe",
+                "MeOH",
+                ""
+              ],
+              "fill": "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br",
+              "products": [
+                [
+                  "C[C@@H]1CCCC2=C1CCCC2"
+                ],
+                [
+                  "C[C@@H]1CCC[C@H]2CCCC=C21"
+                ]
+              ],
+              "favored": [
+                [
+                  "C[C@@H]1CCCC2=C1CCCC2"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            },
+            {
+              "row": 4,
+              "crop": "80bca6a3f85cda1070c804c4185cf7930410994b0152c98f1d6fa2c23cc9754d",
+              "formula": "",
+              "readings": [
+                "BrCCC1CCCCC1",
+                "BrCCC1CCCCC1"
+              ],
+              "pair": [],
+              "profile": [
+                "KOtBu",
+                "tBuOH",
+                ""
+              ],
+              "fill": "BrCCC1CCCCC1",
+              "products": [
+                [
+                  "C=CC1CCCCC1"
+                ]
+              ],
+              "favored": [
+                [
+                  "C=CC1CCCCC1"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            },
+            {
+              "row": 5,
+              "crop": "2153b3ee8bc6d17b1ae000d463462340f2fbce7193f84b527dcf5ccc839ee8f7",
+              "formula": "",
+              "readings": [
+                "Cc1ccc(Br)cc1",
+                "Cc1ccc(Br)cc1"
+              ],
+              "pair": [],
+              "profile": [
+                "Mg then water",
+                "ether",
+                ""
+              ],
+              "fill": "Cc1ccc(Br)cc1",
+              "products": [
+                [
+                  "Cc1ccccc1"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "9eac54952e1257dff9c4003262621e1aebde8017885305b22a34a56feac456bc",
+              "formula": "",
+              "readings": [
+                "CC[C@@H](C)Br",
+                "CC[C@@H](C)Br"
+              ],
+              "pair": [],
+              "profile": [
+                "dimethylamine",
+                "",
+                ""
+              ],
+              "fill": "CC[C@@H](C)Br",
+              "products": [
+                [
+                  "CC[C@H](C)[NH+](C)C"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC[C@H](C)[NH+](C)C"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "f7bea3660337a3bea4fb63508e1548c91e7d714e2d759a6630e8e3bdde82ad63",
+              "formula": "",
+              "readings": [
+                "C[N@@H+](F)[C@H](P)Br",
+                "C[C@@H](F)[C@@H](Br)c1ccccc1"
+              ],
+              "pair": [],
+              "profile": [
+                "KOtBu",
+                "tBuOH",
+                ""
+              ],
+              "fill": "",
+              "products": [],
+              "favored": [],
+              "errors": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "1-5a": {
+    "status": "ranked",
+    "products": [
+      [
+        "CC1(Br)CCCC1"
+      ],
+      [
+        "CC1CCCC1Br"
+      ]
+    ],
+    "favored": [
+      [
+        "CC1(Br)CCCC1"
+      ]
+    ]
+  },
+  "2-2a": {
+    "status": "ranked",
+    "products": [
+      [
+        "CC[C@@H](Br)[C@](C)(CC)OC"
+      ],
+      [
+        "CC[C@H](Br)[C@@](C)(CC)OC"
+      ],
+      [
+        "CC[C@@H](OC)[C@@](C)(Br)CC"
+      ],
+      [
+        "CC[C@H](OC)[C@](C)(Br)CC"
+      ],
+      [
+        "CC[C@@H](Br)[C@@](C)(Br)CC"
+      ],
+      [
+        "CC[C@H](Br)[C@](C)(Br)CC"
+      ]
+    ],
+    "favored": [
+      [
+        "CC[C@@H](Br)[C@](C)(CC)OC"
+      ],
+      [
+        "CC[C@H](Br)[C@@](C)(CC)OC"
+      ]
+    ]
+  },
+  "2-2b": {
+    "status": "unranked",
+    "products": [
+      [
+        "CC1C[C@@H](Br)[C@H](Br)C1"
+      ],
+      [
+        "CC1C[C@H](Br)[C@@H](Br)C1"
+      ]
+    ],
+    "favored": []
+  },
+  "2-2c": {
+    "status": "unranked",
+    "products": [
+      [
+        "CC(Br)C(C)(C)C"
+      ],
+      [
+        "CC(C)C(C)(C)Br"
+      ],
+      [
+        "CC(C)(C)CCBr"
+      ]
+    ],
+    "favored": []
+  },
+  "2-2d": {
+    "status": "unranked",
+    "products": [
+      [
+        "C[C@@H]1C[C@H](C)[C@@H](C)C[C@@H]1C"
+      ]
+    ],
+    "favored": []
+  },
+  "2-2e": {
+    "status": "unranked",
+    "products": [
+      [
+        "CC1CCCCC1Br"
+      ]
+    ],
+    "favored": []
+  },
+  "2-4b": {
+    "status": "ranked",
+    "products": [
+      [
+        "C[C@H]1CC(CBr)C[C@H](C)C1"
+      ],
+      [
+        "C[C@@H]1C[C@@H](C)CC(C)(Br)C1"
+      ]
+    ],
+    "favored": [
+      [
+        "C[C@H]1CC(CBr)C[C@H](C)C1"
+      ]
+    ]
+  },
+  "2-5a": {
+    "status": "unranked",
+    "products": [
+      [
+        "CC(Cl)C1CCCCC1"
+      ],
+      [
+        "ClCCC1CCCCC1"
+      ]
+    ],
+    "favored": []
+  },
+  "3-2a": {
+    "status": "unranked",
+    "products": [
+      [
+        "CC[C@@H]1C[C@H]1C"
+      ],
+      [
+        "CC[C@H]1C[C@@H]1C"
+      ]
+    ],
+    "favored": []
+  },
+  "3-2b": {
+    "status": "no prediction",
+    "products": [],
+    "favored": []
+  },
+  "3-2c": {
+    "status": "no prediction",
+    "products": [],
+    "favored": []
+  },
+  "3-2d": {
+    "status": "ranked",
+    "products": [
+      [
+        "C=CC1CCCCC1"
+      ]
+    ],
+    "favored": [
+      [
+        "C=CC1CCCCC1"
+      ]
+    ]
+  },
+  "3-2e": {
+    "status": "no profile",
+    "products": [],
+    "favored": []
+  },
+  "3-5a": {
+    "status": "no profile",
+    "products": [],
+    "favored": []
+  },
+  "3-5c": {
+    "status": "ranked",
+    "products": [
+      [
+        "CC(F)=Cc1ccccc1"
+      ]
+    ],
+    "favored": [
+      [
+        "CC(F)=Cc1ccccc1"
+      ]
+    ]
+  }
+}

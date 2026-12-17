@@ -75,6 +75,7 @@ def _group_editor(w, field, select, button, line, check, review):
     water = check("Flag water in this solvent")
     water.disabled = True
     gap = field(w.BoundedFloatText, "Max line gap (ppm)", min=.001, max=1, value=.18, step=.01)
+    frequency = field(w.BoundedFloatText, "¹H MHz (0 = unknown)", min=0, max=2000, value=0)
     read = check("Read printed integrals", True)
     propose = button("Suggest groups", "object-group")
     apply = button("Use selected groups", "check")
@@ -84,7 +85,7 @@ def _group_editor(w, field, select, button, line, check, review):
     panel = w.VBox([
         w.HTML("<b>Optional · Group ¹H lines</b> · Use the original detections. "
                "Check solvent overlaps and apparent splitting before replacing the draft."),
-        line(solvent, water), line(gap, read, propose), note, rows,
+        line(solvent, water, frequency), line(gap, read, propose), note, rows,
         line(scale, apply, raw),
         w.HTML("Areas are relative. Enter a known reference area per H to suggest whole counts "
                "within 0.2 H. Replace remaining ? counts in Reviewed peaks before solving.")])
@@ -122,7 +123,8 @@ def _group_editor(w, field, select, button, line, check, review):
                 except (ImportError, ValueError, RuntimeError, OSError) as exc:
                     message = f"Printed integrals unavailable: {exc}. "
             groups = _groups(table, solvent="" if solvent.index == 0 else solvent.value,
-                             water=water.value, brackets=brackets, max_gap=gap.value)
+                             water=water.value, brackets=brackets, max_gap=gap.value,
+                             frequency=frequency.value)
             if not 1 <= len(groups) <= 100:
                 raise ValueError("Retain 1–100 groups. Adjust the crop or prominence.")
             widgets = []
@@ -131,7 +133,9 @@ def _group_editor(w, field, select, button, line, check, review):
                 choices.append((include, group))
                 area = "—" if group["area"] is None else f"{group['area']:g}"
                 peaks = ", ".join(f"{p:.4f}" for p in group["lines"])
-                widgets.append(line(include, w.HTML(f"Area: {area} · Lines: {peaks} · "
+                j = ", ".join(f"{value:.2f}" for value in group["couplings"])
+                spacing = f"Apparent J ≈ {j} Hz · " if j else ""
+                widgets.append(line(include, w.HTML(f"{spacing}Area: {area} · Lines: {peaks} · "
                                                     + escape(group["flags"]))))
             rows.children = tuple(widgets)
             apply.disabled = False
@@ -169,13 +173,36 @@ def _group_editor(w, field, select, button, line, check, review):
         clear()
 
     solvent.observe(solvent_changed, "value")
-    for item in (water, read, gap):
+    for item in (water, read, gap, frequency):
         item.observe(clear, "value")
     propose.on_click(suggest)
     apply.on_click(use_groups)
     raw.on_click(restore)
     reset()
     return panel, reset
+
+
+def _nmr_ticks(text, edges, left, right):
+    """Validate interior anchors against the two user-supplied endpoint pairs."""
+    if not text.strip():
+        return None
+    points = [(edges[0], left)]
+    for row in text.replace(";", "\n").splitlines():
+        if not row.strip():
+            continue
+        try:
+            pixel, ppm = map(float, row.replace(",", " ").split())
+        except ValueError:
+            raise ValueError("Enter one pixel and ppm pair per line, for example 250 160.") from None
+        points.append((pixel, ppm))
+    points.append((edges[1], right))
+    if (len(points) < 3 or len(points) > 202
+            or not all(math.isfinite(v) for pair in points for v in pair)
+            or any(x >= u or (q - p) * (right - left) <= 0
+                   for (x, p), (u, q) in zip(points, points[1:]))):
+        raise ValueError("Use 1–200 interior ticks in increasing pixel order, with ppm running "
+                         "strictly from the left value toward the right.")
+    return points
 
 
 def _image_lab(w, field, select, button, line, check, transfer):
@@ -199,14 +226,25 @@ def _image_lab(w, field, select, button, line, check, transfer):
     extract = button("Extract peaks", "search", True)
     extract.disabled = True
     auto = button("Read horizontal axis", "arrows-h")
+    split = check("Read split IR scale (cm⁻¹)")
     extend = check("Keep my horizontal crop (extrapolate beyond outer ticks)")
     auto.disabled = True
     axis_note = w.HTML()
+    inner = field(w.Textarea, "Interior ticks", rows=3, continuous_update=False)
+    assist = button("Find intermediate ticks", "arrows-h")
+    assist.disabled = True
+    tick_preview = w.HTML()
+    anchors = w.VBox([w.HTML("For a warped NMR scan, set both endpoints first. Enter interior "
+                             "<b>pixel ppm</b> pairs from left to right, one per line. "
+                             "Use page pixels. Clear the field for a straight axis."),
+                      line(inner, assist), tick_preview])
     ticks = None
 
     def forget_ticks(*_):
         nonlocal ticks
         ticks = None
+        inner.value = ""
+        tick_preview.value = ""
         axis_note.value = ""
     review = field(w.Textarea, "Reviewed peaks", rows=7)
     groups, reset_groups = _group_editor(w, field, select, button, line, check, review)
@@ -247,6 +285,34 @@ def _image_lab(w, field, select, button, line, check, transfer):
         invalidate()
         if image is not None:
             preview.value = _preview(image, box())
+            mark_ticks()
+
+    def mark_ticks(*_):
+        tick_preview.value = ""
+        if image is None or not inner.value.strip():
+            return
+        try:
+            points = _nmr_ticks(inner.value, horizontal.value, left.value, right.value)
+        except ValueError as exc:
+            tick_preview.value = escape(str(exc))
+            return
+        a, _, b, bottom = box()
+        strip = image.crop((a, max(0, bottom - 14), b + 1, min(image.height, bottom + 90)))
+        pen = ImageDraw.Draw(strip)
+        for x, _ in points:
+            pen.line((round(x - a), 0, round(x - a), 12), fill="#ca1861", width=2)
+        tick_preview.value = _preview(strip)
+
+    def find_ticks(_):
+        if image is None:
+            return
+        try:
+            from ._tick_assist import _assist
+            points = _assist(image, box(), left.value, right.value)
+            inner.value = "\n".join(f"{x:g} {p:g}" for x, p in points[1:-1])
+            axis_note.value = "Check the estimated tick positions and ppm against the printed scale."
+        except ValueError as exc:
+            axis_note.value = escape(str(exc)) + " Existing calibration retained."
 
     def clear_file(*_):
         nonlocal image
@@ -254,6 +320,7 @@ def _image_lab(w, field, select, button, line, check, transfer):
         preview.value = ""
         extract.disabled = True
         auto.disabled = True
+        assist.disabled = True
         forget_ticks()
         invalidate()
 
@@ -265,7 +332,10 @@ def _image_lab(w, field, select, button, line, check, transfer):
         down.value = kind.value == "IR"
         scan.value = False
         scan.layout.display = "" if kind.value == "IR" else "none"
+        anchors.layout.display = "" if kind.value in ("1H", "13C") else "none"
         unit.layout.display = scan.layout.display
+        split.layout.display = scan.layout.display
+        split.value = False
         unit.index = 0
         contrast.value = 0
         keep.layout.display = "none" if kind.value == "EI" else ""
@@ -304,6 +374,7 @@ def _image_lab(w, field, select, button, line, check, transfer):
                             f"Page/image size: {image.width} × {image.height} pixels. Check the axis values.")
             extract.disabled = False
             auto.disabled = False
+            assist.disabled = False
         except Exception as exc:
             status.value = escape(str(exc))
 
@@ -315,7 +386,13 @@ def _image_lab(w, field, select, button, line, check, transfer):
         axis_note.value = "Reading tick labels…"
         try:
             from ._axis_reader import _axis
-            result = _axis(image, kind.value)
+            if split.value:
+                from ._split_axis import _split_axis
+                if unit.index or extend.value:
+                    raise ValueError("Use cm⁻¹ and turn off crop extrapolation for a split scale.")
+                result = _split_axis(image)
+            else:
+                result = _axis(image, kind.value)
             if extend.value:
                 from ._axis_reader import _crop_axis
                 result = _crop_axis(result, horizontal.value)
@@ -324,9 +401,11 @@ def _image_lab(w, field, select, button, line, check, transfer):
             if ticks != result.get("ticks"):
                 invalidate()
             ticks = result.get("ticks")
+            if kind.value in ("1H", "13C"):
+                inner.value = "\n".join(f"{x:g} {p:g}" for x, p in (ticks or ())[1:-1])
             axis_note.value = escape(result["note"]) + " Verify both edges and adjust the vertical crop."
         except Exception as exc:
-            axis_note.value = "Set the two axis values manually. " + escape(str(exc))
+            axis_note.value = escape(str(exc)) + " For manual calibration, crop to a single linear region."
         finally:
             auto.disabled = False
 
@@ -335,9 +414,13 @@ def _image_lab(w, field, select, button, line, check, transfer):
         invalidate()
         try:
             from ._spectrum_image import _digitize
+            if split.value and (not ticks or unit.index):
+                raise ValueError("Read the split axis in cm⁻¹ again after changing horizontal calibration.")
+            mapping = (_nmr_ticks(inner.value, horizontal.value, left.value, right.value)
+                       if kind.value in ("1H", "13C") else ticks)
             table, marked, warnings = _digitize(image, box=box(), x_left=left.value,
                                                  x_right=right.value, downward=down.value,
-                                                 prominence=threshold.value, scan=scan.value, ticks=ticks,
+                                                  prominence=threshold.value, scan=scan.value, ticks=mapping,
                                                  wavelength=unit.value if unit.index else None,
                                                  contrast=contrast.value or None)
             if kind.value == "IR" and not table.position.between(400, 4000).all():
@@ -364,6 +447,11 @@ def _image_lab(w, field, select, button, line, check, transfer):
         except ValueError as exc:
             status.value = escape(str(exc))
 
+    def open_image(file):
+        page.value = 1
+        upload.value = (file,)
+        preview_file(load)
+
     upload.observe(clear_file, "value")
     page.observe(clear_file, "value")
     kind.observe(change_kind, "value")
@@ -371,26 +459,31 @@ def _image_lab(w, field, select, button, line, check, transfer):
         control.observe(crop, "value")
     for control in (left, right, threshold, down, scan, unit, contrast):
         control.observe(invalidate, "value")
-    for control in (left, right, horizontal):
+    split.observe(invalidate, "value")
+    for control in (left, right, horizontal, split, unit):
         control.observe(forget_ticks, "value")
     review.observe(edit, "value")
     for control in (demo, load):
         control.on_click(preview_file)
     extract.on_click(run)
     auto.on_click(calibrate)
+    assist.on_click(find_ticks)
+    inner.observe(invalidate, "value")
+    inner.observe(mark_ticks, "value")
     for control in (use, compare):
         control.on_click(send)
     change_kind()
-    return w.VBox([
+    panel = w.VBox([
         w.HTML("<b>1 · Select one spectrum</b> · PNG, JPEG or PDF. Files are processed in the notebook kernel."),
         line(upload, page, load, demo), line(kind, unit, down, scan),
         w.HTML("<b>2 · Calibrate</b> · Match the pink edges to two labelled ticks. "
-               "Exclude text, axes and other panels. Use a linear scale only. "
+               "Exclude text, axes and other panels. Use a linear scale unless reading a split IR axis. "
                "Changing calibration clears the draft below."),
-        line(auto, extend), axis_note, line(horizontal, vertical), preview, line(left, right),
-        line(threshold, contrast, extract), status, annotated,
+        line(auto, split, extend), axis_note, line(horizontal, vertical), preview, line(left, right),
+        anchors, line(threshold, contrast, extract), status, annotated,
         w.HTML("<b>3 · Review</b> · Correct, add or delete positions. The image shows the original detections."),
         groups, advice, line(review, links), keep,
         w.HTML("Send to unknowns starts a blank investigation unless you keep other evidence. "
                "Replacing NMR clears dependent cross-peaks. Overlay keeps its current molecule."),
         line(use, compare)])
+    return panel, open_image

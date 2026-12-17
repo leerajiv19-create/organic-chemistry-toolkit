@@ -1,0 +1,180 @@
+{
+  "source": "aa8bb543d29b48c2d540487e789c3df8784b83d84d38a3fc8a760a6228560d1a",
+  "runner": "cad866e30b1fa9f9553c086f161bcf593eeac92a406c22833d72a5b9220b2ce0",
+  "exams": [
+    {
+      "paper": "51ZTF14ex1",
+      "sha256": "e6fdf9376f7de373b9400d8f79f98f0b7dbf70b41f20051b86955a462ea622c3",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page"
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 resonance"
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 acidity"
+        },
+        {
+          "page": 4,
+          "rows": [],
+          "topics": "Page 4 \u00b7 hybridization, conformation"
+        },
+        {
+          "page": 5,
+          "rows": [],
+          "topics": "Page 5 \u00b7 naming"
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 inspect page"
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 products"
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF14ex2",
+      "sha256": "35bc167eb7bfa7d866969736147b83f2a86464d6294018b38a2a1dab91e1e328",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page"
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 conformation"
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 synthesis"
+        },
+        {
+          "page": 4,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "CC1=CCCC1",
+              "reagent": "",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [],
+              "favored": [],
+              "displayed": [],
+              "status": "review"
+            }
+          ],
+          "topics": "Page 4 \u00b7 products"
+        },
+        {
+          "page": 5,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C=C1CCC2CCCCC2C1",
+              "reagent": "",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [],
+              "favored": [],
+              "displayed": [],
+              "status": "review"
+            },
+            {
+              "row": 2,
+              "fill": "CC1=C(C)CCCC1",
+              "reagent": "",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [],
+              "favored": [],
+              "displayed": [],
+              "status": "review"
+            }
+          ],
+          "topics": "Page 5 \u00b7 inspect page"
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 mechanism, synthesis, products"
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 inspect page"
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF14ex3",
+      "sha256": "86662c8454a938e34d3b50d3be00d8cc7ae82f64701ef98983d83e892fb1de95",
+      "pages": [
+        {
+          "page": 1,
+          "rows": [],
+          "topics": "Page 1 \u00b7 inspect page"
+        },
+        {
+          "page": 2,
+          "rows": [],
+          "topics": "Page 2 \u00b7 inspect page"
+        },
+        {
+          "page": 3,
+          "rows": [],
+          "topics": "Page 3 \u00b7 acidity"
+        },
+        {
+          "page": 4,
+          "rows": [],
+          "topics": "Page 4 \u00b7 synthesis, products"
+        },
+        {
+          "page": 5,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "",
+              "reagent": "",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [],
+              "favored": [],
+              "displayed": [],
+              "status": "review"
+            }
+          ],
+          "topics": "Page 5 \u00b7 synthesis"
+        },
+        {
+          "page": 6,
+          "rows": [],
+          "topics": "Page 6 \u00b7 mechanism, synthesis"
+        },
+        {
+          "page": 7,
+          "rows": [],
+          "topics": "Page 7 \u00b7 inspect page"
+        }
+      ]
+    }
+  ]
+}

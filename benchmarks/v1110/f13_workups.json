@@ -1,0 +1,367 @@
+{
+  "source": "4a7c0c9b20a40d73d6d8cde3282460ed80df5d0263afad3a0b46d201c58a70a0",
+  "runner": "3052fb286e69f827c9935a9389a3777b2a5159453f3d9c375c9cd42ecaa26010",
+  "exams": [
+    {
+      "paper": "51ZTF13ex1",
+      "sha256": "7d3847d7686afb0acfd834985f15c4467decbe1cb359506542897a798b92565c",
+      "pages": [
+        {
+          "page": 1,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "rows": []
+        },
+        {
+          "page": 4,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF13ex2",
+      "sha256": "88a20d9a5cf794bdeec7996c59db1232d64d5aa9ac3c84685ab8c38f463a1d02",
+      "pages": [
+        {
+          "page": 1,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "rows": []
+        },
+        {
+          "page": 4,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C=C1CCCCC1",
+              "reagent": "Cl2",
+              "solvent": "water",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "OC1(CCl)CCCCC1"
+                ],
+                [
+                  "OCC1(Cl)CCCCC1"
+                ]
+              ],
+              "favored": [
+                [
+                  "OC1(CCl)CCCCC1"
+                ]
+              ],
+              "displayed": [
+                [
+                  "OC1(CCl)CCCCC1"
+                ],
+                [
+                  "OCC1(Cl)CCCCC1"
+                ]
+              ],
+              "status": "ranked",
+              "formula": ""
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C1=C[C@H]2CCCC[C@@H]2CC1",
+              "reagent": "O3/H2O2",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "O=C(O)CC[C@H]1CCCC[C@@H]1C(=O)O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "O=C(O)CC[C@H]1CCCC[C@@H]1C(=O)O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "CC1=CCCCC1",
+              "reagent": "BD3",
+              "solvent": "THF",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "[2H][C@@]1(C)CCCC[C@H]1O"
+                ],
+                [
+                  "[2H][C@]1(C)CCCC[C@@H]1O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "[2H][C@@]1(C)CCCC[C@H]1O"
+                ],
+                [
+                  "[2H][C@]1(C)CCCC[C@@H]1O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "C=CC(C)(C)C",
+              "reagent": "H2O/H+",
+              "solvent": "water",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CC(C)C(C)(C)O"
+                ],
+                [
+                  "CC(O)C(C)(C)C"
+                ],
+                [
+                  "CC(C)(C)CCO"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC(C)C(C)(C)O"
+                ]
+              ],
+              "displayed": [
+                [
+                  "CC(C)C(C)(C)O"
+                ],
+                [
+                  "CC(O)C(C)(C)C"
+                ],
+                [
+                  "CC(C)(C)CCO"
+                ]
+              ],
+              "status": "ranked",
+              "formula": ""
+            }
+          ]
+        },
+        {
+          "page": 6,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "C[C@H]1C=C[C@H](C)C1",
+              "reagent": "Br2",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "C[C@@H]1C[C@@H](C)[C@@H](Br)[C@@H]1Br"
+                ],
+                [
+                  "C[C@@H]1C[C@@H](C)[C@H](Br)[C@H]1Br"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "C[C@@H]1C[C@@H](C)[C@@H](Br)[C@@H]1Br"
+                ],
+                [
+                  "C[C@@H]1C[C@@H](C)[C@H](Br)[C@H]1Br"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "C/C=C\\C",
+              "reagent": "Hg(OAc)2 then NaBH4",
+              "solvent": "THF",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CC[C@@H](C)O"
+                ],
+                [
+                  "CC[C@H](C)O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CC[C@@H](C)O"
+                ],
+                [
+                  "CC[C@H](C)O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51ZTF13ex3",
+      "sha256": "435814a3ac8a5bea16fbcae6dd777c7337faf1ab4e29c97aaee2db9dd72b7e56",
+      "pages": [
+        {
+          "page": 1,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "CC(C)CC[Mg]Br",
+              "reagent": "D2O",
+              "solvent": "",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "[2H]CCC(C)C"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "[2H]CCC(C)C"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "rows": [
+            {
+              "row": 1,
+              "fill": "CC(C)CCCO",
+              "reagent": "MsCl/base",
+              "solvent": "pyridine",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "CC(C)CCCOS(C)(=O)=O"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "CC(C)CCCOS(C)(=O)=O"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 2,
+              "fill": "C=CC1CCCC1",
+              "reagent": "BH3",
+              "solvent": "THF",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "OCCC1CCCC1"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "OCCC1CCCC1"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            },
+            {
+              "row": 3,
+              "fill": "C=CC1CCCC1",
+              "reagent": "BH3 then PCC",
+              "solvent": "THF",
+              "partner": "",
+              "major": false,
+              "products": [
+                [
+                  "O=CCC1CCCC1"
+                ]
+              ],
+              "favored": [],
+              "displayed": [
+                [
+                  "O=CCC1CCCC1"
+                ]
+              ],
+              "status": "unranked",
+              "formula": ""
+            }
+          ]
+        },
+        {
+          "page": 5,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

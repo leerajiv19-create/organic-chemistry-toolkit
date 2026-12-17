@@ -1,0 +1,16 @@
+panel,case,major_requested,correct_fill,wrong_fill,included,full_exact,ranked,favored_exact,picker_exact,displayed
+f15,1-5a,1,1,0,1,0,1,1,1,CC1(Br)CCCC1
+f15,2-2a,1,1,0,1,0,1,1,1,CC[C@@H](Br)[C@](C)(CC)OC;CC[C@H](Br)[C@@](C)(CC)OC
+f15,2-2b,1,1,0,1,1,0,0,1,CC1C[C@@H](Br)[C@H](Br)C1;CC1C[C@H](Br)[C@@H](Br)C1
+f15,2-2c,1,1,0,1,0,0,0,0,CC(Br)C(C)(C)C;CC(C)(C)CCBr;CC(C)C(C)(C)Br
+f15,2-2d,1,1,0,1,1,0,0,1,C[C@@H]1C[C@H](C)[C@@H](C)C[C@@H]1C
+f15,2-2e,1,1,0,1,1,0,0,1,C[C@@H]1CCCC[C@@H]1Br;C[C@@H]1CCCC[C@H]1Br;C[C@H]1CCCC[C@@H]1Br;C[C@H]1CCCC[C@H]1Br
+f15,2-4b,1,1,0,1,0,1,1,1,C[C@H]1CC(CBr)C[C@H](C)C1
+f15,2-5a,1,1,0,1,0,1,1,1,CCC1(Cl)CCCCC1
+f15,3-2a,1,1,0,1,1,0,0,1,CC[C@@H]1C[C@H]1C;CC[C@H]1C[C@@H]1C
+f15,3-2b,1,1,0,1,1,1,1,1,CC(C)(CBr)CCCC#N
+f15,3-2c,1,1,0,1,0,1,1,1,C[C@@H]1CCCC2=C1CCCC2
+f15,3-2d,1,1,0,1,1,1,1,1,C=CC1CCCCC1
+f15,3-2e,1,1,0,1,1,0,0,1,Cc1ccccc1
+f15,3-5a,1,1,0,1,1,1,1,1,CC[C@H](C)[NH+](C)C
+f15,3-5c,1,1,0,1,1,1,1,1,C/C(F)=C\c1ccccc1

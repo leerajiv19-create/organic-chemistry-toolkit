@@ -1,0 +1,15 @@
+case,detected,conditions,correct_fill,wrong_fill,correct_preview,auto_connectivity,auto_included,auto_exact,review_connectivity,review_included,review_exact,supplied_connectivity,supplied_included,supplied_exact,supplied_favored,supplied_products
+1a,1,1,1,0,1,1,1,0,1,1,0,1,1,0,1,CC1(Br)CCCCC1;CC1CCCCC1Br
+1b,1,1,1,0,1,1,1,0,1,1,0,1,1,0,0,CC(C)C(C)Cl;CC(C)CCCl;CCC(C)(C)Cl
+1c,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,CC1CCCCC1
+1d,1,1,1,0,1,1,1,0,1,1,0,1,1,0,1,CCC(C)C(O)(CC)CC;CCC(CC)(CC)C(C)O;CCC(CC)(CC)CCO
+2a,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,CC[C@@H](Br)[C@@H](Br)CC
+2b,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,CC[C@@H](Br)[C@@H](C)Br;CC[C@H](Br)[C@H](C)Br
+2c,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,CC[C@@H](C)[C@H](C)CC;CC[C@H](C)[C@@H](C)CC
+2d,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,BrC1[C@H](Br)CC[C@H]1Br;Br[C@H]1[C@H](Br)CC[C@@H]1Br
+2e,1,1,1,0,1,1,1,1,1,1,1,1,1,0,0,BrC[C@@H]1CCCO1;BrC[C@H]1CCCO1;OCCC[C@@H](Br)CBr;OCCC[C@H](Br)CBr
+3a,1,1,1,0,1,0,0,0,0,0,0,0,0,0,0,CCC[C@H](C)N=[N+]=[N-]
+3b,1,1,1,0,1,1,1,1,1,1,1,1,1,1,0,C1CC[C@@H]2SCC[C@H]2C1
+3c,1,1,1,0,1,1,1,0,1,1,0,1,1,0,1,C[C@]12CCCC[C@@H]1CC[C@@H]1C[C@@H]12;C[C@]12CCCC[C@@H]1CC[C@H]1C[C@H]12
+3d,1,1,1,0,1,1,1,1,1,1,1,1,1,1,1,C[C@H]1C=CCCC1
+3e,1,1,0,0,1,0,0,0,1,1,1,1,1,1,0,C1=C[C@H]2CC[C@@H]1C2

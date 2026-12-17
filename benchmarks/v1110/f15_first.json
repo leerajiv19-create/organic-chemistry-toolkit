@@ -1,0 +1,400 @@
+{
+  "source": "e67c9a13f84dd123c8243fa676af6a8d09d158644043fb136617a8571f2501ea",
+  "runner": "2521a2bb79b91b280213ea067ce107b1deeba02d5db4500909d6a27c7c964f13",
+  "exams": [
+    {
+      "paper": "51DWF15ex1",
+      "sha256": "3d94c8fa4e99d880795ed65e16842cd5f3e5f0423221969719a4df8934552f36",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "6596416a0730b193a62d0fb97c41d4780e9d8fb78793b322b0057f860b37d02c",
+              "formula": "",
+              "readings": [
+                "CC1=CCCC1",
+                "CC1=CCCC1"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr",
+                "",
+                ""
+              ],
+              "fill": "CC1=CCCC1",
+              "products": [
+                [
+                  "CC1(Br)CCCC1"
+                ],
+                [
+                  "CC1CCCC1Br"
+                ]
+              ],
+              "favored": [
+                [
+                  "CC1(Br)CCCC1"
+                ]
+              ],
+              "errors": [],
+              "status": "ranked"
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51DWF15ex2",
+      "sha256": "82209dbc798263d13376edfa197012c9a6be495377de0eaea0b524eab0771583",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": true,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "d39ebd6b01af189ff499ae37e920600813c1bae843ea6222977ac4028aa76f3f",
+              "formula": "",
+              "readings": [
+                "CC/C=C(\\C)CC",
+                "CC/C=C(\\C)CC"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "CC/C=C(\\C)CC",
+              "products": [],
+              "favored": [],
+              "errors": []
+            },
+            {
+              "row": 2,
+              "crop": "3f2ba1f6c72cd8e54940203bf5df3e6ec46cece30578e3b40789ce657619fb05",
+              "formula": "",
+              "readings": [
+                "CC1CC=CC1",
+                "CC1CC=CC1"
+              ],
+              "pair": [],
+              "profile": [
+                "Br2",
+                "CH2Cl2",
+                ""
+              ],
+              "fill": "CC1CC=CC1",
+              "products": [
+                [
+                  "CC1C[C@@H](Br)[C@H](Br)C1"
+                ],
+                [
+                  "CC1C[C@H](Br)[C@@H](Br)C1"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 3,
+              "crop": "a630a7b2452715ed3d1c762ae7c920da765d1f34376872786f9369853fb0e2bb",
+              "formula": "",
+              "readings": [
+                "C=CC(C)(C)C",
+                "C=CC(C)(C)C"
+              ],
+              "pair": [],
+              "profile": [
+                "HBr",
+                "",
+                ""
+              ],
+              "fill": "C=CC(C)(C)C",
+              "products": [
+                [
+                  "CC(Br)C(C)(C)C"
+                ],
+                [
+                  "CC(C)C(C)(C)Br"
+                ],
+                [
+                  "CC(C)(C)CCBr"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 4,
+              "crop": "af3d671d55669062ef23ac1b7f6cd14e158b619753e065f21f413bca6615d9ef",
+              "formula": "",
+              "readings": [
+                "CC1=C(C)C[C@H](C)[C@@H](C)C1",
+                "CC1=C(C)C[C@H](C)[C@@H](C)C1"
+              ],
+              "pair": [],
+              "profile": [
+                "H2/Pd-C",
+                "",
+                ""
+              ],
+              "fill": "CC1=C(C)C[C@H](C)[C@@H](C)C1",
+              "products": [
+                [
+                  "C[C@@H]1C[C@H](C)[C@@H](C)C[C@@H]1C"
+                ]
+              ],
+              "favored": [],
+              "errors": [],
+              "status": "unranked"
+            },
+            {
+              "row": 5,
+              "crop": "c40bc8680b0ec4939eeac03bb60a3a59aa4b38da082c22ec99a325b1e93eb31b",
+              "formula": "",
+              "readings": [
+                "CC1=CCCCC1",
+                "CC1=CCCCC1"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "CC1=CCCCC1",
+              "products": [],
+              "favored": [],
+              "errors": []
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "804a9cda5eebae731421daacba302f5ab942906c7b7bbc3f994af53881410031",
+              "formula": "",
+              "readings": [
+                "C=C1C[C@H](C)C[C@@H](C)C1",
+                "C=C1CCC[C@@H](C)C1"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "",
+              "products": [],
+              "favored": [],
+              "errors": []
+            }
+          ]
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "7e3c370be7a72233471ab09332bc55a76655373e0ae4b5edd804ac1e31a43888",
+              "formula": "",
+              "readings": [
+                "C=CC1CCCCC1",
+                "C=CC1CCCCC1"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "C=CC1CCCCC1",
+              "products": [],
+              "favored": [],
+              "errors": []
+            }
+          ]
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": []
+        }
+      ]
+    },
+    {
+      "paper": "51DWF15ex3",
+      "sha256": "7b421dea258676f114a2720facf3a4ddb701f17f42a43aeb1f5ad50a23de6b79",
+      "pages": [
+        {
+          "page": 1,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 2,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 3,
+          "major": true,
+          "rows": [
+            {
+              "row": 1,
+              "crop": "735687c9c0d87bcbe5e09cfef507168d2de6da32db92153879e3d16ddf4c8259",
+              "formula": "",
+              "readings": [
+                "C/C=C/CC",
+                "C/C=C/CC"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "C/C=C/CC",
+              "products": [],
+              "favored": [],
+              "errors": []
+            },
+            {
+              "row": 2,
+              "crop": "887cb0f318424ae2cc6b7a13b95ecdc3f3a4f9a1fefa361c753b9425761a6890",
+              "formula": "",
+              "readings": [
+                "CCC(C)(C)CCCBr",
+                "CC(C)(CBr)CCCBr"
+              ],
+              "pair": [],
+              "profile": [
+                "NaCN",
+                "DMF",
+                ""
+              ],
+              "fill": "",
+              "products": [],
+              "favored": [],
+              "errors": []
+            },
+            {
+              "row": 3,
+              "crop": "2f981f0955ad3acf427f0f580c3499bde9048969ebb2c472d79639e6a919ed28",
+              "formula": "",
+              "readings": [
+                "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br",
+                "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "C[C@@H]1CCC[C@H]2CCCC[C@@]21Br",
+              "products": [],
+              "favored": [],
+              "errors": []
+            },
+            {
+              "row": 4,
+              "crop": "80bca6a3f85cda1070c804c4185cf7930410994b0152c98f1d6fa2c23cc9754d",
+              "formula": "",
+              "readings": [
+                "BrCCC1CCCCC1",
+                "BrCCC1CCCCC1"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "BrCCC1CCCCC1",
+              "products": [],
+              "favored": [],
+              "errors": []
+            },
+            {
+              "row": 5,
+              "crop": "2153b3ee8bc6d17b1ae000d463462340f2fbce7193f84b527dcf5ccc839ee8f7",
+              "formula": "",
+              "readings": [
+                "Cc1ccc(Br)cc1",
+                "Cc1ccc(Br)cc1"
+              ],
+              "pair": [],
+              "profile": null,
+              "fill": "Cc1ccc(Br)cc1",
+              "products": [],
+              "favored": [],
+              "errors": []
+            }
+          ]
+        },
+        {
+          "page": 4,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 5,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 6,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 7,
+          "major": false,
+          "rows": []
+        },
+        {
+          "page": 8,
+          "major": false,
+          "rows": []
+        }
+      ]
+    }
+  ]
+}

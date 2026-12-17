@@ -53,6 +53,9 @@ _bridges = (
     "reductive amination", "Gilman substitution", "Gilman conjugate addition",
     "Sonogashira coupling", "Heck coupling",
     "halide to primary amine", "azide reduction", "NaBH4 ketone reduction",
+    "Cbz alcohol deprotection", "Fmoc alcohol deprotection",
+    "aryl alkyl urea formation", "aryl alkyl thiourea formation", "diaryl sulfide coupling",
+    "acetylide alkylation",
 )
 
 

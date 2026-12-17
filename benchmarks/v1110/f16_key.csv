@@ -1,0 +1,15 @@
+case,input,products
+1a,CC1=CCCCC1,CC1(Br)CCCCC1
+1b,CC(C)C=C,CC(C)(Cl)CC
+1c,CC1=CCCCC1,CC1CCCCC1
+1d,CCC(CC)(CC)C=C,CCC(O)(CC)C(C)CC
+2a,CC/C=C/CC,CC[C@H](Br)[C@H](Br)CC
+2b,CC/C=C\C,CC[C@H](Br)[C@@H](Br)C;CC[C@@H](Br)[C@H](Br)C
+2c,CC/C(C)=C(C)/CC,CC[C@H](C)[C@@H](C)CC;CC[C@@H](C)[C@H](C)CC
+2d,Br[C@H]1C=CCC1,Br[C@H]1[C@@H](Br)[C@H](Br)CC1;Br[C@H]1[C@H](Br)[C@@H](Br)CC1
+2e,C=CCCCO,BrC[C@H]1CCCO1;BrC[C@@H]1CCCO1
+3a,CCC[C@H](Br)C,CCC[C@@H](CN=[N+]=[N-])C
+3b,SCC[C@@H]1[C@H](Br)CCCC1,C1CCC[C@@H]2CCS[C@@H]12
+3c,C1CCC[C@@H]2CCC=C[C@@]12C,C1CCC[C@@H]2CC[C@H]3C[C@H]3[C@@]12C
+3d,Br[C@H]1[C@H](C)CCCC1,C1=C[C@H](C)CCC1
+3e,Br[C@H]1C[C@H]2CC[C@@H]1C2,C1=C[C@H]2CC[C@@H]1C2

@@ -1,0 +1,16 @@
+case,detected,conditions,incorrect_conditions,correct_fill,wrong_fill,correct_preview,auto_attempted,auto_connectivity,auto_included,auto_exact,auto_ranked,auto_favored,supplied_attempted,supplied_connectivity,supplied_included,supplied_exact,supplied_ranked,supplied_favored,supplied_status
+1-5a,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,ranked
+2-2a,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,ranked
+2-2b,1,1,0,1,0,1,1,1,1,1,0,0,1,1,1,1,0,0,unranked
+2-2c,1,1,0,1,0,1,1,1,1,0,0,0,1,1,1,0,0,0,unranked
+2-2d,1,1,0,1,0,1,1,1,1,1,0,0,1,1,1,1,0,0,unranked
+2-2e,1,1,0,1,0,1,1,1,1,1,0,0,1,1,1,1,0,0,unranked
+2-4b,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,ranked
+2-5a,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,ranked
+3-2a,1,1,0,1,0,1,1,1,1,1,0,0,1,1,1,1,0,0,unranked
+3-2b,1,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,ranked
+3-2c,1,1,0,1,0,1,1,1,1,0,1,1,1,1,1,0,1,1,ranked
+3-2d,1,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,ranked
+3-2e,1,1,0,1,0,1,1,1,1,1,0,0,1,1,1,1,0,0,unranked
+3-5a,1,1,0,1,0,1,1,1,1,1,1,1,1,1,1,1,1,1,ranked
+3-5c,1,1,0,0,0,1,0,0,0,0,0,0,1,1,1,1,1,1,ranked

@@ -12,7 +12,8 @@ import organic_chemistry_toolkit as kit
     ("C=CC=C", "HCl", "CC=CCCl"),
     ("C=CC=C", "HBr", "CC=CCBr"),
     ("CCC(C)(C)C=C", "H3O+", "CCC(C)(O)C(C)C"),
-    ("OCCCCC=C", "Br2", "BrCC1CCCCO1"),
+    ("OCCCCC=C", "Br2", "BrC[C@H]1CCCCO1"),
+    ("OCCCCC=C", "Br2", "BrC[C@@H]1CCCCO1"),
     ("CC(C)=CCCC1OC1(C)C", "H3O+", "CC(C)=C1CCC(O)C1(C)C"),
 ])
 def test_intro_arrow_replay(substrate, reagent, product):

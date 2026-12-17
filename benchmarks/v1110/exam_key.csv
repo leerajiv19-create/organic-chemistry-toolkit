@@ -1,0 +1,11 @@
+case,input,products
+13a,CC=C(C)C,CCC(C)(C)Cl
+13b,C1=CCCCC1,O[C@@H]1CCCC[C@H]1Cl;O[C@H]1CCCC[C@@H]1Cl
+13c,C=C(C)[C@H](C)c1ccccc1,OC[C@H](C)[C@H](C)c1ccccc1;OC[C@@H](C)[C@H](C)c1ccccc1
+13d,C=CC(C)C,CCC(C)(C)Br
+13e,CC1=CCCC1,C[C@@]1(Br)CCC[C@H]1Br;C[C@]1(Br)CCC[C@@H]1Br
+14a,O=C1CC(Br)CCC1,BrC1CCCC2(OCCO2)C1
+14b,CCCC=O,CCC/C=N/C
+14c,CCCC=O,CC/C=C/N(C)C;CC/C=C\N(C)C
+14d,C/C=C/CCC(C)=O,CCCCCC(C)=O
+14e,C[C@@H](O)CCCC=O,C[C@@H]1CCC[C@H](O)O1;C[C@@H]1CCC[C@@H](O)O1
