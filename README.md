@@ -9,9 +9,121 @@ lab calculations in Python or Jupyter. The CHMC42 dashboard groups revision tool
 by topic. Predictions are teaching models: check conditions, competing products
 and stereochemistry against experimental evidence.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/tools/RETROSYNTHESIS.md) or
-[1.11.0 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/Organic_Chemistry_Toolkit_V1.11.0_Guide.pdf).
+### New in 1.11.5: reactivity and sequences
+
+| I want to… | Where to go |
+|---|---|
+| See what a reagent might do | **Reactions → Predict** |
+| Apply a specific transformation | **Reactions → Named template**. Select **Single reaction** for one input or **Coupling** for two, then **Run template**. |
+| Draw electron movements | **Reactions → Mechanism editor** |
+| Edit a synthesis project | **Synthesis → Synthesis Studio → Scheme**. Switch between **Linear** and **Freeform**. |
+| Follow reagents and workups in order | **Synthesis → Synthesis Studio → Sequences** |
+| Check templates or worked examples | **Advanced → Validation → Run validation** |
+
+Scheme and Sequences keep their own edits when you switch between them.
+In **Draw & name**, send a starting material to **Reactions** to apply a
+template, or to **Synthesis** to plan a route.
+
+[Read the independent endpoint and arrow checks](INDEPENDENT_REVIEW.md)
+to distinguish product agreement from electron bookkeeping.
+
+In Jupyter, run `import organic_chemistry_toolkit as kit` and
+`kit.dashboard("Sequences")`. Click **Run sequence**. The three cards
+show an aldehyde, a negatively charged alkoxide, then the alcohol after
+workup. [Edit the sequence, compare branches or inspect equivalents](SEQUENCES.md).
+
+In **Reactions**, enter `CC(Br)CC` as Substrate and `[Na+].CCCC[O-]`
+as Typed reagent. Leave Partner, Solvent and temperature blank. Compare
+substitution with the two possible elimination sites. Inspect the arrow
+steps and repeat at 80 °C. Heat is a qualitative teaching heuristic.
+The open-chain model reads the O or S donor from the anion structure.
+
+```python
+import organic_chemistry_toolkit as kit
+
+report = kit.predict_reaction("CC(Br)CC", "[Na+].CCCC[O-]")
+print(report["reactivity"], report["preferred_elimination"])
+print(report["candidates"][["mechanism", "products", "rank"]])
+blocked = kit.predict_reaction("O=CCCO", "Grignard", "THF", second="C[Mg]Br")
+print(blocked["reactivity"]["blocked"])  # Free OH consumes reagent.
+```
+
+### Blind Test Studio
+
+To repeat a graded batch later, open **Review previous assessments**.
+Paste the downloaded `assessments.json` into **Saved assessments** and
+click **Recheck saved predictions**. This regrades the locked predictions,
+runs the current model separately and lists gains and losses by metric.
+**Download comparison** saves the new locks and both grades. The answer
+key is used for scoring, never as input to prediction. This is a development
+comparison, not a new blind assessment.
+
+In Jupyter, run `import organic_chemistry_toolkit as kit` and
+`kit.dashboard("Blind Test Studio")`. Try the default bromoethane question:
+
+1. Select **Grade favored set**, then **Lock prediction**. Download the JSON
+   before opening the key. Its digest detects edits against the original
+   fingerprint; it cannot establish when someone saw the answers.
+2. Enter `CCO` under **Expected groups** and select **Compare with key**.
+   Ethanol is included and favored. The candidate list also contains an
+   elimination product, so it does not equal a major-only key.
+3. **Build assessment PDF** exports this question. Download the session
+   assessments before closing. **New question** keeps reaction fields:
+   replace or clear the example conditions before locking another question.
+
+For a new problem, type SMILES or transfer drawings. Put alternative outcomes
+on separate lines. Join co-products with dots and repeat identical fragments.
+Turn off exact stereo before locking if the question leaves geometry open.
+Isotope labels still count. See the [dashboard fields](DASHBOARD_FIELDS.md).
+
+In **Retro → Compare routes**, load **Alkylate a cyclic keto ester**
+or **Fuse rings by conjugate addition**. [Trace the target carbons](REASONING.md#which-carbons-survive-the-route)
+and see why two possible alkylation sites can give different products.
+
+In Synthesis, try a [two-step route from a diester to a cyclic ketone](REASONING.md#building-and-opening-carbonyl-rings).
+Route details show which small molecules form alongside each intermediate.
+
+In Reactions, load `AgNO3` and compare the two trienes. See
+[What can compete at an allylic site?](REASONING.md#what-can-compete-at-an-allylic-site)
+for arrow replay, thermal ring closure and new ring disconnections.
+
+Compare `H2/RhCl(PPh3)3` and `H2/Pd-C (excess)` on
+`C=CCC(C)=CC`. See [Which bond does the catalyst reduce?](REASONING.md#which-bond-does-the-catalyst-reduce)
+for competing sites, protecting groups and chiral catalysts.
+
+Try `CC(=O)CCCC(C)=O` with **intramolecular aldol**.
+Compare [ring formation and elimination](REASONING.md#when-does-the-ring-lose-water)
+and work backward from the conjugated product.
+
+Try `OCC(CCl)CBr` with `NaOH` and click **Explain selected path**.
+See [What can the intermediate do next?](REASONING.md#what-can-the-intermediate-do-next)
+for ring formation, proton transfer and remote substitution.
+
+Compare `NaBH4` with `NaBH4 (excess)` on `CC(=O)CCC=O`.
+The first lists single events; the second reduces both carbonyls. Click
+**Explain selected path** to follow each transfer. The [carbonyl comparison](REASONING.md#which-carbonyl-reacts)
+separates site preference from stereochemistry. Excess `NaBH4` and `H2/Pd-C`
+cover one to four supported sites; excess `PCC` covers two to four separate
+sites on simple open chains. A net change from drawn inputs can include atoms
+from omitted reagents or workup. Check arrow replay separately.
+When substitution competes with elimination, `preferred_elimination` can
+identify a leading alkene even with no overall `favored_groups`. For example,
+try `kit.predict_reaction("CC(Cl)CC", "NaOH")["preferred_elimination"]`.
+For E2, the template and planner use anti alignment when both acyclic
+centers are specified and only one beta hydrogen is available. On a
+cyclohexane, a substituted beta carbon can lack the required trans hydrogen.
+The E1 model does not impose this E2 constraint.
+
+Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.5/examples/Retrosynthesis.ipynb),
+[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.5/tools/RETROSYNTHESIS.md) or
+[1.11.5 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.5/Organic_Chemistry_Toolkit_V1.11.5_Guide.pdf).
+
+The [Dashboard field guide](DASHBOARD_FIELDS.md) explains
+screen labels and every function parameter, including units and defaults.
+In Synthesis Studio, **Operation** is the transformation (e.g. `esterification`);
+**Partner** is the second molecule (e.g. ethanol, `CCO`, when starting with
+acetic acid). For a one-input step such as `CCBr` with `NaOH`, use `NaOH`
+as the operation and leave Partner empty.
 
 **New in 1.11.0:** [Build a worked exam answer PDF](#build-a-worked-exam-answer-pdf),
 [open a problem](#open-a-problem) or [try protected synthesis](#protected-synthesis).
@@ -49,6 +161,9 @@ in a cell. Restart the kernel after installation or updates.
 Use `[all]` for the dashboard and PySCF, `[quantum]` for PySCF and 3D visualization,
 or omit the brackets for core tools. PySCF requires a compatible platform build.
 
+**Android:** [Install with Termux and Ubuntu](#android-with-termux-and-ubuntu)
+and open JupyterLab in your phone's browser.
+
 **Windows:** If importing `rdBase` fails with **“An Application Control
 policy has blocked this file”**, see [Run JupyterLab in Ubuntu on Windows](#run-jupyterlab-in-ubuntu-on-windows).
 Already installed it? [Restart JupyterLab](#restart-jupyterlab).
@@ -57,6 +172,114 @@ If Application Control blocks only `rdFMCS.pyd`, upgrade to 1.8.1
 or later and restart the kernel. Only `common_structure` and
 `structure_difference` need that extension. They remain unavailable while
 it is blocked; the dashboard can start without it.
+
+### Android with Termux and Ubuntu
+
+This route targets **64-bit ARM Android**. It runs Ubuntu 24.04 inside
+Termux without rooting the phone. Ubuntu provides the Linux environment
+needed by RDKit. Install the Python packages **inside Ubuntu**, not in
+the original Termux shell. Use Wi-Fi and allow several GB of free space.
+These steps have not been tested on a physical Android device.
+
+**1. In Termux.** Install [Termux from F-Droid](https://f-droid.org/packages/com.termux/).
+Open it and run one line at a time. `uname -m` should print `aarch64`.
+
+```sh
+uname -m
+pkg update
+pkg upgrade
+pkg install proot-distro
+proot-distro install ubuntu:24.04
+proot-distro login ubuntu
+```
+
+The version tag selects Ubuntu 24.04; its login name is `ubuntu`.
+If the tag isn't recognized, update Termux packages and check the
+[current PRoot-Distro instructions](https://github.com/termux/proot-distro).
+If you already have Ubuntu, log in instead of installing it again.
+
+**2. Inside Ubuntu.** The prompt normally ends in `#`. Run these commands
+without `sudo`. `python3 --version` should show Python 3.12 on Ubuntu 24.04.
+
+```bash
+apt update
+apt install -y python3 python3-venv ca-certificates libxrender1 libxext6
+apt install -y libsm6 libgl1 libglib2.0-0t64 libgomp1 fonts-dejavu-core
+python3 --version
+python3 -m venv ~/chemistry
+source ~/chemistry/bin/activate
+python -m pip install --upgrade pip
+python -m pip install "organic-chemistry-toolkit[dashboard]" "jupyterlab>=4,<5"
+python -c "from rdkit import Chem; print(Chem.MolFromSmiles('CCO').GetNumAtoms())"
+```
+
+The last command should print `3`. If pip cannot find RDKit, check
+`dpkg --print-architecture` (expected `arm64`) and `which python`
+(expected a path ending in `/chemistry/bin/python`). Use the Ubuntu
+home folder for the environment, not Android shared storage.
+
+**3. Start JupyterLab in Ubuntu.** The default Ubuntu session uses a
+simulated root account, so Jupyter needs `--allow-root`. Keep it local.
+
+```bash
+mkdir -p ~/notebooks
+cd ~/notebooks
+jupyter lab --allow-root --no-browser --ip=127.0.0.1
+```
+
+Leave Termux running. Copy the full `http://127.0.0.1:…/lab?token=…`
+address into the **same phone's browser**, including the private token.
+Try landscape and **Desktop site** for more drawing space. Choose
+**Notebook → Python 3 (ipykernel)**, enter this cell and tap **Run** (▶):
+
+```python
+import organic_chemistry_toolkit as octk
+octk.dashboard()
+```
+
+**4. Save and restart.** Save the notebook. To stop, return to Termux,
+press **Ctrl+C** and confirm, then type `exit` to leave Ubuntu. Next time
+start in Termux with the first line below; the rest run inside Ubuntu.
+
+```bash
+proot-distro login ubuntu
+source ~/chemistry/bin/activate
+cd ~/notebooks
+jupyter lab --allow-root --no-browser --ip=127.0.0.1
+```
+
+Open the new token URL and rerun your notebook cells. If Android stops
+the server when you switch apps, allow Termux to run in the background.
+Download important notebooks from JupyterLab before clearing Termux data.
+
+**5. Optional: add a Chemistry shortcut.** After stopping JupyterLab
+and typing `exit` to return to **Termux** (not Ubuntu), paste this
+whole block once. It creates a launcher named `chemistry`. If you
+already use that name for another script, choose a different name.
+
+```bash
+mkdir -p ~/.shortcuts
+chmod 700 ~/.shortcuts
+cat > ~/.shortcuts/chemistry <<'EOF'
+#!/data/data/com.termux/files/usr/bin/bash
+exec proot-distro login ubuntu -- /bin/bash -c '
+  cd ~/notebooks || exit 1
+  source ~/chemistry/bin/activate || exit 1
+  exec jupyter lab --allow-root --no-browser --ip=127.0.0.1
+'
+EOF
+chmod 700 ~/.shortcuts/chemistry
+ln -s ~/.shortcuts/chemistry "$PREFIX/bin/chemistry"
+```
+
+Now type `chemistry` in Termux instead of repeating step 4. For a
+home-screen button, install [Termux:Widget from F-Droid](https://f-droid.org/packages/com.termux.widget/)
+from the **same source** as Termux. Open it once. Long-press an empty
+area of your Android home screen, choose **Widgets → Termux:Widget**
+and add the widget. Refresh its list if needed and tap **chemistry**.
+This opens the server in Termux. Open the new token URL in your browser;
+don't save an old token in a shortcut. If the server is already running,
+just reopen its browser tab.
 
 ### Run JupyterLab in Ubuntu on Windows
 
@@ -134,7 +357,7 @@ Save with **Ctrl+S** before stopping the server with **Ctrl+C** in Ubuntu.
 The published **1.10.0** wheel expects a separate local Ketcher build.
 If **Load into editor** is disabled and you see “build the local Ketcher
 editor”, reinstalling the same wheel won't supply the missing files.
-Version **1.11.0** bundles the editor and starts it when you
+Version **1.11.5** bundles the editor and starts it when you
 open **Draw & name**. Use the `[dashboard]` extra for `anywidget`.
 
 To repair 1.10.0 with the [editor bundle from this checkout](src/organic_chemistry_toolkit/ketcher.zip),
@@ -207,7 +430,7 @@ Choose **IR** or **EI** and enter bands in cm⁻¹ or peaks in m/z. Alternativel
 leave positions blank and enter a local plain JCAMP-DX file (IR `XYDATA`
 or EI `PEAK TABLE`). Check identity, phase and ionization. IR uses a 5%
 prominence threshold; EI shows possible nominal ions, not predicted abundance.
-After **Run synthesis**, select a **Product or intermediate** and click
+After **Reactions → Named template → Run template**, select a **Product or intermediate** and click
 **Predict spectra** to open Overlay with that structure.
 
 On panels with **Export HTML**, run the calculation first, then click the
@@ -294,6 +517,10 @@ has editable forms for all 189 functions. Use **Favorite** to pin the current
 tool to Home. **Settings** switches between Light and Dark. Beginner mode
 shows tips; Advanced opens **Search limits & strategy** in Retro. Both
 modes use the same chemistry and scoring.
+
+In **Quantum**, select **Hückel diagram** and click **Run**. The diagram
+appears in the results and is included in **Export HTML**. Dashboard plots
+do not require a `%matplotlib` command or a separate desktop window.
 
 1. **Reactions:** Choose a reagent, click **Load example** and then
    **Predict reaction**. Select a product to inspect competing paths.
@@ -414,7 +641,230 @@ model weighs the number of equivalent hydrogens against their reactivity.
 These scores apply to simple alkanes and do not predict experimental yields.
 See the [Chemistry Steps comparison](benchmarks/chemistry_steps/README.md).
 
+## Fischer projections beyond sugars
+
+Open **Stereo → Analysis → Fischer projection**. Draw a molecule or paste
+isomeric SMILES and click **Run**. The highlighted chain runs from top to
+bottom. Horizontal bonds point toward you; vertical bonds point away.
+For your own orientation, use **Molecules → Atom numbers**, then enter a
+list of bonded indices in **Index → fischer_projection → backbone**.
+
+```python
+import organic_chemistry_toolkit as octk
+
+octk.fischer_projection("D-Glucose")
+alanine = octk.fischer_projection("N[C@@H](C)C(=O)O", backbone=[3, 1, 2])
+print(alanine["rows"][0]["left"])  # NH2, with COOH above and CH3 below
+octk.fischer_projection("CC(O)C(=O)O")  # no configuration supplied
+```
+
+Indices start at zero. A label such as `C[5]` identifies the attachment
+atom in the companion drawing. Unspecified groups appear unordered. For
+ring interiors, mixtures or an unsupported geometry, read the explanation
+beside the structure. A single Fischer cross would be misleading there.
+
+## Synthesis Studio
+
+Open **Synthesis → Workflow → Synthesis Studio**. Under **Example collection**
+choose **General** (21 projects), **CHMB41** (12) or **CHMB42** (15), then choose a
+**Studio example**. **Run example** loads and solves it in one click.
+Use **Load example** to edit first, then **Run synthesis** to solve the
+current project. Loading an example replaces the scheme; **Undo** restores it.
+
+You can also start from a **CHMB41** or **CHMB42** course topic and click
+**Open topic in Synthesis Studio**. See the [chapter and lecture projects with worked checks](COURSE_STUDIO.md).
+
+Use [Reasoning](REASONING.md) to inspect charge and orbital evidence, explore
+[electron movements](DISCOVERY.md) from a mixture, or compare energy data.
+The predictor can now show [checked polar paths and 3D observations](REASONING.md#inside-a-reaction-prediction).
+Try a [five-step dithiane route](ROUTE_BRIDGES.md) or explore the separate
+[Suzuki ligand screen](EXPERIMENTAL_RANK.md) under Reasoning.
+Try [Approach](APPROACH.md) for 3D access, [Stereo](STEREO_ANALYSIS.md)
+for Newman projections and carbonyl faces, or [Elucidation](ELUCIDATION.md)
+to generate structures from a formula. In **Retro → Compare routes**, choose **Route
+priority** to compare step count, protection, traced stock carbon or the longest
+chain of dependent steps (**convergent**). This
+reorders the routes found within the search budget. For example:
+
+```python
+import organic_chemistry_toolkit as kit
+
+plan = kit.plan_retrosynthesis("CCC(=O)CC", ["CCC=O", "CC[Mg]Br"],
+                              stock_only=True, max_steps=2,
+                              route_priority="stock carbon", show=False)
+print(plan["routes"][["stock_carbons", "target_cuts", "mask_steps"]])
+```
+
+`target_cuts` links each known new carbon–carbon connection in the target
+to the step that made it. Missing atom mappings are not evidence that a
+bond was never formed. The two atom numbers refer to `plan["target"]`,
+counting from zero.
+
+| Try these examples | What to look for |
+| --- | --- |
+| Fill two gaps · Find the starting material · Formula clue | Missing reagents and structures, candidate starts and molecular formulas |
+| Convergent ester · One alcohol, two products | Two routes joining or one intermediate feeding two arrows |
+| Two reducing agents · Substitution or elimination | Different reagents giving the same product, or competing products from one reagent |
+| SN2 inversion · Epoxide opening | Which centre changes configuration and which one retains it |
+| Grignard addition · Nitrile chain extension | Carbon contributed by a partner or reagent |
+| Hydroboration and oxidation · Protect a carbonyl | Alcohol placement and acetal formation |
+| Beckmann rearrangement · Baeyer–Villiger migration | Ring expansion and alternative migrating groups |
+| Advanced · E/Z fork | Alkylate twice and choose different reductions for the two hex-3-ene geometries |
+| Advanced · Double Grignard | Protect an OH and follow both additions to an ester through the transient ketone |
+| Advanced · Protect and extend | Mask a ketone, form an aryl Grignard, open an epoxide and unmask |
+| Advanced · Masked aldehyde | Prepare the organometallic partner without consuming its aldehyde |
+| Advanced · Build a biaryl | Prepare the boronate before Suzuki coupling |
+| Advanced · Convergent ketone | Make the aldehyde and Grignard separately, join and oxidize in five arrows |
+
+Switch **Layout** between **Linear** and **Freeform** on the same project.
+Linear displays branches in rows. Identical M numbers refer to one shared
+structure. Freeform retains drag positions. **Save project** includes layout,
+conditions and clues. Older whiteboard JSON projects open in Freeform.
+From Draw, send a structure to **Synthesis · Studio node** to replace the
+selected molecule. For reagent profiles, expand **Conditions** in Linear or
+enter solvent and °C in Freeform. Fixed templates use their own conditions.
+
+Choose **Convergent ester → Run example**, then **Apply scheme**.
+The two branches make ethanol and acetic acid before
+they join to make ethyl acetate. Drag molecules or change X and Y. Select a
+node to enter SMILES or draw. Choose **New** or an existing arrow, set its
+inputs, product and operation, then click **Set arrow**. Use `?` for a gap
+or `formula:C2H6O` for an intermediate clue. For one unknown start, enter
+candidate SMILES separated by semicolons in **Starts**.
+Every branch must agree on the exact identity of a shared intermediate.
+**Save project** gives a JSON download for **Open project**.
+
+Select the product and click **Suggest routes to node** to search from the
+starting nodes independently of the drawn arrows. Compare steps, competing
+outcomes and cautions. **Open in Studio** replaces the scheme; **Undo**
+restores it. In **Retro**, try **Diversify final cuts** to see different
+last operations or precursor sets before repeats within the same stereo and
+inventory tier. Compare protection on and off. **Make intermediate** requires
+a structure made and consumed along the route; omit it from stock.
+
+```python
+import organic_chemistry_toolkit as octk
+
+routes = octk.plan_retrosynthesis(
+    "CCOC(C)=O", ["CCBr", "CC#N"], stock_only=True, via="CCO",
+    final_reaction="esterification", diverse_cuts=True, show=False)
+print(routes["steps"])
+result = octk.solve_spectra("C3H8O", candidates=["CCCO", "CC(C)O"],
+                            mass=60.057515, ir=[3350], ei_mz=[31])
+print(result["leaders"])
+```
+
+### Related practice
+
+- **Spectra → Compare unknowns**: try the EI alcohol example. Change 31 to
+  45 and compare the tie. Enter nominal EI fragments without isotope or
+  molecular peaks alongside NMR, DEPT, COSY, HSQC, HMBC, IR and neutral mass.
+  Formal single cleavages only break ties. An unmatched peak is inconclusive.
+- **Stereo → Stereo studio**: click **Update stereo** for anti butane,
+  then change the angle to 60°. Rotate the alanine Fischer projection by
+  180°. In Haworth and chair, switch beta D-glucose from 4C1 to 1C4:
+  the C1 OH stays up but becomes axial. Sampled conformer energies are estimates.
+- **Reactions → Mechanism editor**: for `CCBr` and `NaOH`, path 1, click
+  atom 3 then 1, then bond 1–2 and atom 2. Alternatively type `3>1; 1-2>2`.
+  **Check step**, then compare `CCO`. The editor checks indexed electron
+  pairs against a verified path, not every possible mechanism.
+- **Exams → Adaptive tutor**: start a session, click **Hint** twice for
+  progressively more help and retry a mistake. Only the first attempt counts.
+  Missed cards come before unseen cards in the next session.
+
+See the [blind assessment](benchmarks/v1120/holdout/README.md) for
+product-set, preference and stereochemical results and unsupported cases.
+
+### Linear editing in Studio
+
+Choose **Fill two gaps → Load example**. The example starts
+with bromoethane and ends with ethanal. Click **Run synthesis** to find
+ethanol at M2 and PCC at A2. **Replay arrow** shows the matching electron
+flow where available. **Apply scheme** copies only the gaps. Run again
+after editing, then **Build route PDF** and follow the download link,
+or use **Export HTML** for the selected route and visible replay.
+
+- **New scheme** starts a blank chain. Draw each molecule or type SMILES.
+  Enter a reagent or template above each arrow, and a second reactant
+  below it if required. Scroll across long routes. Insert before the
+  selected arrow; deleting an arrow removes its output node.
+- Use `?` for an unknown structure or reagent, `formula:C2H4O` for a
+  molecular formula, and semicolons between **Choices** or candidate
+  **Starts**. The search checks up to 500 predictions and shows up to ten
+  paths. Inspect the other product sets: the first match need not be favored.
+
+```python
+import organic_chemistry_toolkit as octk
+route = octk.solve_synthesis_puzzle(
+    ["CCBr", "?", "CC=O"], ["NaOH", "?"], choices=["NaBH4", "PCC"])
+print(route["answers"])
+```
+
+In **Generate mechanism**, try `Beckmann`, `Curtius` or `Baeyer-Villiger`.
+The [worked checks](benchmarks/v1120/phase1011.md) distinguish a migrating
+group's spatial retention from a change in its CIP label. For chair effects,
+compare the two faces of `O=C1CCC(C(C)(C)C)CC1` with `NaBH4`.
+
+In **Spectroscopy**, **Load path model** selects a separately fitted local
+NMR file. See [training and held-out results](benchmarks/v1120/validation.md).
+The standard rule estimates work without that file.
+
 ## Plan a synthesis from a target (1.4.0+)
+
+### Edit a route and check its reagents
+
+1. In **Retro → Compare routes**, load **Protect an aldehyde**. Open
+   **Starting material & available reagents**. The selected profiles require
+   a matching forward prediction at every step. Clear the selection to
+   search all templates. Solvents and workup supplies are assumed.
+2. Click **Compare routes**. Select **Step** and **Replay arrows**. Inspect
+   both possible protection sites. A matched pathway does not establish
+   selective isolation. A schematic guide alone is not an arrow replay.
+3. Choose an intermediate or alternative in **Structure → Edit & replan**.
+   Edit **Required start** or draw a replacement. Click **Compare routes**
+   again to search from that structure plus your stock. This replaces the
+   earlier plan; the new start is assumed available.
+4. Use **Export HTML** to save the illustrated routes and current step,
+   including its open replay. Use **Print / Save PDF** for a static copy.
+
+```python
+import organic_chemistry_toolkit as octk
+
+plan = octk.plan_retrosynthesis(
+    "CC(O)CCC=O", ["CC(=O)CCC=O"], required_start="CC(=O)CCC=O",
+    reagents=["ethylene glycol/H+", "NaBH4", "H2O/H+"], stock_only=True,
+)
+print(plan["steps"][["reaction", "conditions", "forward_product"]])
+```
+
+In Python, include `required_start` in inventory. Use names from
+`octk.reagent_reference()`. The open hydroxyaldehyde can also form a cyclic
+hemiacetal. The route does not assign its equilibrium composition.
+
+**More examples:** [halide capture and cyanocuprate opening](benchmarks/v1120/chemistry.md),
+[acetal electron flow](benchmarks/v1120/acetal.md) and
+[exam results and limitations](benchmarks/v1120/exam_panel.md).
+Try `octk.predict_h_nmr("ClC1CC1")` and `octk.predict_c_nmr("CC(C)=CC=C(C)C")`.
+Face A/B rows distinguish environments even if the estimated shifts overlap.
+The atom indices are possible sites, not a downfield assignment.
+
+For example, compare `octk.predict_h_nmr("C=CC")` with
+`octk.predict_h_nmr("C=C(C)C")`. In the first molecule, one end hydrogen
+is on the same side as the methyl group, the other is across from it.
+In the second molecule the two methyl groups are identical, so the two
+end hydrogens share one signal. Use the table to count environments;
+the plotted shift estimates can overlap.
+
+Try `octk.predict_h_nmr("C[C@H](O)CC")` for 2-butanol. The `@` specifies
+the shape at the alcohol carbon. Its neighboring CH₂ has two different
+hydrogen environments, each worth one H. The labels A and B do not tell
+you which hydrogen gives the higher shift.
+
+For `CCC1CCC1` (ethylcyclobutane), compare hydrogen and carbon tables.
+A ring carbon can have one hydrogen on the ethyl side and another on
+the opposite side. The two hydrogens can give separate signals even
+when the ring changes shape. Counts assume an ordinary achiral solvent
+and fast conformational averaging. Some more complex rings remain grouped.
 
 The dashboard shortcuts open **Plan routes**, **Predict reaction**,
 **Generate mechanism** and **Solve spectra**. Each opens an editable Index form.
@@ -488,6 +938,32 @@ plan = octk.plan_retrosynthesis(
 print(plan["status"], plan["limited"])
 print(plan["steps"][["step", "reaction", "depends_on", "check"]])
 ```
+
+### Compare reaction paths
+
+In **Reactions → Predict**, enter `CCC[C@H](C)[C@@H](O)CC` and `HCl`.
+Choose **Explain selected path**. After water leaves, a neighboring hydrogen
+can move with its bonding electrons. Compare where chloride attaches before
+and after that move. The rearranged product has two identical carbon chains,
+so its central carbon no longer has a left- and right-handed form.
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism("O=CCc1ccccc1", "MeOH/H+", show=False)
+print(flow["steps"][["step", "action", "after"]])
+```
+
+Step three shows the **hemiacetal** (one OH and one methoxy group).
+The second methanol gives the **acetal** (two methoxy groups).
+Removing water favors this direction. See [reaction examples](REASONING.md)
+for how to compare partial and complete reactions.
+
+In **Retro**, turn on **Carbon stock** when all target carbon must come
+from inventory. **Stock only** checks the starting structures, but a named
+reagent can supply carbon. For example, converting cyclopentanone to
+1-methylcyclopentanol needs an extra methyl group. Include `C[Mg]Br`
+to trace that carbon. `outside_stock` counts untraced target carbons.
 
 ### Open a problem
 
@@ -951,7 +1427,7 @@ for substrate, reagent, solvent in [
 ### Build a worked exam answer PDF
 
 Run `octk.dashboard("Problems")` and expand
-**Worked exam answers**. Try it without a PDF first:
+**Worked exam answers**. Add one question at a time:
 
 1. Choose **Problem example → Predict products**, then **Load problem example**.
    Click **Add Problem text**. Give the part a label such as `1A`.
@@ -978,24 +1454,20 @@ Repeat the same steps with these **Problem example** choices:
   and replay of each step. The search uses exact reusable stocks, strict
   stereochemistry, up to three steps and 50 nodes. A miss is inconclusive.
 
-For a real paper, choose **Exam PDF** inside this panel (up to 100 pages,
-64 MB). Set **First page** and **Last page**, then **Scan paper**. Start
-with one page on a slower computer. Later scans skip pages already read.
-For printed structures and conditions, set up the optional drawing readers
-under **Read molecular drawings**. You can also fill in the fields manually.
+For your own questions, replace the example SMILES and conditions in
+**Problem text**. To work directly on a structure, open **Draw & name**,
+paste SMILES or draw and click **Use drawing**, then choose **Send to →
+Synthesis · Starting material** and click **Send structure**.
 
-Use **Inspect original page** to compare each drawing, condition and question
-number. Text prompts and reaction rows may describe the same question.
-Use **Exclude part** for a duplicate or cover sheet. **Use Problem text**
-replaces the current inputs; **Add Problem text** adds a missed question.
+In the answer builder, **Use Problem text** replaces the selected inputs;
+**Add Problem text** adds another question. Use **Exclude part** to skip one.
 Edits clear that part's calculation and the download link. Confirm and
 solve again to update the answer.
 
-The key lists the pages scanned and marks unreviewed, excluded and failed
+The key marks unreviewed, excluded and failed
 parts. **Calculated** means the model ran. **Limited** flags gaps such as
 overlapping acidity ranges, partial mechanism replay or a major-product
-request with no supported preference. Check the original for omitted
-questions. Free-form essays and arbitrary diagrams still need manual work.
+request with no supported preference. Free-form essays and arbitrary diagrams still need manual work.
 The PDF uses part labels, inputs and generated drawings, not the source pages.
 
 ### Working through an exam
@@ -1899,7 +2371,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.11.0 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/Organic_Chemistry_Toolkit_V1.11.0_Guide.pdf)
+📖 [V1.11.5 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.5/Organic_Chemistry_Toolkit_V1.11.5_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

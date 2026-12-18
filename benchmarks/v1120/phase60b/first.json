@@ -1,0 +1,194 @@
+{
+  "F.1b": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "F.1c": [
+    {
+      "candidates": [
+        [
+          "OC(c1ccccc1)(c1ccccc1)c1ccccc1"
+        ]
+      ],
+      "favored": [],
+      "status": "unranked"
+    }
+  ],
+  "F.1d": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "F.1f": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "unsupported reagent"
+    }
+  ],
+  "F.1h": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "F.1i": [
+    {
+      "candidates": [
+        [
+          "CC(C)(C)N=C1CCCCC1"
+        ]
+      ],
+      "favored": [],
+      "status": "unranked"
+    }
+  ],
+  "F.1j": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "unsupported reagent"
+    }
+  ],
+  "III.13a": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13b": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13c": [
+    {
+      "candidates": [
+        [
+          "C=CCOCC"
+        ],
+        [
+          "C=CCOCC"
+        ]
+      ],
+      "favored": [],
+      "status": "unranked"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13d": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13e": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13f": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13g": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.13h": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    },
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "III.3": [
+    {
+      "candidates": [
+        [
+          "CC[C@@H](Br)[C@H](C)Br"
+        ],
+        [
+          "CC[C@H](Br)[C@@H](C)Br"
+        ]
+      ],
+      "favored": [],
+      "status": "unranked"
+    }
+  ],
+  "III.4": [
+    {
+      "candidates": [],
+      "favored": [],
+      "status": "no prediction"
+    }
+  ],
+  "IV.4": [
+    {
+      "candidates": [
+        [
+          "CC(C)(O)C1CCCC1"
+        ]
+      ],
+      "favored": [],
+      "status": "unranked"
+    }
+  ]
+}

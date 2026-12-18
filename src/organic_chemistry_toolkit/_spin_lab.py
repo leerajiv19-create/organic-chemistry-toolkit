@@ -6,6 +6,23 @@ from rdkit import Chem
 from ._aromatic_nmr import _transitions
 
 
+def _distinct_methylene_h(mol, i):
+    """Replace either H with D, identifying identical and mirror-related products."""
+    probe = Chem.AddHs(mol, onlyOnAtoms=[i])
+    carbon = probe.GetAtomWithIdx(i)
+    hydrogens = [a for a in carbon.GetNeighbors() if a.GetAtomicNum() == 1]
+    if len(hydrogens) != 2:
+        return False
+    hydrogens[0].SetIsotope(2)
+    carbon.SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CW)
+    first = Chem.MolToSmiles(probe)
+    carbon.InvertChirality()
+    second = Chem.MolToSmiles(probe)
+    for a in probe.GetAtoms():
+        a.InvertChirality()
+    return first not in (second, Chem.MolToSmiles(probe))
+
+
 def _diastereotopic_sites(mol):
     """Deuterium replacement test at acyclic CH₂ next to a fixed stereocenter."""
     centers = dict(Chem.FindMolChiralCenters(mol, includeUnassigned=True, useLegacyImplementation=False))
@@ -18,19 +35,7 @@ def _diastereotopic_sites(mol):
                 or not any(a.GetIdx() in centers for a in atom.GetNeighbors())):
             continue
         i = atom.GetIdx()
-        probe = Chem.AddHs(mol, onlyOnAtoms=[i])
-        carbon = probe.GetAtomWithIdx(i)
-        hydrogens = [a for a in carbon.GetNeighbors() if a.GetAtomicNum() == 1]
-        if len(hydrogens) != 2:
-            continue
-        hydrogens[0].SetIsotope(2)
-        carbon.SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CW)
-        first = Chem.MolToSmiles(probe)
-        carbon.InvertChirality()
-        second = Chem.MolToSmiles(probe)
-        for a in probe.GetAtoms():
-            a.InvertChirality()
-        if first not in (second, Chem.MolToSmiles(probe)):
+        if _distinct_methylene_h(mol, i):
             sites.append(i)
     return sites
 

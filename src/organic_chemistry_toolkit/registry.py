@@ -95,7 +95,7 @@ reaction_conditions.update(
         "aldehyde to nitrile": "Oxime formation and dehydration",
         "Cbz amine protection": "Benzyl chloroformate / base",
         "benzyl ester protection": "Benzylation of carboxylate",
-        "acetylide carbonyl addition": "Acetylide addition / protonation",
+        "acetylide carbonyl addition": "Prepare or supply the acetylide. Add an aldehyde or ketone, then protonate the alkoxide.",
         **{
             f"Grignard {s} addition": s.capitalize() + " addition, aqueous workup"
             for s in ("formaldehyde", "ethylene oxide", "acetaldehyde", "acetone")
@@ -176,6 +176,8 @@ def build_registry():
 
 
 _cases = [
+    ("CC(=O)CCCC(C)=O", "intramolecular aldol addition", ("CC1(O)CCCC(=O)C1",)),
+    ("CC(=O)CCCC(C)=O", "intramolecular aldol condensation", ("CC1=CC(=O)CCC1",)),
     ("CCBr", "halide to azide", ("CCN=[N+]=[N-]",)),
     ("CBr", "halide to methyl ether", ("COC",)),
     ("CCBr", "halide to ethyl ether", ("CCOCC",)),
@@ -216,6 +218,10 @@ def compatibility_report(name, reaction, second=None):
     for i, x in enumerate([name] if second is None else [name, second]):
         m = molecule(x)
         matches = list(m.GetSubstructMatches(rx.GetReactantTemplate(i)))
+        if n.startswith("intramolecular aldol "):
+            from ._cyclic_aldol import _sites
+            matches = [sites for sites, size, h in _sites(m)
+                       if size in (5, 6) and h > int(n.endswith("condensation"))]
         if n in ("ester hydrolysis", "amide hydrolysis"):
             ring = "lactone hydrolysis" if n.startswith("ester") else "lactam hydrolysis"
             matches.extend(

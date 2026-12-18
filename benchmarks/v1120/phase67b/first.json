@@ -1,0 +1,170 @@
+{
+  "3a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "AgCN"
+      }
+    ]
+  },
+  "3b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "CH3COOH"
+      }
+    ]
+  },
+  "3c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "HBr",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "3d": {
+    "candidates": [
+      [
+        "CC(C)C(O)C(Br)CC(C)(C)C"
+      ],
+      [
+        "CC(C)C(O)CC(Br)C(C)(C)C"
+      ],
+      [
+        "CC(C)C(Br)/C=C/C(C)(C)C"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(C)C(O)C(Br)CC(C)(C)C"
+          ],
+          [
+            "CC(C)C(O)CC(Br)C(C)(C)C"
+          ],
+          [
+            "CC(C)C(Br)/C=C/C(C)(C)C"
+          ]
+        ],
+        "favored": [],
+        "reagent": "HBr",
+        "status": "unranked"
+      }
+    ]
+  },
+  "4a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "CH3COOH"
+      }
+    ]
+  },
+  "4b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "4c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "4d": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "AgNO3"
+      }
+    ]
+  },
+  "5": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "6a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "6b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "6c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "6d": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaNH2",
+        "status": "no prediction"
+      }
+    ]
+  }
+}

@@ -6,6 +6,26 @@ from ._ester_hydrolysis import _ESTER, _saponify
 from ._exam_workups import _WORKUPS, _workup_rows
 
 def _register(add):
+    add("ketone dimethyl ketal formation",
+        "[#6:2][C:1](=O)[#6:3]>>[*:2][C:1](OC)(OC)[*:3]",
+        "Excess methanol and catalytic acid with water removal. Ketal formation is reversible.")
+    add("LiAlH4 lactone reduction",
+        "[#6:4][CX3:1](=[O:2])@[O;X2:3][CX4:5]>>([*:4][CH2:1][OH:2].[OH:3][*:5])",
+        "Dry ether, then aqueous workup. The ester opens at the acyl–oxygen bond; "
+        "further reduction of the aldehyde gives a diol.")
+    add("terminal epoxide methoxide opening",
+        "[CH2:1]1[CX4:2][O:3]1>>CO[CH2:1][C:2][OH:3]",
+        "Methoxide attacks the terminal epoxide carbon from behind; protonate the alkoxide.")
+    add("terminal epoxide Gilman opening",
+        "[CH2:1]1[CX4:2][O:3]1.[CH2,CH3:4][Cu-][C]>>[C:4][CH2:1][C:2][OH:3]",
+        "One alkyl group attacks the terminal epoxide carbon; assume aqueous workup.")
+    add("aldehyde diethyl acetal formation",
+        "[CH:1]([#6:2])=O>>[CH:1]([#6:2])(OCC)OCC",
+        "Excess ethanol and acid; reversible addition, water loss and second alcohol capture.")
+    add("nitrile catalytic hydrogenation", "[#6:1][C:2]#[N:3]>>[#6:1][CH2:2][NH2:3]",
+        "H2/Raney Ni; reduction through an imine. Further alkylation is possible.")
+    add("dichlorocarbene cyclopropanation", "[CH;r6:1]=[CH;r6:2]>>[C:1]1[C:2]C1(Cl)Cl",
+        "CHCl3, sodium tert-butoxide; syn addition of dichlorocarbene. Connectivity only.")
     add("alkoxide displacement of tosylate",
         "[CX4;H2,H3:1]OS(=O)(=O)c1[cH][cH]c([CH3])[cH][cH]1.[O-;X1:2][CX4;H2,H3:3]"
         ">>[C:1][O+0:2][C:3]",
@@ -28,6 +48,10 @@ def _register(add):
         "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1]F.[NH2;+0:2][CX4:3]"
         ">>[c:1][NH:2][C:3]",
         "Primary alkylamine, base or excess amine; ortho/para nitro activation")
+    add("nitroaryl chloride or bromide alkylamination",
+        "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1][Cl,Br].[NH2;+0:2][CX4:3]"
+        ">>[c:1][NH:2][C:3]",
+        "Primary alkylamine, base or excess amine; ortho/para nitro activation, heating may be required")
     add("carboxylate O-methylation",
         "[#6:1][C:2](=[O:3])[OH:4]>>[#6:1][C:2](=[O:3])[O:4]C",
         "CH3I, K2CO3; carboxylate attacks methyl iodide by SN2")
@@ -52,6 +76,24 @@ _CYCLIC_HCL = {"HCl (cold)", "HCl/FeCl3", "HCl (kinetic)"}
 
 
 def _profiles(add, partners):
+    add("NaOH then HCl|NaOH then H3O+|NaOH/HCl", "acyl hydrolysis",
+        "Hydroxide attacks the acyl group. Cleavage gives a carboxylate, then acid workup "
+        "gives the carboxylic acid. Cyclic substrates open without splitting into two molecules.",
+        "One ester or amide. Assumes sufficient heat and time, especially for amides. "
+        "Neutral amine convention; actual protonation depends on final pH.",
+        "O=C1CCCO1", "lactone hydrolysis", "lactam hydrolysis", "ester hydrolysis", "amide hydrolysis")
+    add("H+ (cat)|catalytic acid", "lactonization",
+        "The tethered alcohol attacks the activated acid carbonyl. Loss of water closes the ester ring.",
+        "One gamma or delta hydroxy acid only. Reversible; assumes water removal.",
+        "OCCCC(=O)O", "gamma lactonization", "delta lactonization")
+    add("H2/Raney Ni", "nitrile hydrogenation",
+        "Hydrogenation through an imine can give a primary amine.",
+        "Simple saturated mononitriles only. Secondary amines can compete.",
+        "CCC#N", "nitrile catalytic hydrogenation")
+    add("CHCl3/NaOtBu", "carbene addition",
+        "Deprotonation and chloride loss generate dichlorocarbene for concerted syn addition.",
+        "Simple cyclohexenes only; cis fusion implied, stereochemistry not encoded.",
+        "C1=CCCCC1", "dichlorocarbene cyclopropanation")
     add("alkoxide/OTs", "SN2",
         "A preformed alkoxide displaces tosylate in one step to form a Williamson ether.",
         "Use a straight-chain methyl or primary alkyl tosylate and a methyl or primary alkoxide "
@@ -124,9 +166,10 @@ def _profiles(add, partners):
         "Only saturated acyclic diacids with five- or six-membered closure.",
         "O=C(O)CCC(=O)O", "5-membered anhydride closure", "6-membered anhydride closure")
     add("alkylamine/SNAr", "nucleophilic aromatic substitution",
-        "An ortho or para nitro group stabilizes the anionic addition intermediate; fluoride leaves.",
-        "Primary alkylamine and activated aryl fluoride only. Neutral product after proton transfer.",
-        "Fc1ccc([N+](=O)[O-])cc1", "nitroaryl fluoride alkylamination")
+        "An ortho or para nitro group stabilizes the anionic addition intermediate; halide leaves.",
+        "Primary alkylamine and activated aryl F, Cl or Br. Excess amine assumed; heating may be needed.",
+        "Fc1ccc([N+](=O)[O-])cc1", "nitroaryl fluoride alkylamination",
+        "nitroaryl chloride or bromide alkylamination")
     partners["alkylamine/SNAr"] = "CCN"
     add("H2SO4/benzene", "electrophilic aromatic substitution",
         "Benzene traps the tertiary carbocation; deprotonation restores aromaticity.",
@@ -153,6 +196,22 @@ def _in_scope(key, mol, partner):
             a.GetSymbol() in elements and not a.GetFormalCharge() and not a.GetNumRadicalElectrons()
             for a in m.GetAtoms())
 
+    if key == "H2/Raney Ni":
+        return (simple(mol, {"C", "N"}) and count("N") == count("[#6]C#N") == 1
+                and all(b.GetBondType() == Chem.BondType.SINGLE or b.GetBondType() == Chem.BondType.TRIPLE
+                        and 7 in (b.GetBeginAtom().GetAtomicNum(), b.GetEndAtom().GetAtomicNum())
+                        for b in mol.GetBonds()))
+    if key == "NaOH then HCl":
+        return (simple(mol, {"C", "N", "O"}) and count("C=O") == 1
+                and count("[#6]C(=O)[O,N]") == 1 and count("[N,O]") == 2
+                and not count("C(=O)[OH]"))
+    if key == "H+ (cat)":
+        return (simple(mol, {"C", "O"}) and count("[CX4][OH]") == count("C(=O)[OH]") == 1
+                and count("[#8]") == 3 and not count("C=,#C"))
+    if key == "CHCl3/NaOtBu":
+        return (simple(mol, {"C"}) and mol.GetRingInfo().NumRings() == 1
+                and count("[CH;r6]=[CH;r6]") == 1
+                and sum(b.GetBondType() != Chem.BondType.SINGLE for b in mol.GetBonds()) == 1)
     if key == "alkoxide/OTs":
         if not simple(mol, {"C", "O", "S"}) or len(Chem.GetMolFrags(partner)) != 1:
             return False
@@ -214,6 +273,15 @@ def _in_scope(key, mol, partner):
     if key == "alkylamine/SNAr":
         return (simple(partner, {"C", "N"}) and sum(a.GetAtomicNum() == 7 for a in partner.GetAtoms()) == 1
                 and len(Chem.GetMolFrags(mol)) == 1 and not count("[CX3]=O"))
+    if key == "LDA then alkyl halide then water":
+        return (simple(mol, {"C", "O"}) and count("[#6]C(=O)[#6]") == count("[#8]") == 1
+                and count("[CX4;!H0]C(=O)") and not count("C=,#C")
+                and simple(partner, {"C", "Br", "I"})
+                and sum(a.GetAtomicNum() != 6 for a in partner.GetAtoms()) == 1
+                and partner.HasSubstructMatch(Chem.MolFromSmarts("[CH2,CH3][Br,I]"))
+                and not partner.HasSubstructMatch(Chem.MolFromSmarts("[Br,I]CC([#6])([#6])[#6]"))
+                and all(b.GetBondType() == Chem.BondType.SINGLE for b in partner.GetBonds())
+                and not any(a.GetIsotope() or a.GetAtomMapNum() for m in (mol, partner) for a in m.GetAtoms()))
     if key == "Hg(OAc)2/H2O":
         return simple(mol, {"C"}) and count("C#C") == 1 and not count("C=C")
     if key in _CYCLIC_HCL:

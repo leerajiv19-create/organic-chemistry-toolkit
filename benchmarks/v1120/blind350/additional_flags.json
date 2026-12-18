@@ -1,0 +1,18 @@
+{
+  "11-27a": "chemistry_steps/results-1.4.0.csv:67",
+  "11-28a": "chemistry_steps/results-1.4.0.csv:75",
+  "11-28b": "textbooks/baseline.csv:182",
+  "11-50a": "chemistry_steps/cases.txt:67",
+  "11-50f": "chemistry_steps/results-1.4.0.csv:2",
+  "11-54c": "chemistry_steps/cases.txt:201",
+  "14-40a": "chmb41/run.py:62",
+  "16-49a": "v1100/stock-current.csv:16",
+  "17-46c": "chmb42/run.py:160",
+  "17-50b": "chemistry_steps/cases.txt:190",
+  "17-50c": "chemistry_steps/cases.txt:201",
+  "23-58a": "phase5/challenge-baseline.csv:11",
+  "23-58d": "phase5/challenge-baseline.csv:11",
+  "8-41e": "chemistry_steps/results-1.4.0.csv:63",
+  "8-42c": "chemistry_steps/cases.txt:210",
+  "8-42d": "chemistry_steps/cases.txt:201"
+}

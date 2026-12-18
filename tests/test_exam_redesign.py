@@ -33,6 +33,30 @@ def _panel(profile, saved):
     return control, output
 
 
+def test_tutor_retry_preserves_first_attempt_and_prioritizes_review():
+    profile, saved = {}, []
+    field, output = _panel(profile, saved)
+    field("Mode").value = "Adaptive tutor"
+    field("Questions").value = 1
+    field("Start session").click()
+    field("Hint").click()
+    field("Hint").click()
+    assert "Next step:" in output()
+    field("Answer").value = "0"
+    field("Submit answer").click()
+    assert "Concept · try again" in output() and "Answer: <b>" not in output()
+    field("Answer").value = "1"
+    field("Submit answer").click()
+    field("View results").click()
+    assert "0/1 correct" in output() and "Concept: 1" in output()
+    field("Start session").click()
+    assert "methylamine" in output()
+    field("Answer").value = "1"
+    field("Submit answer").click()
+    field("View results").click()
+    assert "1/1 correct" in output() and "Concept: 1" not in output()
+
+
 def test_timed_revisit_draft_flags_and_resubmit(monkeypatch):
     monkeypatch.setattr(_exam.random, "sample", lambda cards, n: cards[:n])
     profile, saved = {}, []

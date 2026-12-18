@@ -9,7 +9,7 @@ from ._imine_flow import _chain
 
 class _Replay:
     def __init__(self, state, expose):
-        self.state = Chem.AddHs(state, onlyOnAtoms=expose)
+        self.state = Chem.AddHs(state, onlyOnAtoms=expose) if expose is not None else Chem.Mol(state)
         for atom in self.state.GetAtoms():
             atom.SetNumExplicitHs(atom.GetTotalNumHs())
             atom.SetNoImplicit(True)
@@ -34,6 +34,72 @@ class _Replay:
     def matches(self, target, extras):
         return sorted(Chem.MolToSmiles(Chem.RemoveHs(self.state)).split(".")) == sorted(
             [target, *extras])
+
+
+def _methanol_path(m, row):
+    """Methanol addition diverges at the tetrahedral intermediate."""
+    c = row.sites[1][1]
+    ester = row.template == "methyl ester formation"
+    o = next(j for i, j in m.GetSubstructMatches(Chem.MolFromSmarts("C=O")) if i == c)
+    first = m.GetNumAtoms()
+    acid = first + (2 if ester else 4)
+    reagents = Chem.MolFromSmiles("OC.[OH3+]" if ester else "OC.OC.[OH3+]")
+    leaving = row.sites[3][1] if ester else o
+    expose = [first, acid, leaving if ester else first + 2]
+    path = _Replay(Chem.CombineMols(m, reagents), expose)
+    path.proton("Protonate the carbonyl oxygen to activate the carbonyl carbon", acid, o)
+    path.step("Methanol attacks and the pi pair moves to oxygen",
+              (first, (first, c), .35), ((c, o), o, -.35))
+    path.proton("Deprotonate to form the tetrahedral intermediate" if ester else
+                "Deprotonate to form the hemiacetal intermediate", first, acid)
+    path.proton("Protonate the departing OH so it can leave as water", acid, leaving)
+    if ester:
+        path.step("Restore the carbonyl and expel water",
+                  (o, (o, c), .35), ((c, leaving), leaving, -.35))
+        path.proton("Release the methyl ester and regenerate acid", o, acid)
+    else:
+        second = first + 2
+        path.step("Water leaves as the methoxy oxygen stabilizes the oxocarbenium ion",
+                  (first, (first, c), .35), ((c, o), o, -.35))
+        path.step("A second methanol attacks the oxocarbenium carbon",
+                  (second, (second, c), .35), ((first, c), first, -.35))
+        path.proton("Release the acetal and regenerate acid", second, acid)
+    if not path.matches(row.products[0], ["O", "[OH3+]"]):
+        raise ValueError("Methanol addition did not reproduce the product, water and acid.")
+    return path.steps
+
+
+def _polycarbonyl_path(m, row):
+    """Illustrate one ordering; preserve the same atom indices through every transfer."""
+    changes = row.changes["bond_order_changes"]
+    required = set(m.GetSubstructMatches(Chem.MolFromSmarts("[CX3;!$(C-[!#6])]=O")))
+    if (not 2 <= len(required) <= 4 or len(changes) != len(required)
+            or set(changes) != {(c, o, 2, 1) for c, o in required}):
+        raise ValueError("Expected each aldehyde or ketone once, without ester reduction.")
+    offset = m.GetNumAtoms()
+    donors = Chem.MolFromSmiles(".".join(["[BH4-].O"] * len(changes)))
+    state = Chem.CombineMols(m, donors)
+    path = _Replay(state, list(range(offset, state.GetNumAtoms())))
+    for n, (carbon, oxygen, _, _) in enumerate(changes):
+        boron = offset + 2*n
+        hydrogen = path.hydrogen(boron)
+        path.step(f"Hydride attacks C[{carbon}]; the pi pair moves to O[{oxygen}]",
+                  ((boron, hydrogen), (hydrogen, carbon), 0.35),
+                  ((carbon, oxygen), oxygen, -0.35))
+        # The incoming H is the last neighbor, as in the implicit-H product graph.
+        tag = row.changes["center_tags"].get(carbon)
+        if tag:
+            path.state.GetAtomWithIdx(carbon).SetChiralTag(Chem.ChiralType.values[tag])
+    # Complete any newly defined relative ring pair after all additions.
+    # The remote tag is a reference for cis/trans, not a further transfer.
+    for i, tag in row.changes["center_tags"].items():
+        if i not in {c for c, _ in required} and tag:
+            path.state.GetAtomWithIdx(i).SetChiralTag(Chem.ChiralType.values[tag])
+    for n, (_, oxygen, _, _) in enumerate(changes):
+        path.proton(f"Protonate O[{oxygen}] at workup", offset + 2*n + 1, oxygen)
+    if not path.matches(row.products[0], ["B", "[OH-]"] * len(changes)):
+        raise ValueError("Hydride replay did not recover the complete product and workup inventory.")
+    return path.steps
 
 
 def _check(row, template, mechanism, sites):
@@ -183,6 +249,58 @@ def _cyclize(m, key, row, c, o, target):
     return path, ["O", "[OH3+]"]
 
 
+def _hydrolyze(m, row):
+    ketal = row.template == "cyclic ketal deprotection"
+    center = row.sites[2 if ketal else 1]
+    # The prediction template also matches substituted diols. Only ethylene
+    # glycol has the CH2–CH2 bridge and coproduct used in this ledger.
+    ring = Chem.MolFromSmarts("[CX4]1[OX2][CH2][CH2][OX2]1")
+    match = next((r for r in m.GetSubstructMatches(ring) if (0, r[0]) == center), None)
+    if not match:
+        raise ValueError("Requires a mapped ethylene glycol acetal.")
+    c, first, _, _, second = match
+    neighbors = [a.GetIdx() for a in m.GetAtomWithIdx(c).GetNeighbors() if a.GetAtomicNum() == 6]
+    if len(neighbors) == 2:
+        _check(row, "cyclic ketal deprotection", "cyclic ketal deprotection",
+               {1: (0, neighbors[0]), 2: (0, c), 3: (0, neighbors[1])})
+    elif len(neighbors) == 1 and m.GetAtomWithIdx(c).GetTotalNumHs() == 1:
+        _check(row, "cyclic acetal deprotection", "cyclic acetal deprotection", {1: (0, c)})
+    else:
+        raise ValueError("Requires an aldehyde- or ketone-derived acetal.")
+
+    water = m.GetNumAtoms()
+    acid = water + 1
+    path = _Replay(Chem.CombineMols(m, Chem.MolFromSmiles("O.[OH3+]")), [water, acid])
+    path.proton("Protonate one ring oxygen to make it a leaving group", acid, second)
+    path.step("The ring opens as the other oxygen stabilizes the oxocarbenium ion",
+              (first, (first, c), 0.35), ((c, second), second, -0.35))
+    path.step("Water attacks carbon; the pi pair returns to the glycol oxygen",
+              (water, (water, c), 0.35), ((first, c), first, -0.35))
+    path.proton("Water removes a proton to give the hemiacetal", water, acid)
+    path.proton("Protonate the remaining alkoxy oxygen", acid, first)
+    path.step("The water-derived oxygen forms C=O as ethylene glycol leaves",
+              (water, (water, c), 0.35), ((c, first), first, -0.35))
+    path.proton("Deprotonate the carbonyl oxygen and regenerate hydronium", water, acid)
+    return path, ["OCCO", "[OH3+]"]
+
+
+def _carbonyl_site(m, key, row):
+    carbonyls = m.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=O"))
+    glycol = key == "ethylene glycol/H+"
+    if glycol:
+        site = row.sites[2 if row.template == "cyclic ketal protection" else 1]
+        carbonyls = [(c, o) for c, o in carbonyls if (0, c) == site]
+    if len(carbonyls) != 1:
+        raise ValueError("Requires exactly one matching carbonyl.")
+    allowed = {6, 8, 35} if glycol else {6, 8}
+    count = sum(a.GetAtomicNum() == 8 for a in m.GetAtoms())
+    if (any(a.GetAtomicNum() not in allowed for a in m.GetAtoms())
+            or (not glycol and count != 1 and not (count == 2 and key in {"Grignard", "TsOH (cat)"}))
+            or m.HasSubstructMatch(Chem.MolFromSmarts("[CH]#C"))):
+        raise ValueError("Unsupported functional groups for this carbonyl replay.")
+    return carbonyls[0]
+
+
 def _carbonyl_path(m, key, row, partner):
     """Replay one candidate and require exact products, including spectator fragments."""
     for mol in (m, partner):
@@ -193,24 +311,18 @@ def _carbonyl_path(m, key, row, partner):
     target, = row.products
     if not target or Chem.MolFromSmiles(target) is None:
         raise ValueError("Invalid carbonyl target.")
-    carbonyls = m.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=O"))
-    if len(carbonyls) != 1:
-        raise ValueError("Requires exactly one carbonyl.")
-    c, o = carbonyls[0]
-    allowed = {6, 8, 35} if key == "ethylene glycol/H+" else {6, 8}
-    count = sum(a.GetAtomicNum() == 8 for a in m.GetAtoms())
-    if (any(a.GetAtomicNum() not in allowed for a in m.GetAtoms())
-            or (count != 1 and not (count == 2 and key in {"Grignard", "TsOH (cat)"}))
-            or m.HasSubstructMatch(Chem.MolFromSmarts("[CH]#C"))):
-        raise ValueError("Unsupported functional groups for this carbonyl replay.")
-    if key == "Grignard":
-        path, extras = _grignard(m, row, partner, c, o)
-    elif key == "secondary amine/H+":
-        path, extras = _enamine(m, row, partner, c, o, target)
-    elif key in {"ethylene glycol/H+", "TsOH (cat)"} and partner is None:
-        path, extras = _cyclize(m, key, row, c, o, target)
+    if key == "H2O/H+" and partner is None:
+        path, extras = _hydrolyze(m, row)
     else:
-        raise ValueError("Unsupported carbonyl reagent or partner.")
+        c, o = _carbonyl_site(m, key, row)
+        if key == "Grignard":
+            path, extras = _grignard(m, row, partner, c, o)
+        elif key == "secondary amine/H+":
+            path, extras = _enamine(m, row, partner, c, o, target)
+        elif key in {"ethylene glycol/H+", "TsOH (cat)"} and partner is None:
+            path, extras = _cyclize(m, key, row, c, o, target)
+        else:
+            raise ValueError("Unsupported carbonyl reagent or partner.")
     if not path.matches(target, extras):
         raise ValueError("Arrow products differ from the selected carbonyl stereoisomer or byproducts.")
     return path.steps

@@ -48,6 +48,10 @@ _EXAMPLES = {
         mass="78.023628", pool="CCCl\nCCCCl\nCC(Cl)C",
         hint="Neutral mass cannot distinguish two chloropropanes. Add a 1H line ‘1.5 d 6’ and allow partial lists.",
     ),
+    "EI · distinguish alcohol isomers": dict(formula="C3H8O", pool="CCCO\nCC(C)O",
+        mass="60.057515", ir="3350", ei="31",
+        hint="Try m/z 45 instead of 31. More than one formal cleavage can give the same mass. "
+             "A modeled pathway does not establish peak intensity."),
     "Blank investigation": dict(hint="Enter a formula or paste candidate SMILES. Add only evidence you have."),
 }
 
@@ -61,7 +65,7 @@ def _inputs(fields):
 
 
 def _evidence_inputs(data):
-    values = dict.fromkeys(("formula", "pool", "h", "c", "dept", "links", "ir", "mass"), "")
+    values = dict.fromkeys(("formula", "pool", "h", "c", "dept", "links", "ir", "mass", "ei"), "")
     values.update(partial=False, ppm=5, absent=(), top=5)
     values.update(data)
     protons, links = [], []
@@ -82,7 +86,8 @@ def _evidence_inputs(data):
         raise ValueError("Use +, -, 0 or ? for each carbon in order.") from None
     return dict(formula=values["formula"].strip() or None, h_nmr=protons or None,
                 c_nmr=list(map(float, _tokens(values["c"]))) or None,
-                ir=list(map(float, _tokens(values["ir"]))) or None,
+                 ir=list(map(float, _tokens(values["ir"]))) or None,
+                 ei_mz=list(map(float, _tokens(values["ei"]))) or None,
                 candidates=_tokens(values["pool"]) or None, partial=values["partial"],
                 correlations=links or None, dept135=dept or None, absent=list(values["absent"]) or None,
                 mass=float(values["mass"]) if values["mass"].strip() else None,
@@ -218,7 +223,9 @@ def _comparison(result):
                          formula=rdMolDescriptors.CalcMolFormula(mol),
                          **{"neutral Da": round(rdMolDescriptors.CalcExactMolWt(mol), 6),
                             "¹H groups": len(predict_h_nmr(mol)), "¹³C groups": len(carbon),
-                            "CH₂ groups": int((carbon.attached_H == 2).sum())}))
+                             "CH₂ groups": int((carbon.attached_H == 2).sum())}))
+        if hasattr(r, "ei_matches"):
+            rows[-1]["EI matches"] = r.ei_matches
     import pandas as pd
     return pd.DataFrame(rows).to_html(index=False, border=0, classes="dataframe")
 
@@ -238,6 +245,7 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         "ir": text("IR cm⁻¹"),
         "absent": field(w.SelectMultiple, "Checked absent", options=[(v, k) for k, v in IR_FEATURES.items()], rows=4),
         "mass": text("Neutral exact mass (Da)"),
+        "ei": text("EI fragments (m/z)"),
         "ppm": field(w.BoundedFloatText, "Mass tolerance (ppm)", min=0.001, max=10000, value=5),
         "partial": check("Allow partial NMR lists"),
         "top": field(w.BoundedIntText, "Show candidates", min=1, max=100, value=5),
@@ -385,6 +393,10 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
                     targets.append((y, x, f"row:{key}"))
             body += _figure_html(_plot_links(kind, inputs["correlations"], inputs["h_nmr"],
                                              inputs["c_nmr"], row.observed), targets)
+        elif kind == "EI":
+            peaks = [(v, 1) for v in inputs["ei_mz"]]
+            body += "<p>Nominal positions only. Highlighted atoms mark possible cleavage bonds.</p>"
+            body += _figure_html(_plot_spectrum("MS", peaks, selected=int(row.peak)-1))
         elif kind == "MS":
             pattern = isotope_pattern(candidate.value, max_shift=4, show=False)
             peaks = [(r.nominal_mass, r.relative) for r in pattern.itertuples() if r.relative > 0]
@@ -510,6 +522,8 @@ def _workbench(w, field, text, select, button, line, check, shared, ui, predicti
         w.HTML("DEPT-135 in carbon order: + CH/CH₃, − CH₂, 0 absent, ? unknown."),
         line(fields["partial"]), w.HTML("<b>IR and mass</b> · Only select patterns you inspected and did not find."),
         line(fields["ir"], fields["absent"], clear), line(fields["mass"], fields["ppm"]),
+        line(fields["ei"]), w.HTML("Enter distinct nominal EI fragment masses, excluding molecular and isotope "
+                                   "peaks. Formal cleavages break ties only; no intensity prediction."),
         line(find, formulas, apply), mass_note,
         line(solve, fields["top"]), results,
     ])
@@ -620,11 +634,15 @@ def _peak_viewer(w, field, select, button, line, fields, tabs):
             trace = current == "trace"
             peaks = _read_peak_csv(raw.value, ir=kind.value == "IR", measured=trace, proton=current == "1H")
             if action is send:
-                if trace or kind.value == "MS":
-                    raise ValueError("Only resolved NMR and IR peak lists can be transferred.")
+                if trace:
+                    raise ValueError("Transfer a resolved peak list instead of a trace.")
                 if len(peaks) > 100:
                     raise ValueError("Select at most 100 resolved peaks for assignment.")
-                if kind.value == "1H":
+                if kind.value == "MS":
+                    if any(not float(p[0]).is_integer() or p[0] <= 0 for p in peaks):
+                        raise ValueError("Transfer only selected nominal integer EI fragments.")
+                    fields["ei"].value = ", ".join(str(int(p[0])) for p in peaks)
+                elif kind.value == "1H":
                     fields["h"].value = "\n".join(
                         f"{p[0]} {p[2] if len(p) == 3 else '?'} {p[1]}" for p in peaks)
                 else:
@@ -632,7 +650,7 @@ def _peak_viewer(w, field, select, button, line, fields, tabs):
                     fields[key].value = ", ".join(str(row[0]) for row in peaks)
                     if key == "c":
                         fields["dept"].value = ""
-                if kind.value != "IR":
+                if kind.value in ("1H", "13C"):
                     fields["links"].value = ""
                 tabs.selected_index = 0
                 return
@@ -669,7 +687,7 @@ def _peak_viewer(w, field, select, button, line, fields, tabs):
         frequency.layout.display = "" if current == "1H" else "none"
         settings.layout.display = "flex" if current == "1H" else "none"
         presets.layout.display = "" if current == "IR" else "none"
-        send.disabled = current in ("MS", "trace")
+        send.disabled = current == "trace"
         hint.value = {
             "IR": "Mid-IR: 400–4000 cm⁻¹, positive relative absorbance, optional full width at half maximum (cm⁻¹). "
                   "Load an example to replace the list. Simulated depths and widths are illustrative.",
@@ -680,7 +698,8 @@ def _peak_viewer(w, field, select, button, line, fields, tabs):
                   "J₁ and J₂ set illustrative first-order spacings (J₂ for compound patterns); "
                   "linewidth is the expanded trace FWHM. Purple steps sum entered H counts.",
             "13C": "Paste ppm and positive relative intensity, one signal per row.",
-            "MS": "Paste m/z and positive relative intensity. View only.",
+            "MS": "Paste m/z and positive relative intensity. For transfer select nominal EI fragments "
+                  "only; remove molecular and isotope peaks. Intensities are for display only.",
         }[current]
         switching = True
         try:

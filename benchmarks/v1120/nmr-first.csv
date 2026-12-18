@@ -1,0 +1,5 @@
+part,formula,pool,leaders
+a,C11H22O,6,CCCCCC(=O)CCCCC
+b,C8H9Br,7,BrCCc1ccccc1|CC(Br)c1ccccc1|CCc1ccc(Br)cc1|Cc1ccc(CBr)cc1
+c,C6H10O,7,CC1(C)CC(=O)C1|O=C1CCCCC1
+d,C6H12,10,CCC=CCC

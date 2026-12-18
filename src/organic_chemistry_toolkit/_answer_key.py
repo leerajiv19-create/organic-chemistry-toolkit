@@ -177,7 +177,7 @@ def _pdf(parts, pages=()):
         paragraph(_summary(parts))
         if pages:
             paragraph("Pages scanned: " + ", ".join(map(str, pages)))
-        paragraph("Check against the original paper. Detection can miss or duplicate parts. "
+        paragraph("Check the inputs against each question. "
                   "Calculated means the model ran, not that the answer is verified.")
         for i, part in enumerate(parts, 1):
             y -= .018

@@ -1,0 +1,12 @@
+{
+  "6.6": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "Ag2CO3 on celite"
+      }
+    ]
+  }
+}

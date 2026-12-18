@@ -16,6 +16,45 @@ def _walk(node):
         yield from _walk(child)
 
 
+def test_sequence_shortcuts_open_studio():
+    for shortcut in ("Sequences", "Reaction sequences"):
+        tabs = kit.dashboard(shortcut).children[1]
+        assert tabs.titles[tabs.selected_index] == "Synthesis"
+        controls = {x.description: x for x in _walk(tabs.children[tabs.selected_index])
+                    if hasattr(x, "description")}
+        assert controls["Studio"].value == "Sequences" and "Run sequence" in controls
+
+
+def test_synthesis_studio():
+    with capture_output():
+        ui = kit.dashboard("Synthesis")
+    tabs = ui.children[1]
+    frame = tabs.children[tabs.selected_index]
+
+    def field(label):
+        return next(x for x in _walk(frame) if getattr(x, "description", None) == label)
+
+    def html():
+        return "".join(x.value for x in _walk(frame) if isinstance(x, w.HTML))
+
+    field("Workflow").value = "Synthesis Studio"
+    field("Insert arrow").click()
+    assert (field("A2").value, field("M3").value, field("M4").value) == ("NaOH", "CC=O", "?")
+    field("Delete arrow").click()
+    field("Run synthesis").click()
+    assert ui.last_result["answers"][0][0] == ["CCBr", "CCO", "CC=O"]
+    field("Replay arrow").click()
+    assert "Matching model: NaOH" in html()
+    field("Build route PDF").click()
+    assert "application/pdf;base64,JVBER" in html()
+    field("Apply scheme").click()
+    assert field("M2").value == "CCO" and field("A2").value == "PCC"
+    assert "application/pdf" not in html() and field("Export HTML").disabled
+    field("M3").value = "CCC=O"
+    field("Run synthesis").click()
+    assert "Arrow 2: product connectivity differs" in html()
+
+
 def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.chdir(tmp_path)
@@ -56,14 +95,63 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
         field(action).click()
         assert not field("Export HTML").disabled, (name, text())
 
+    for course, unit, first in (("CHMB41", "7 · Alkynes and synthesis", "Ch 7"),
+                                ("CHMB42", "7–8 · Aldehydes, ketones and carbon donors", "L7–8")):
+        visit(course)
+        field("Course topic").value = unit
+        field("Open topic in Synthesis Studio").click()
+        assert field("Example collection").value == course
+        assert field("Studio example").value.startswith(first)
+        field("Run synthesis").click()
+        assert ui.last_result["answers"]
     visit("Index")
     assert set(field("Function").options) == set(kit.tool_index().function)
+    field("Function").value = "fischer_projection"
+    field("name").value = "N[C@@H](C)C(=O)O"
+    field("backbone").value = "[3, 1, 2]"
+    field("Run tool").click()
+    assert ui.last_result["rows"][0]["left"] == "NH2"
+    visit("Retro")
+    field("Reverse search").value = "Compare routes"
+    field("Example").value = "Protect an aldehyde"
+    field("Load route example").click()
+    field("Compare routes").click()
+    assert ui.last_result["steps"].reagent_profile.tolist() == ["ethylene glycol/H+", "NaBH4", "H2O/H+"]
+    field("Step").value = 2
+    field("Replay arrows").click()
+    assert "Matching model: NaBH4" in text() and "data:image/png;base64,iVBOR" in text()
+    intermediate = field("Structure").value
+    field("Edit & replan").click()
+    assert field("Required start").value == intermediate and field("Export HTML").disabled
+    field("Compare routes").click()
+    assert ui.last_result["steps"].iloc[0].inputs == (intermediate,)
     visit("Spectra")
     field("Compare structures").click()
     assert ui.last_result["leaders"] == ["CCOC(C)=O"]
     visit("Reactions")
     field("Predict reaction").click()
     assert not ui.last_result["candidates"].empty
+    field("Substrate").value = "CCCBr"
+    field("Typed reagent").value = "[Na+].CCCC[O-]"
+    field("Predict reaction").click()
+    assert ui.last_result["favored"] == ("CCCCOCCC",)
+    visit("Validation")
+    field("Run validation").click()
+    assert not field("Export HTML").disabled
+    visit("Synthesis")
+    field("Studio").value = "Sequences"
+    field("Run sequence").click()
+    events = ui.last_result["branches"][0]["history"]
+    assert [event["products"][0] for event in events] == ["CC=O", "CC(C)[O-]", "CC(C)O"]
+    field("Sequence example").value = "Compare both carbonyl faces"
+    field("Load sequence").click()
+    field("Run sequence").click()
+    field("Inspect branch").value = 1
+    assert len(ui.last_result["branches"]) == 2
+    field("Studio").value = "Scheme"
+    assert field("Example collection").value == "CHMB42"
+    field("Studio").value = "Sequences"
+    assert field("Inspect branch").value == 1
     visit("Problems")
     field("Problem example").value = "Predict products"
     for action in ("Load problem example", "Add Problem text", "Confirm inputs",
@@ -83,6 +171,45 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     visit("Practice")
     field("Show solution").click()
     assert "Reference:" in text()
+    visit("Elucidation")
+    field("Compare candidates").click()
+    assert ui.last_result["leaders"] == ["CCOC(C)=O"]
+    field("Inspect candidate").value = "CCC(=O)OC"
+    assert "ester methoxy" in text()
+    field("Elucidation example").value = "Same formula and mass"
+    field("Load evidence").click()
+    field("Compare candidates").click()
+    assert ui.last_result["status"] == "tie"
+    field("Elucidation example").value = "Generate from symmetry"
+    field("Load evidence").click()
+    field("Compare candidates").click()
+    assert ui.last_result["leaders"] == ["CC(C)=O"]
+    visit("Reasoning")
+    field("Map electrons").click()
+    assert ui.last_result["atoms"][1]["partial"] is not None
+    field("Discover paths").click()
+    assert len(ui.last_result["paths"]) == 2
+    field("Compare energies").click()
+    assert [r["larger"] for r in ui.last_result["comparisons"]] == ["B", "A"]
+    visit("Approach")
+    field("Analyze approach").click()
+    assert ui.last_result["converged"] > 0
+    visit("Blind test")
+    field("Grade favored set").value = True
+    field("Lock prediction").click()
+    assert "prediction.json" in text() and ui.last_result["grade"] is None
+    field("Expected groups").value = "CCO"
+    field("Compare with key").click()
+    assert ui.last_result["grade"]["stereo"]["favored"]
+    field("Build assessment PDF").click()
+    assert "data:application/pdf;base64,JVBER" in text()
+    field("New question").click()
+    assert "assessments.json" in text() and "assessment.pdf" not in text()
+    from base64 import b64decode
+    data = text().split('download="assessments.json" href="data:application/json;base64,')[1].split('"')[0]
+    field("Saved assessments").value = b64decode(data).decode()
+    field("Recheck saved predictions").click()
+    assert "gained none; lost none" in text() and "development.json" in text()
     visit("Exams")
     field("Start session").click()
     assert not field("Submit answer").disabled
@@ -103,15 +230,24 @@ def test_workspace_transfer_invalidates_previous_product_and_route():
         field("Send to").value = destination
         field("Send structure").click()
 
-    send("CC(O)C", "Synthesis · Starting material")
-    field("Run synthesis").click()
+    send("CC(O)C", "Reactions · Starting material")
+    assert field("Use").value == "Named template"
+    field("Run template").click()
     assert field("Product or intermediate").value == "CC(C)=O"
     assert not field("Export HTML").disabled
-    send("C[C@H](O)CC", "Synthesis · Starting material")
+    send("C[C@H](O)CC", "Reactions · Starting material")
     assert not field("Product or intermediate").options
     assert field("Export HTML").disabled
     field("Predict spectra").click()
-    assert tabs.titles[tabs.selected_index] == "Synthesis"
+    assert tabs.titles[tabs.selected_index] == "Reactions"
+    send("CCO", "Reactions · Second reactant")
+    assert field("Workflow").value == "Coupling" and field("Second reactant").value == "CCO"
+    send("C[C@H](O)CC", "Synthesis · Starting material")
+    send("CCBr", "Synthesis · Studio node")
+    assert field("Workflow").value == "Synthesis Studio"
+    field("Node").value = 1
+    send("CCO", "Synthesis · Studio node")
+    assert field("M2").value == "CCO" and field("M1").value == "CCBr"
     send("CCC(C)=O", "Synthesis · Target")
     assert field("Workflow").value == "Plan a route"
     assert field("Starting material").value == "CC[C@H](C)O"
@@ -138,7 +274,11 @@ def test_offline_index_examples(monkeypatch, tmp_path):
         raise RuntimeError("Unexpected network request in offline example")
 
     monkeypatch.setattr(requests.sessions.Session, "request", offline)
-    monkeypatch.setattr(plt, "show", lambda *a, **kw: None)
+    def desktop_plot(*args, **kwargs):
+        raise AssertionError("A dashboard example tried to use a desktop plot")
+
+    monkeypatch.setattr(plt, "show", desktop_plot)
+    monkeypatch.setattr(plt, "figure", desktop_plot)
     tabs = kit.dashboard("Index").children[1]
     panel = tabs.children[tabs.selected_index]
     fields = {x.description: x for x in _walk(panel) if getattr(x, "description", "")}
@@ -153,5 +293,4 @@ def test_offline_index_examples(monkeypatch, tmp_path):
             fields["Run tool"].click()
         if fields["Export HTML"].disabled:
             failed[name] = [x.value for x in _walk(panel) if isinstance(x, w.HTML) and "Check inputs" in x.value]
-        plt.close("all")
     assert not failed, failed

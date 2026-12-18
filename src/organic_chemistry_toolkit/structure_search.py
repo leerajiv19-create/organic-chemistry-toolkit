@@ -316,59 +316,106 @@ def _joint_assignment(m, h, c, partial, dept, links):
     if c:
         problems["13C"] = _match_problem(c, predict_c_nmr(m), "13C", partial, dept)
     distances = Chem.GetDistanceMatrix(m) if links else None
-    queue, seen, serial = [], set(), count()
+    queue, serial = [], count()
+    ambiguous = bool(links and problems["1H"][-1] > 1)
+    pairs = [(mode, ("1H", i), ("1H" if mode == "COSY" else "13C", j))
+             for mode, i, j in links]
 
-    def enqueue(blocked):
-        if blocked in seen:
-            return
-        seen.add(blocked)
+    def supported(mode, left, right):
+        allowed = {"COSY": (1,), "HSQC": (0,), "HMBC": (1, 2)}[mode]
+        if mode == "COSY" and any(m.GetAtomWithIdx(x).GetAtomicNum() != 6 for x in left + right):
+            return False
+        return any(distances[x, y] in allowed for x in left for y in right)
+
+    def enqueue(blocked, fixed):
+        # With one endpoint fixed, the link cost is an ordinary per-column
+        # cost for the other peak. Include it exactly once in the lower bound.
+        matrices = {k: p[2].copy() for k, p in problems.items()}
+        for (kind, peak), row in fixed.items():
+            col = row["_column"]
+            costs = matrices[kind][peak - 1]
+            costs[:col] = np.inf
+            if col < len(problems[kind][1]):
+                costs[col + 1:] = np.inf
+        for mode, a, b in pairs:
+            if a not in fixed:
+                a, b = b, a
+            if a not in fixed:
+                continue
+            kind, peak = b
+            predicted = problems[kind][1]
+            costs = matrices[kind][peak - 1]
+            costs[len(predicted):] += 3
+            for j, signal in enumerate(predicted):
+                if not supported(mode, fixed[a]["atoms"], signal.atoms):
+                    costs[j] += 3
         try:
-            rows = [r for kind, problem in problems.items() for r in _assign(problem, kind, blocked, partial)]
+            rows = [r for kind, p in problems.items()
+                    for r in _assign((*p[:2], matrices[kind], *p[3:]), kind, blocked, partial)]
         except ValueError as exc:
             if "infeasible" in str(exc):
                 return
             raise
-        heappush(queue, (sum(r["penalty"] for r in rows), next(serial), blocked, rows))
+        lower = sum(r["penalty"] for r in rows)
+        for r in rows:
+            if r["peak"]:
+                r["penalty"] = problems[r["spectrum"]][2][r["peak"] - 1, r["_column"]]
+        heappush(queue, (lower, next(serial), blocked, fixed, rows))
 
-    enqueue(frozenset())
+    enqueue(frozenset(), {})
     best = float("inf")
+    expanded = 0
     while queue and queue[0][0] < best:
-        lower, _, blocked, rows = heappop(queue)
+        lower, _, blocked, fixed, rows = heappop(queue)
         mapped = {(r["spectrum"], r["peak"]): r for r in rows if r["peak"]}
-        changes = set()
-        for mode, i, j in links:
-            a = mapped["1H", i]
-            b = mapped["1H" if mode == "COSY" else "13C", j]
-            allowed = {"COSY": (1,), "HSQC": (0,), "HMBC": (1, 2)}[mode]
-            ok = any(distances[x, y] in allowed for x in a["atoms"] for y in b["atoms"])
-            if mode == "COSY" and any(m.GetAtomWithIdx(x).GetAtomicNum() != 6
-                                      for x in a["atoms"] + b["atoms"]):
-                ok = False
-            if not ok:
-                for r in (a, b):
-                    changes.add((r["spectrum"], r["peak"] - 1, r["_column"]))
-            rows.append(dict(spectrum=mode, observed=(i, j), atoms=a["atoms"] + b["atoms"],
+        conflicts = []
+        for mode, left, right in pairs:
+            a, b = mapped[left], mapped[right]
+            ok = supported(mode, a["atoms"], b["atoms"])
+            if not ok and left not in fixed and right not in fixed:
+                conflicts.extend((left, right))
+            rows.append(dict(spectrum=mode, observed=(left[1], right[1]), atoms=a["atoms"] + b["atoms"],
                              environment="H–H" if mode == "COSY" else "H–C",
                              penalty=0 if ok else 3, issue="" if ok else "unsupported cross-peak"))
         cost = sum(r["penalty"] for r in rows)
         if cost < best:
             best, chosen = cost, rows
-        if lower < best:
-            for change in sorted(changes):
-                if len(seen) >= 128:
-                    return chosen, True
-                enqueue(blocked | {change})
-    return chosen, bool(links and problems["1H"][-1] > 1)
+        if conflicts and lower < best:
+            if expanded >= 128:
+                return chosen, True
+            expanded += 1
+            # Disjoint branches: keep this match (including an unmatched
+            # dummy column), or forbid it. No duplicate search subtrees.
+            key = max(conflicts, key=conflicts.count)
+            kind, peak = key
+            enqueue(blocked, {**fixed, key: mapped[key]})
+            enqueue(blocked | {(kind, peak - 1, mapped[key]["_column"])}, fixed)
+    return chosen, ambiguous
+
+
+def _ei_rows(mol, masses):
+    from .analysis import _ei_fragments
+    ions = list(_ei_fragments(mol).itertuples())
+    for index, mass in enumerate(masses, 1):
+        hits = [ion for ion in ions if ion.nominal_mz == mass]
+        labels = [f"{ion.pathway} {ion.ion} (cut {ion.cut[0]}–{ion.cut[1]})" for ion in hits]
+        yield dict(spectrum="EI", peak=index, observed=mass, expected=mass if hits else None,
+                   atoms=tuple(sorted({i for hit in hits for i in hit.cut})),
+                   environment="; ".join(labels) or "No modeled cleavage; inconclusive",
+                   penalty=0, issue="", supported=bool(hits))
 
 
 def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=None, top=5, show=False,
-                  absent=None, partial=False, dept135=None, correlations=None, mass=None, ppm=5):
+                  absent=None, partial=False, dept135=None, correlations=None, mass=None, ppm=5,
+                  ei_mz=None):
     """Rank structures by relative penalties. Use formula=None with a supplied shortlist.
 
     Enter 1H (ppm, splitting, H count), 13C ppm, IR cm⁻¹ and optional absent IR keys.
     partial=True permits unlisted NMR peaks. dept135 parallels 13C (+1, -1, 0 or None).
     Correlations are ('HSQC' or 'HMBC', H number, C number) or ('COSY', H number,
     H number), starting at 1 in input order. Mass is neutral monoisotopic Da.
+    ei_mz: distinct nominal positive EI fragment masses. Single-cleavage
+    matches break penalty ties only. No abundance or absence model.
     """
     if formula is None and candidates is None:
         raise ValueError("Supply a formula or a candidate list.")
@@ -377,19 +424,22 @@ def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=N
         raise ValueError("Choose top from 1 to 100.")
     if type(partial) != bool:
         raise ValueError("Use True or False for partial.")
-    for seq in (h_nmr, c_nmr, ir, candidates, absent, correlations, dept135):
+    for seq in (h_nmr, c_nmr, ir, candidates, absent, correlations, dept135, ei_mz):
         if seq is not None and not isinstance(seq, (list, tuple)):
             raise ValueError("Enter lists of signals or structures.")
     h = [_proton(p) for p in h_nmr or []]
     c = [(_number(p), None, None) for p in c_nmr or []]
     bands = [_number(p) for p in ir or []]
+    ions = list(dict.fromkeys(_number(p) for p in ei_mz or []))
+    if len(ions) > 100 or any(p <= 0 or not p.is_integer() for p in ions):
+        raise ValueError("Use up to 100 positive integer nominal EI fragment masses.")
     if mass is not None and (_number(mass) <= 0 or _number(ppm) <= 0):
         raise ValueError("Neutral mass and ppm tolerance must be positive.")
     if dept135 is not None and (len(dept135) != len(c) or any(
             x is not None and (type(x) != int or x not in (-1, 0, 1)) for x in dept135)):
         raise ValueError("Enter one DEPT-135 phase per carbon peak: 1, -1, 0 or None.")
     links = _links(correlations, h, c)
-    if not (h or c or bands or absent or mass is not None) or any(p <= 0 for p in bands):
+    if not (h or c or bands or absent or ions or mass is not None) or any(p <= 0 for p in bands):
         raise ValueError("Enter spectral data; IR values must be positive.")
     if candidates is None:
         pool, scope = _enumerate(info)
@@ -448,6 +498,8 @@ def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=N
             for conflict in report["conflicts"].itertuples():
                 rows.append(dict(spectrum="IR absent", observed=conflict.feature, atoms=conflict.atoms,
                                  environment=conflict.region, penalty=3, issue=conflict.reason))
+        if ions:
+            rows.extend(_ei_rows(m, ions))
         if not rows:
             rows.append(dict(spectrum="IR absent", observed=tuple(absent), atoms=(),
                              environment="No flagged groups", penalty=0, issue=""))
@@ -459,8 +511,14 @@ def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=N
                 conflicts=sum(bool(r["issue"]) for r in rows),
             )
         )
-    results.sort(key=lambda r: (r["penalty"], r["smiles"]))
-    leaders = [r["smiles"] for r in results if r["penalty"] == results[0]["penalty"]]
+        if ions:
+            results[-1]["ei_matches"] = sum(r.get("supported", False) for r in rows if r["spectrum"] == "EI")
+
+    def rank(r):
+        return r["penalty"], -r.get("ei_matches", 0)
+
+    results.sort(key=lambda r: (rank(r), r["smiles"]))
+    leaders = [r["smiles"] for r in results if rank(r) == rank(results[0])]
     selected = results[:top]
     if show and selected:
         display(
@@ -483,11 +541,13 @@ def solve_spectra(formula=None, h_nmr=None, c_nmr=None, ir=None, *, candidates=N
         rejected=rejected,
         limited=limited,
         leaders=leaders,
-        candidates=pd.DataFrame(selected, columns=["smiles", "penalty", "conflicts"]),
+        candidates=pd.DataFrame(selected, columns=["smiles", "penalty", "conflicts"] + (["ei_matches"] if ions else [])),
         assignments=pd.DataFrame(
             [dict(smiles=r["smiles"], **a) for r in selected for a in details[r["smiles"]]]
         ),
         note=("Relative penalties, not probabilities. "
+              + ("EI matches break ties only. Formal single cleavages are incomplete; unmatched peaks "
+                 "do not rule out a structure. No intensity, isotope or rearrangement scoring. " if ions else "")
               + ("Unlisted NMR peaks allowed. " if partial else "Assumes complete supplied NMR lists. ")
               + ("Assignment search capped or ambiguous envelope with links; leaders provisional. " if limited else "")
               + "One possible assignment; uses absolute H counts, first-order splitting and graph paths. "

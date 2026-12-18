@@ -6,10 +6,12 @@ lost fragment, and a product alone cannot identify an arbitrary protecting group
 
 
 def _families():
+    from ._carbonyl_routes import _families as carbonyl_routes
     from ._boronate_families import _boronate_families
     from ._advanced_families import _advanced_families
     yield from _boronate_families()
     yield from _advanced_families()
+    yield from carbonyl_routes()
     # Name, forward rule, inverse (when curated), scope, input(s), expected product(s).
     yield (
         "terminal alkene isomerization",

@@ -31,6 +31,15 @@ def test_same_chloride_different_routes_and_missing_medium():
     assert direct["CCC(C)(C)Cl"].assessment == "plausible, uncertain"
 
 
+def test_minor_groups_require_supported_competition():
+    report = predict_reaction("CC1=CCCCC1", "HBr")
+    assert report["minor_groups"] == [("CC1CCCCC1Br",)]
+    assert report["favored_groups"] == [("CC1(Br)CCCCC1",)]
+    assert set(report["candidates"].products) == set(report["favored_groups"] + report["minor_groups"])
+    assert not predict_reaction("C=CC(C)C", "HCl")["minor_groups"]
+    assert not predict_reaction("C=CCC", "HBr")["minor_groups"]
+
+
 def test_radical_initiation_reverses_orientation_and_explanation():
     polar = _products("C=CCC", "HBr")
     radical = _products("C=CCC", "HBr/ROOR")

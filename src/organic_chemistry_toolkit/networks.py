@@ -1,7 +1,7 @@
 from rdkit.Chem import Draw
 from IPython.display import display
 import numpy as np
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 from rdkit.Chem import rdMolDescriptors
 
 
@@ -28,7 +28,7 @@ def draw_reaction_network(G, forward_only=True):
 
     columns = len(levels)
     rows = max(len(nodes) for nodes in levels.values())
-    fig, ax = plt.subplots(figsize=(max(10, columns * 4), max(4, rows * 2.6 + 1.2)))
+    fig, ax = _subplots(figsize=(max(10, columns * 4), max(4, rows * 2.6 + 1.2)))
 
     xs = [p[0] for p in pos.values()]
     ys = [p[1] for p in pos.values()]
@@ -41,7 +41,7 @@ def draw_reaction_network(G, forward_only=True):
 
     ax.set_title("Organic Reaction Network", fontsize=17, color="#12364a")
     ax.axis("off")
-    plt.tight_layout()
+    fig.tight_layout()
 
     reaction_numbers = {}
     for edge_idx, (u, v, data) in enumerate(G.edges(data=True)):
@@ -124,7 +124,7 @@ def draw_reaction_network(G, forward_only=True):
             zorder=5,
         )
 
-    plt.show()
+    _show(fig)
 
     print("REACTION LEGEND")
     print("-" * 50)

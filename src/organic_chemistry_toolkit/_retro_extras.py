@@ -188,6 +188,8 @@ def _drawing(target):
         load_id = traitlets.Int().tag(sync=True)
         revision = traitlets.Int().tag(sync=True)
 
-    widget = Editor(smiles=target.value, origin=_editor_origin())
+    initial = target.value.strip()
+    widget = Editor(smiles="" if initial == "?" or initial.startswith("formula:") else initial,
+                    origin=_editor_origin())
     widget.observe(lambda _: setattr(target, "value", widget.smiles), names="revision")
     return widget

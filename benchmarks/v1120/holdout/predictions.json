@@ -1,0 +1,446 @@
+[
+  {
+    "case": "B9.22a",
+    "substrate": "CC(C)(I)CC",
+    "reagent": "NaOH",
+    "status": "ranked",
+    "candidates": [
+      [
+        "CC=C(C)C"
+      ],
+      [
+        "C=C(C)CC"
+      ]
+    ],
+    "favored": [
+      [
+        "CC=C(C)C"
+      ]
+    ]
+  },
+  {
+    "case": "B9.22b",
+    "substrate": "CC(C)C(Br)C",
+    "reagent": "NaOH",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CC(C)C(C)O"
+      ],
+      [
+        "CC=C(C)C"
+      ],
+      [
+        "C=CC(C)C"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B9.22c",
+    "substrate": "CCC(C)(C)C(Br)C",
+    "reagent": "NaOH",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CCC(C)(C)C(C)O"
+      ],
+      [
+        "C=CC(C)(C)CC"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B9.23a",
+    "substrate": "CC(Cl)CC",
+    "reagent": "NaOH",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CCC(C)O"
+      ],
+      [
+        "CC=CC"
+      ],
+      [
+        "C=CCC"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B9.23b",
+    "substrate": "CC(C)C(Cl)CC",
+    "reagent": "NaOH",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CCC(O)C(C)C"
+      ],
+      [
+        "CCC=C(C)C"
+      ],
+      [
+        "CC=CC(C)C"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B9.23c",
+    "substrate": "CC(Cl)CC=C",
+    "reagent": "NaOH",
+    "status": "unranked",
+    "candidates": [
+      [
+        "C=CCC(C)O"
+      ],
+      [
+        "C=CC=CC"
+      ],
+      [
+        "C=CCC=C"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B9.23d",
+    "substrate": "CC(F)CC",
+    "reagent": "NaOH",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "B9.23e",
+    "substrate": "C1=CCC(Br)CC1",
+    "reagent": "NaOH",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "B9.23f",
+    "substrate": "CC(C)C(F)CC",
+    "reagent": "NaOH",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "B10.31a",
+    "substrate": "CC(C)=CCC",
+    "reagent": "OsO4",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CC[C@@H](O)C(C)(C)O"
+      ],
+      [
+        "CC[C@H](O)C(C)(C)O"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B10.31b",
+    "substrate": "C=C1CCCCC1",
+    "reagent": "OsO4",
+    "status": "unranked",
+    "candidates": [
+      [
+        "OCC1(O)CCCCC1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B15.23a",
+    "substrate": "CCOC(=O)c1ccccc1",
+    "reagent": "ester hydrolysis",
+    "status": "template",
+    "candidates": [
+      [
+        "CCO",
+        "O=C(O)c1ccccc1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B15.23c",
+    "substrate": "O=C1OCCCC1",
+    "reagent": "lactone hydrolysis",
+    "status": "template",
+    "candidates": [
+      [
+        "O=C(O)CCCCO"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B15.25a",
+    "substrate": "CCOC(=O)c1ccccc1",
+    "reagent": "transesterification",
+    "second": "CC(C)O",
+    "status": "template",
+    "candidates": [
+      [
+        "CC(C)OC(=O)c1ccccc1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B15.25b",
+    "substrate": "CC(=O)Oc1ccccc1",
+    "reagent": "transesterification",
+    "second": "CCO",
+    "status": "template",
+    "candidates": [
+      [
+        "CCOC(C)=O"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.5a",
+    "substrate": "CCC=O",
+    "reagent": "Grignard",
+    "second": "C[Mg]Br",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CCC(C)O"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.5b",
+    "substrate": "CCCC(C)=O",
+    "reagent": "Grignard",
+    "second": "C[Mg]Br",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CCCC(C)(C)O"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.5c",
+    "substrate": "O=C1CCCCC1",
+    "reagent": "Grignard",
+    "second": "C[Mg]Br",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CC1(O)CCCCC1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.20a",
+    "substrate": "CC(C)C=O",
+    "reagent": "NaBH4",
+    "status": "unranked",
+    "candidates": [
+      [
+        "CC(C)CO"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.20b",
+    "substrate": "O=C1CCCCC1",
+    "reagent": "NaBH4",
+    "status": "unranked",
+    "candidates": [
+      [
+        "OC1CCCCC1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "B16.20c",
+    "substrate": "O=C1CCC(C(C)(C)C)CC1",
+    "reagent": "NaBH4",
+    "status": "ranked",
+    "candidates": [
+      [
+        "CC(C)(C)[C@H]1CC[C@H](O)CC1"
+      ],
+      [
+        "CC(C)(C)[C@H]1CC[C@@H](O)CC1"
+      ]
+    ],
+    "favored": [
+      [
+        "CC(C)(C)[C@H]1CC[C@H](O)CC1"
+      ]
+    ]
+  },
+  {
+    "case": "B16.20d",
+    "substrate": "CC(=O)c1ccccc1",
+    "reagent": "NaBH4",
+    "status": "unranked",
+    "candidates": [
+      [
+        "C[C@@H](O)c1ccccc1"
+      ],
+      [
+        "C[C@H](O)c1ccccc1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "S15.1a",
+    "substrate": "C/C=C(/c1ccccc1)C",
+    "reagent": "H2O/H+",
+    "status": "ranked",
+    "candidates": [
+      [
+        "CCC(C)(O)c1ccccc1"
+      ],
+      [
+        "CC(O)C(C)c1ccccc1"
+      ]
+    ],
+    "favored": [
+      [
+        "CCC(C)(O)c1ccccc1"
+      ]
+    ]
+  },
+  {
+    "case": "S15.1b",
+    "substrate": "C/C=C(/c1ccccc1)C",
+    "reagent": "D2/Pd-C",
+    "status": "Unsupported reagent. See reagent_reference() for names and aliases.",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "S15.1c",
+    "substrate": "C1CCC2=C(C1)CCC=C2",
+    "reagent": "O3/Me2S",
+    "status": "unranked",
+    "candidates": [
+      [
+        "O=C1C=CCCC(=O)CCCC1"
+      ],
+      [
+        "O=CCCC1=C(C=O)CCCC1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "S15.1d",
+    "substrate": "C/C=C(/c1ccccc1)C",
+    "reagent": "Hg(OAc)2 then NaBH4",
+    "solvent": "THF",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "S15.1e",
+    "substrate": "C/C=C(/c1ccccc1)C",
+    "reagent": "BH3",
+    "status": "unranked",
+    "candidates": [
+      [
+        "C[C@@H](O)[C@@H](C)c1ccccc1"
+      ],
+      [
+        "C[C@H](O)[C@H](C)c1ccccc1"
+      ]
+    ],
+    "favored": []
+  },
+  {
+    "case": "F17.2a",
+    "substrate": "CC(O)C(C)(C)CCCI",
+    "reagent": "NaNH2",
+    "product_formula": "C8H16O",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "F17.2b",
+    "substrate": "CC(I)C(C)(C)CCCO",
+    "reagent": "NaNH2",
+    "product_formula": "C8H16O",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "F17.6a",
+    "substrate": "C[C@H]1[C@@H](Br)CCCC1",
+    "reagent": "MeOH",
+    "status": "no prediction",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "F17.6b",
+    "substrate": "CC1(C)[C@@H](Br)CCCC1",
+    "reagent": "NaOPr",
+    "solvent": "DMF",
+    "status": "Unsupported reagent. See reagent_reference() for names and aliases.",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "F17.6c",
+    "substrate": "C[C@H]1[C@@H](Br)CCCC1",
+    "reagent": "NaCl",
+    "solvent": "MeOH",
+    "status": "Unsupported reagent. See reagent_reference() for names and aliases.",
+    "candidates": [],
+    "favored": []
+  },
+  {
+    "case": "F17.6d",
+    "substrate": "C[C@H]1[C@@H](Br)CCCC1",
+    "reagent": "NaOtBu",
+    "solvent": "THF",
+    "status": "ranked",
+    "candidates": [
+      [
+        "C[C@H]1C=CCCC1"
+      ],
+      [
+        "CC1=CCCCC1"
+      ]
+    ],
+    "favored": [
+      [
+        "C[C@H]1C=CCCC1"
+      ]
+    ]
+  },
+  {
+    "case": "F17.6e",
+    "substrate": "C[C@H]1[C@@H](Br)CCCC1",
+    "reagent": "NaOPr",
+    "solvent": "DMSO",
+    "status": "Unsupported reagent. See reagent_reference() for names and aliases.",
+    "candidates": [],
+    "favored": []
+  }
+]

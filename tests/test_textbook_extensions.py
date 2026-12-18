@@ -55,5 +55,8 @@ def test_one_equivalent_alkyne_addition():
     assert kit.predict_reaction("C#CCC", "HBr")["candidates"].products.tolist() == [("C=C(Br)CC",)]
     result = kit.predict_reaction("CCC#CC", "HBr")
     assert set(result["candidates"].products) == {("CC=C(Br)CC",), ("CCC=C(C)Br",)}
+    explicit = kit.predict_reaction("CCC#CC", "HBr", enumerate_faces=True)
+    assert len(set(explicit["candidates"].products)) == 4
+    assert all("/" in s for s, in explicit["candidates"].products)
     assert not result["favored_groups"]
     assert kit.predict_reaction("CC#N", "HBr")["candidates"].empty

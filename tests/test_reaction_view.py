@@ -33,6 +33,36 @@ def _html(panel):
     return " ".join(item.value for item in _walk(panel) if isinstance(item, w.HTML))
 
 
+def test_checked_path_tracks_selected_product(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "NaCCH"
+    fields["Load example"].click()
+    fields["Solvent"].value = "dry THF"
+    fields["Predict reaction"].click()
+    assert "Full mixture and pair transfers" in _html(panel)
+    for label, value in fields["Product"].options:
+        fields["Product"].value = value
+        assert ("3D approach:" in _html(panel)) == ("E2" in label)
+        assert reports[-1]["discovered_paths"][value[0]]["moves"] in _html(panel)
+    fields["Reagent"].value = "acyl chloride + nucleophile"
+    fields["Load example"].click()
+    fields["Predict reaction"].click()
+    assert "carbonyl reformation" in _html(panel)
+    assert "3D approach:" not in _html(panel)
+
+
+def test_ester_aminolysis_replay_from_partner_fields(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "acyl chloride + nucleophile"
+    fields["Substrate"].value = "CCC(=O)OC"
+    fields["Partner"].value = "Nc1ccccc1"
+    fields["Predict reaction"].click()
+    assert reports[-1]["candidates"].products.tolist() == [("CCC(=O)Nc1ccccc1",)]
+    fields["Explain selected path"].click()
+    assert "Independent electron count: pass" in _html(panel)
+    assert len(reports[-1]["steps"]) == 3
+
+
 def test_practice_runs_live_and_clears_on_edit(view):
     fields, reports, _, _, panel = view
     practice = fields["Practice question"]
@@ -110,6 +140,23 @@ def test_major_request_keeps_full_ledger_and_abstains_on_ties(view):
     assert "Major product unresolved" in _html(panel)
     assert len(reports[-1]["displayed_groups"]) == 6
     assert len(reports[-1]["candidates"]) == 8
+
+
+def test_minor_product_is_visible_and_replayable(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "HBr"
+    fields["Substrate"].value = "CC1=CCCCC1"
+    fields["Major product requested"].value = False
+    fields["Predict reaction"].click()
+    minor, = [value for label, value in fields["Product"].options if "Predicted minor" in label]
+    fields["Product"].value = minor
+    assert "secondary cation" in _html(panel)
+    fields["Explain selected path"].click()
+    assert set(reports[-1]["steps"].path) == {minor[0]}
+    fields["Major product requested"].value = True
+    fields["Predict reaction"].click()
+    assert "Predicted minor:" in _html(panel) and minor[1] in _html(panel)
+    assert reports[-1]["major_answer"] == [("CC1(Br)CCCCC1",)]
 
 
 def test_unranked_does_not_imply_equal_pathway_support(view):

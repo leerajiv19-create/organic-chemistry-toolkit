@@ -65,6 +65,30 @@ def _cuts(options, stock):
     return pd.DataFrame(rows)
 
 
+def _can_trace(backward, missing, largest_feed, max_steps):
+    """Necessary stock-carbon conditions, not proof of an available synthesis."""
+    # Walk just the target atoms. Multiple portions of a shared intermediate
+    # can contribute the same index more than once; count that index once.
+    target = backward[0]
+    if len(target["carbon_origins"]) != _skeleton(target["product"])[1]:
+        return False
+    needed = {target["product"]: set(target["carbon_origins"])}
+    for step in backward:
+        indices = needed.pop(step["product"], ())
+        if indices and step is not target and step["product"] != step["forward_product"]:
+            return False
+        for i in indices:
+            ref = step["carbon_origins"].get(i)
+            if ref is None:
+                return False
+            slot, index = ref
+            needed.setdefault(step["inputs"][slot], set()).add(index)
+    # The catalogue has at most two structural inputs per operation.
+    # Even using the biggest intermediate twice can only double capacity.
+    capacity = largest_feed << (max_steps - len(backward))
+    return all(len(needed.get(s, ())) <= capacity for s in missing)
+
+
 def _trace_route(chain):
     """Compose local zero-based maps only across exactly reproduced intermediates."""
     sources = {}

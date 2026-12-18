@@ -5,6 +5,7 @@ from collections import Counter
 from rdkit import Chem
 
 from .composition import _counts, _format
+from ._pair_paths import _ATTACK, _LOSS
 
 
 def _formula(value):
@@ -29,10 +30,102 @@ _ADDITIONS = {
     "HCl addition": "HCl", "anti-Markovnikov HBr addition": "HBr",
     "alternative radical HBr addition": "HBr", "internal alkyne hydration": "H2O",
     "terminal alkyne hydration": "H2O",
+    "lactone hydrolysis": "H2O", "lactam hydrolysis": "H2O",
+    "ester hydrolysis": "H2O", "amide hydrolysis": "H2O",
+    "LiAlH4 lactone reduction": "H4", "aldehyde dimethyl acetal formation": "C2H6O",
+    "ketone dimethyl ketal formation": "C2H6O", "tethered acetal hydrolysis": "H2O",
+}
+
+_DISPLACEMENTS = {
+    "halide to alcohol": "OH", "halide to methyl ether": "CH3O",
+    "halide to ethyl ether": "C2H5O", "halide to tert-butyl ether": "C4H9O",
+    "halide to thiol": "SH", "halide to methyl sulfide": "CH3S",
+    "halide to phenyl sulfide": "C6H5S", "halide to acetate": "C2H3O2",
+    "halide to nitrile": "CN", "halide to azide": "N3",
+    "halide to propyl ether": "C3H7O", "halide to chloride": "Cl",
+    "halide to iodide": "I", "halide to bromide": "Br", "halide to ethynyl": "C2H", "halide to amine": "NH2",
 }
 
 
 def _delta(mol, rx):
+    if rx.startswith("allylic dehydration"):
+        return Counter(H=-2, O=-1)
+    if rx in {"direct allylic amination", "shifted allylic amination", "local allylic elimination",
+              "conjugated vinylogous elimination", "silver-assisted elimination"}:
+        change = Counter(N=1, H=2) if rx.endswith("amination") else Counter(H=-1)
+        change[next(a.GetSymbol() for a in mol.GetAtoms() if a.GetAtomicNum() in (35, 53))] -= 1
+        return change
+    if rx in {"oxidative lactonization", "Fetizon alcohol oxidation"}:
+        return Counter(H=-4 if rx == "oxidative lactonization" else -2)
+    if rx in {"Wilkinson hydrogenation", "CBS ketone reduction"}:
+        return Counter(H=2)
+    if rx == "alpha debromination":
+        return Counter(H=1, Br=-1)
+    if rx in {"Cbz removal", "Cbz removal and hydrogenation"}:
+        return Counter(C=-8, H=-6 if rx == "Cbz removal" else -4, O=-2)
+    if rx == "conjugated diene DCl addition":
+        return Counter(H=1, Cl=1)
+    if rx in {"acetic acid capture", "acetic acid elimination"}:
+        delta = Counter(C=2, H=3, O=2) if rx.endswith("capture") else Counter(H=-1)
+        if any(a.GetAtomicNum() == 16 for a in mol.GetAtoms()):
+            delta.subtract(Counter(C=7, H=7, S=1, O=3))
+        else:
+            delta[next(a.GetSymbol() for a in mol.GetAtoms() if a.GetAtomicNum() in (35, 53))] = -1
+        return delta
+    if rx == "aniline diazotization":
+        return Counter(N=1, H=-2)
+    if rx == "exhaustive alpha bromination":
+        return Counter(Br=2, H=-2)
+    if rx == "Jones primary alcohol oxidation":
+        return Counter(O=1, H=-2)
+    if rx == "Jones secondary alcohol oxidation":
+        return Counter(H=-2)
+    if rx == "Jones aldehyde oxidation":
+        return Counter(O=1)
+    if rx in {"gamma lactonization", "delta lactonization"}:
+        return Counter(H=-2, O=-1)
+    if rx == "dimethyl acetal hydrolysis":
+        return Counter(C=-2, H=-6, O=-1)
+    if rx in {"DMP alcohol oxidation", "Swern alcohol oxidation"}:
+        return Counter(H=-2)
+    if rx == "intramolecular aldol addition":
+        return Counter()
+    if rx in {"alcohol dehydration", "amide dehydration", "intramolecular aldol condensation"}:
+        return Counter(H=-2, O=-1)
+    if rx in {"alcohol to chloride", "acid chloride formation"}:
+        return Counter(Cl=1, H=-1, O=-1)
+    if rx == "alkene deuteration":
+        return Counter(H=2)
+    if rx == "dehydrofluorination":
+        return Counter(F=-1, H=-1)
+    if rx == "reductive ozonolysis":
+        return Counter(O=2*len(mol.GetSubstructMatches(Chem.MolFromSmarts("C=C"))))
+    if rx == "hot permanganate cleavage":
+        counts = [mol.GetAtomWithIdx(i).GetTotalNumHs()
+                  for pair in mol.GetSubstructMatches(Chem.MolFromSmarts("C=C")) for i in pair]
+        return Counter(O=2*len(counts)-counts.count(0), H=-2*counts.count(2))
+    if rx == "polyene hydrogenation":
+        return Counter(H=2*len(mol.GetSubstructMatches(Chem.MolFromSmarts("C=C")))
+                       + 4*len(mol.GetSubstructMatches(Chem.MolFromSmarts("C#C"))))
+    if rx == "carboxylic acid Grignard quench":
+        return Counter(H=-1)
+    if rx in {"alkyne double HCl addition", "alkyne double HBr addition"}:
+        return Counter({"H": 2, rx.split()[2][1:]: 2})
+    if rx == "polycarbonyl reduction":
+        reducible = mol.GetSubstructMatches(Chem.MolFromSmarts("[CX3;!$(C-[!#6])]=O"))
+        return Counter(H=2*len(reducible))
+    if rx == "polyol oxidation":
+        return Counter(H=-2*len(mol.GetSubstructMatches(Chem.MolFromSmarts("[OH]"))))
+    if rx in _DISPLACEMENTS:
+        leaving = mol.GetSubstructMatches(Chem.MolFromSmarts("[CX4]-[Cl,Br,I]"))
+        if len(leaving) == 1:
+            change = Counter(_counts(_DISPLACEMENTS[rx]))
+            change[mol.GetAtomWithIdx(leaving[0][1]).GetSymbol()] -= 1
+            return change
+    if rx in {"NaBH4 ketone reduction", "NaBH4 aldehyde reduction"}:
+        return Counter(H=2)
+    if rx in {"PCC primary alcohol oxidation", "PCC secondary alcohol oxidation"}:
+        return Counter(H=-2)
     if rx == "aromatic bromination":
         return Counter(Br=1, H=-1)
     if rx == "Grignard D2O quench":
@@ -66,7 +159,7 @@ def _delta(mol, rx):
                       "halide to nitrile": Counter(C=1, N=1)}[rx]
             change[leaving.pop()] = -1
             return change
-    if rx in {"five-membered thiolate closure", "dehydrohalogenation", "halide to azide"}:
+    if rx in {"five-membered thiolate closure", "dehydrohalogenation", "halide to azide", "alkoxide ring closure", _LOSS}:
         leaving = [a.GetSymbol() for a in mol.GetAtoms() if a.GetAtomicNum() in (17, 35, 53)]
         if len(leaving) == 1:
             change = Counter(N=3) if rx == "halide to azide" else Counter(H=-1)
@@ -86,15 +179,34 @@ def _skeleton(mol):
     return Chem.MolToSmiles(graph)
 
 
-def _inversion(mol, product, row):
+def _inversion(mol, product, row, reagent=""):
     """Compare local parity in the same ligand order; CIP priorities can change."""
-    if row["template"] not in {"halide to azide", "five-membered thiolate closure", "dimethylammonium displacement"}:
+    if (row["template"] not in {"five-membered thiolate closure", "dimethylammonium displacement", _ATTACK}
+            and not (row.get("mechanism") == "SN2" and row["template"] in _DISPLACEMENTS)
+            and row["template"] != "halide to azide"):
         return None
     site = row["sites"][5 if row["template"] == "five-membered thiolate closure" else 1]
     before = mol.GetAtomWithIdx(site[1])
     tags = (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
     if before.GetChiralTag() not in tags:
         return None
+    if (before.IsInRing() or row.get("_discovered")) and row["template"] in _DISPLACEMENTS:
+        # The two paths around a symmetric ring can be exchanged during
+        # canonicalization. Test the entire inverted graph in the original
+        # ligand slot, including the configuration of remote substituents.
+        from ._independent_review import _DONORS, _replace
+
+        leaving = [a.GetIdx() for a in before.GetNeighbors() if a.GetAtomicNum() in (17, 35, 53)]
+        donor = _DONORS.get(reagent)
+        if donor and len(leaving) == 1:
+            reference = Chem.RWMol(mol)
+            _replace(reference, site[1], leaving[0], donor)
+            Chem.SanitizeMol(reference)
+            retained = Chem.RWMol(reference)
+            retained.GetAtomWithIdx(site[1]).InvertChirality()
+            if Chem.MolToSmiles(retained) == Chem.MolToSmiles(reference):
+                return None
+            return Chem.MolToSmiles(reference) == Chem.MolToSmiles(product)
     if not row.get("_origins"):
         return False
     origins = row["_origins"][0]
@@ -110,6 +222,10 @@ def _inversion(mol, product, row):
         return False
     order = [old.index(i) for i in new]
     swaps = sum(a > b for i, a in enumerate(order) for b in order[i+1:])
+    if after.GetChiralTag() not in tags and not any(
+            s.type == Chem.StereoType.Atom_Tetrahedral and s.centeredOn == after.GetIdx()
+            for s in Chem.FindPotentialStereo(product)):
+        return None  # Displacement can also make two ligands identical.
     return after.GetChiralTag() in tags and (before.GetChiralTag() != after.GetChiralTag()) != bool(swaps % 2)
 
 
@@ -133,7 +249,7 @@ def _source_elements(reagent, medium):
     return None
 
 
-def _review(mol, rows, hint, reagent="", medium=""):
+def _review(mol, rows, hint, reagent="", medium="", *, partner=None):
     """Keep matched groups intact. A clue is evidence, never a preference."""
     accepted, excluded = [], []
     counts = Counter(a.GetSymbol() for a in Chem.AddHs(mol).GetAtoms())
@@ -154,12 +270,57 @@ def _review(mol, rows, hint, reagent="", medium=""):
                     composition["D"] = deuterons
                 neutral.append(_format(composition))
         delta = Counter(O=1) if reagent == "BH3 then PCC" else _delta(mol, rx)
+        if "acyl_exchange" in row.get("changes", {}):
+            # Only the acyl product is displayed. Account for the detached
+            # fragment, including any solvent regenerated by proton transfer.
+            changes = row["changes"]
+            donor = partner if partner is not None else Chem.MolFromSmiles(changes["net_inputs"])
+            delta = Counter(a.GetSymbol() for a in Chem.AddHs(donor).GetAtoms())
+            for fragment in changes["coproducts"]:
+                delta.subtract(a.GetSymbol() for a in Chem.AddHs(Chem.MolFromSmiles(fragment)).GetAtoms())
+        if rx == "benzylic alcohol bromination":
+            delta = Counter(H=-1, O=-1, Br=1)
+        if rx == "activated methylene deprotonation":
+            delta = Counter(H=-1)
+        if rx == "allylic fluoride displacement":
+            delta = Counter(F=1)
+        if rx == "hydroxide alkoxide closure":
+            leaving = mol.GetAtomWithIdx(row["sites"][6][1]).GetSymbol()
+            delta = Counter({"H": -1, leaving: -1})
+        if rx == "epoxide opening then ether closure":
+            delta = Counter(a.GetSymbol() for a in Chem.AddHs(partner).GetAtoms())
+            delta.subtract(Li=1, Cl=1)
+        if rx == "Claisen condensation":
+            delta = counts.copy()
+            carbons = 1 if reagent.startswith("NaOMe") else 2
+            delta.subtract(C=carbons, H=2*carbons+2, O=1)
+        if rx == "exhaustive N-alkylation":
+            hydrogens = next(a.GetTotalNumHs() for a in mol.GetAtoms() if a.GetAtomicNum() == 7)
+            carbons = (hydrogens + 1) * (2 if reagent.startswith("EtBr") else 1)
+            delta = Counter(C=carbons, H=2*carbons+1)
+        if rx == "enolate alkylation" and partner is not None:
+            delta = Counter(a.GetSymbol() for a in Chem.AddHs(partner).GetAtoms())
+            delta.subtract(H=1, Br=delta["Br"], I=delta["I"])
+        if rx == _ATTACK:
+            delta = Counter(a.GetSymbol() for a in Chem.AddHs(partner).GetAtoms())
+            delta[next(a.GetSymbol() for a in mol.GetAtoms() if a.GetAtomicNum() in (17, 35, 53))] -= 1
         if reagent == "PBr3 then Mg then carbonyl":
             delta = Counter(O=-1)  # the initial alcohol O leaves; the carbonyl O remains
         elif reagent == "primary amine/H+" and rx == "imine formation":
             delta = Counter(O=-1, H=-2)
         checks = ["Parsed product structures"]
         errors = []
+        if not any(a.GetNumRadicalElectrons() for a in mol.GetAtoms()) and any(
+                a.GetNumRadicalElectrons() for p in products for a in p.GetAtoms()):
+            errors.append("unexpected radical in a closed-shell product")
+        if rx == "alkene deuteration":
+            if len(products) != 1 or not products[0].HasSubstructMatch(Chem.MolFromSmarts("[2H]-C-C-[2H]")):
+                errors.append("expected one D at each end of the reduced double bond")
+            else:
+                checks.append("adjacent carbon-bound deuterium labels confirmed")
+        if reagent == "DCl" and sum(a.GetIsotope() == 2 and a.GetAtomicNum() == 1
+                                     for p in products for a in p.GetAtoms()) != 1:
+            errors.append("expected one added deuterium")
         if reagent in {"BD3", "D2O"}:
             pattern = "[2H]-[#6]-[#6]-[OH]" if reagent == "BD3" else "[2H]-[#6]"
             if (len(products) != 1 or not products[0].HasSubstructMatch(Chem.MolFromSmarts(pattern))
@@ -182,11 +343,24 @@ def _review(mol, rows, hint, reagent="", medium=""):
             if expected != actual:
                 errors.append("unexpected change in atom counts")
             # The first amination event reports the cation without its halide.
-            if charge + int(rx == "dimethylammonium displacement") != sum(Chem.GetFormalCharge(p) for p in products):
+            charge_delta = {"aniline diazotization": 1, "dimethylammonium displacement": 1,
+                            "activated methylene deprotonation": -1,
+                            "allylic fluoride displacement": -1,
+                            "exhaustive N-alkylation": 1,
+                            "carboxylic acid Grignard quench": -1}.get(rx, 0)
+            if charge + charge_delta != sum(Chem.GetFormalCharge(p) for p in products):
                 errors.append("unexpected net charge change")
             if not errors:
                 checks.append("net atom and charge changes match")
-            if reagent == "PBr3 then Mg then carbonyl":
+            if rx.startswith("intramolecular aldol"):
+                joined = Chem.RWMol(mol)
+                a, b = (row["sites"][i][1] for i in (1, 4))
+                joined.AddBond(a, b, Chem.BondType.SINGLE)
+                if len(products) != 1 or _skeleton(joined) != _skeleton(products[0]):
+                    errors.append("unexpected aldol ring connectivity")
+                else:
+                    checks.append("carbon skeleton closed at the reported alpha and carbonyl sites")
+            elif reagent == "PBr3 then Mg then carbonyl":
                 chain, _ = mol.GetSubstructMatch(Chem.MolFromSmarts("[CH2][OH]"))
                 carbonyl, _ = mol.GetSubstructMatch(Chem.MolFromSmarts("C=O"))
                 joined = Chem.RWMol(mol)
@@ -195,7 +369,9 @@ def _review(mol, rows, hint, reagent="", medium=""):
                     errors.append("unexpected carbon skeleton after carbonyl addition")
                 else:
                     checks.append("both carbon skeletons joined at the former alcohol and carbonyl carbons")
-            elif rx != "Diels-Alder" and not delta["C"] and not rx.endswith(("methyl shift", "ethyl shift")):
+            elif ("acyl_exchange" not in row.get("changes", {}) and
+                  rx not in {"Diels-Alder", "reductive ozonolysis", "hot permanganate cleavage"} and not delta["C"]
+                  and not rx.endswith(("methyl shift", "ethyl shift"))):
                 if skeleton is None:
                     skeleton = _skeleton(mol)
                 carbon_parts = sorted(part for p in products for part in _skeleton(p).split(".") if part)
@@ -205,7 +381,7 @@ def _review(mol, rows, hint, reagent="", medium=""):
                     checks.append("carbon skeleton retained")
         else:
             checks.append("net balance not checked for this transformation")
-        inverted = _inversion(mol, products[0], row)
+        inverted = _inversion(mol, products[0], row, reagent)
         if inverted is False:
             errors.append("expected spatial inversion was not confirmed")
         elif inverted:

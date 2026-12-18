@@ -6,7 +6,9 @@ from IPython.display import display
 import inspect
 import networkx as nx
 import pandas as pd
-import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
+from ._plots import _inline_plots
+from ._parameter_help import _help_html, _parameters
 from rdkit.Chem import rdMolDescriptors
 from .practice import (
     _Catalogue,
@@ -299,7 +301,7 @@ def _show_tool_value(name, value):
         )
     elif isinstance(value, tuple):
         for item in value:
-            if isinstance(item, plt.Figure):
+            if isinstance(item, Figure):
                 continue
             _show_tool_value(name, item)
     elif isinstance(value, dict) and name == "build_registry":
@@ -461,7 +463,8 @@ def dashboard(tab="Home"):
                 editor = note("Paste SMILES in the field above. Drawing needs anywidget and local Ketcher.")
 
             def update(_=None):
-                preview.value = _preview(control.value.strip()) if control.value.strip() else ""
+                s = control.value.strip()
+                preview.value = _preview(s) if s and s != "?" and not s.startswith("formula:") else ""
 
             def load(_):
                 if choices.value:
@@ -509,7 +512,7 @@ def dashboard(tab="Home"):
         }[graph.graph["status"]]
 
     def panel(title, hint, controls, calculate, label="Run", *, routes=None, reset_inputs=None,
-              exact_target=None):
+              exact_target=None, replan=None):
         run = button(label, "play", True)
         reset = button("Reset", "undo")
         save = button("Export HTML", "download")
@@ -530,7 +533,7 @@ def dashboard(tab="Home"):
             last = None
             interactive.children = ()
             try:
-                with capture_output() as report, pd.option_context(
+                with _inline_plots(), capture_output() as report, pd.option_context(
                     "display.max_columns", None, "display.max_rows", None, "display.max_colwidth", None
                 ):
                     message = calculate()
@@ -539,7 +542,8 @@ def dashboard(tab="Home"):
                 elif routes and routes():
                     from ._route_view import _route_view
                     interactive.children = (_route_view(w, ui.last_result, lambda s: send_to(s, "Workspace"),
-                                                        exact_target=exact_target),)
+                                                         exact_target=exact_target, replan=replan,
+                                                         open_board=open_board),)
                 with result:
                     report.show()
                 last = report
@@ -646,10 +650,32 @@ def dashboard(tab="Home"):
             },
         )
 
-    def synth():
-        workflows = [
-            "Single reaction",
-            "Coupling",
+    def validation():
+        audit = select("Check", ["Template syntax", "Chemistry examples", "Mechanism drawings",
+                                 "Chemistry Online · 48 exercises"])
+
+        def run():
+            if audit.value.startswith("Chemistry Online"):
+                checks = _exercise_checks()
+                passed = checks.Result.eq("Pass")
+                print(f"{passed.sum()} / {len(checks)} checks passed. Rows test specified steps, not automatic discovery.")
+                print("Connectivity ignores stereochemistry. Stereo requires isomeric identity. "
+                      "& joins co-products; | introduces a partner; ^ swaps inputs.")
+                display(_Catalogue(checks))
+                return "Checks passed" if passed.all() else "Review failed checks"
+            if audit.value == "Template syntax":
+                validate_reactions()
+            elif audit.value == "Mechanism drawings":
+                validate_mechanisms()
+            else:
+                display(validate_chemistry()["checks"])
+
+        return panel("Validation", "Check templates, mechanisms or worked examples. To search for a route, "
+                     "open Synthesis → Plan a route.", [audit], run, "Run validation")
+
+    def synth(named=False):
+        workflows = ["Single reaction", "Coupling"] if named else [
+            "Synthesis Studio",
             "Find matching reactions",
             "Reaction network",
             "Plan a route",
@@ -658,18 +684,18 @@ def dashboard(tab="Home"):
             "Compatibility & classification",
             "Reactive sites & elimination",
             "Reaction library",
-            "Validation",
         ]
         mode = select(
             "Workflow",
             workflows,
-            "Reaction network" if tab.casefold() in ("network", "reaction network") else None,
+            "Reaction network" if not named and tab.casefold() in ("network", "reaction network") else None,
         )
         first = text("Starting material", "CC(O)CC")
         second = text("Second reactant", "CCO")
         goal = text("Target", "CCC(C)=O")
-        shared["synthesis_fields"] = {"Starting material": first, "Second reactant": second, "Target": goal}
-        shared["synthesis_mode"] = mode
+        prefix = "template" if named else "synthesis"
+        shared[prefix + "_fields"] = {"Starting material": first, "Second reactant": second, "Target": goal}
+        shared[prefix + "_mode"] = mode
         category = select(
             "Category", ["All"] + sorted({d["category"] for d in reaction_registry.values()})
         )
@@ -886,15 +912,6 @@ def dashboard(tab="Home"):
             "Show", ["Template details", "All reaction names", "Registry", "Mechanism illustration"]
         )
         mech = select("Mechanism", sorted(mechanism_library))
-        audit = select(
-            "Check",
-            [
-                "Template syntax",
-                "Chemistry examples",
-                "Mechanism drawings",
-                "Chemistry Online · 48 exercises",
-            ],
-        )
         hint = note("")
 
         def info():
@@ -933,8 +950,11 @@ def dashboard(tab="Home"):
                 rx.value = old if old in options else preferred if preferred in options else options[0]
             info()
 
+        board = w.VBox()
+        if not named:
+            shared["board"] = board
         controls = [
-            diol_example,
+            board, diol_example,
             exercise_row,
             first,
             start,
@@ -949,7 +969,6 @@ def dashboard(tab="Home"):
             site,
             leaving,
             bulky,
-            audit,
             strategy,
             steps,
             limit,
@@ -980,7 +999,14 @@ def dashboard(tab="Home"):
         def arrange():
             m = mode.value
             show = []
-            if m == "Reaction network":
+            if m == "Synthesis Studio":
+                from ._whiteboard import _whiteboard
+                hint.value = ("<b>Synthesis Studio</b> · One project, two layouts. Load an example or edit "
+                              "your scheme, then click <b>Run synthesis</b>. Use ? for gaps.")
+                if not board.children:
+                    board.children = (_whiteboard(w, shared, clear_synthesis, lambda: frame.run_button.click()),)
+                show = [board]
+            elif m == "Reaction network":
                 hint.value = "Start here: leave the example filled in and click <b>Run synthesis</b>. M1 is the start; arrow numbers refer to the reaction legend. Use Add or edit one template per line."
                 show = [
                     start,
@@ -1041,9 +1067,6 @@ def dashboard(tab="Home"):
                     show.append(search)
                 elif library.value == "Mechanism illustration":
                     show.append(mech)
-            elif m == "Validation":
-                hint.value = "Select Chemistry Online to replay the textbook checks. For multistep searches, choose Plan a route → Load exercise."
-                show = [audit]
             elif m == "Find matching reactions":
                 hint.value = "List matching single-input reactions. Choose All to search every category."
                 show = [first, category]
@@ -1068,7 +1091,6 @@ def dashboard(tab="Home"):
             listen(item, update_names)
         for item in (site, library, view, subset):
             listen(item, arrange)
-        switch()
 
         products = select("Product or intermediate", [])
         inspect_button = button("Predict spectra", "line-chart")
@@ -1093,6 +1115,8 @@ def dashboard(tab="Home"):
         def calculate():
             products.options = ()
             m = mode.value
+            if m == "Synthesis Studio":
+                return board.children[0].calculate()
             if m == "Reaction network":
                 return network()
             if m == "Reaction library":
@@ -1111,25 +1135,6 @@ def dashboard(tab="Home"):
                     reaction_info(rx.value)
                 else:
                     raise ValueError("Clear the filter or choose another category.")
-                return
-            if m == "Validation":
-                if audit.value.startswith("Chemistry Online"):
-                    checks = _exercise_checks()
-                    passed = checks.Result.eq("Pass")
-                    print(
-                        f"{passed.sum()} / {len(checks)} checks passed. Rows test specified steps, not automatic discovery."
-                    )
-                    print(
-                        "Connectivity ignores stereochemistry. Stereo requires isomeric identity. & joins co-products; | introduces a partner; ^ swaps inputs."
-                    )
-                    display(_Catalogue(checks))
-                    return "Checks passed" if passed.all() else "Review failed checks"
-                if audit.value == "Template syntax":
-                    validate_reactions()
-                elif audit.value == "Mechanism drawings":
-                    validate_mechanisms()
-                else:
-                    display(validate_chemistry()["checks"])
                 return
             a = compound(first)
             print(m, "·", a)
@@ -1205,7 +1210,7 @@ def dashboard(tab="Home"):
                 return
             if m == "Compare reactions":
                 if any(n in coupling_library for n in templates()):
-                    raise ValueError("Use single-input templates here. For two inputs choose Coupling.")
+                    raise ValueError("Use single-input templates here. For two inputs choose Reactions → Named template → Coupling.")
                 display(_Catalogue(compare_reactions(a, templates(), show=draw.value)))
                 return
             if m == "Reactive sites & elimination":
@@ -1282,11 +1287,13 @@ def dashboard(tab="Home"):
                                     "display")
                 forms.append(chooser)
         frame = panel(
-            "Synthesis",
+            "Reactions" if named else "Synthesis",
+            "Choose a template for one or two reactants." if named else
             "Choose a workflow. For a map of possible products, select <b>Reaction network</b>.",
-            [mode, hint, *forms, handoff],
+            [hint, *forms, handoff],
             calculate,
-            "Run synthesis",
+            "Run template" if named else "Run synthesis",
+            reset_inputs=(lambda: shared["reset_template"]()) if named else None,
         )
 
         def clear_synthesis():
@@ -1298,7 +1305,29 @@ def dashboard(tab="Home"):
                      extras, major, draw, explain, site, leaving, bulky, library, mech, view, forward,
                      destination, route_length, path_limit):
             listen(item, clear_synthesis)
-        return frame
+        listen(mode, clear_synthesis)
+        switch()
+        if named:
+            return w.VBox([mode, frame])
+        view_mode = w.ToggleButtons(description="Studio", options=["Scheme", "Sequences"]).add_class("octk-modes")
+        shared["studio_view"] = view_mode
+        body = w.VBox()
+
+        def show_view():
+            studio_active = mode.value == "Synthesis Studio"
+            visible(view_mode, studio_active)
+            body.children = (sequences() if studio_active and view_mode.value == "Sequences" else frame,)
+
+        listen(mode, show_view)
+        listen(view_mode, show_view)
+        show_view()
+        return w.VBox([mode, view_mode, body])
+
+    def open_board(project):
+        shell.go("Synthesis")
+        shared["studio_view"].value = "Scheme"
+        shared["synthesis_mode"].value = "Synthesis Studio"
+        shared["board"].children[0].load(project)
 
     def retro():
         target = text("Target", "CCOC(C)=O")
@@ -1341,18 +1370,33 @@ def dashboard(tab="Home"):
         replay = check("Review competing products", False)
         exclude = text("Exclude templates · separate with ;", "")
         exclude.placeholder = "e.g. esterification; ester aminolysis"
+        allowed = field(w.SelectMultiple, "Allowed reagents", options=sorted(_profiles), rows=5)
+        start = text("Required start")
+        via = text("Make intermediate")
+        final = field(w.Combobox, "Last template", options=sorted(reaction_registry))
+        diverse = check("Diversify final cuts")
+        start.placeholder = "Optional SMILES · added to stock for this search"
+        restriction = shell.details("Starting material & available reagents", [
+            note("Select one or more profiles to require a matching prediction at every step. "
+                 "Ctrl/Cmd-click to deselect. Empty means unrestricted. Solvents and workups are assumed."),
+            start, structure_picker(start), allowed, line(final, diverse),
+            note("Optional: require an intermediate to be made and consumed. Remove it from stock."),
+            via, structure_picker(via),
+        ])
         only = check("Only from stock", False)
         carbon = check("Trace all target carbon to stock", False)
         assist = check("Use local AI suggestions · exact replay required")
         method = select("Search order", ["guided", "astar", "breadth"])
+        ranking = select("Route priority", ["balanced", "shortest", "minimal protection", "stock carbon", "convergent"])
         ahead = field(w.IntSlider, "Forward levels", min=0, max=2, value=1)
         strategy = w.VBox([line(method, ahead, carbon, assist), line(exclude, avoid_minor),
-                           line(prefer, replay)])
+                           line(ranking, prefer, replay)])
         count = field(w.IntSlider, "Routes to show", min=1, max=15, value=5)
         drawings = check("Draw routes", True)
         presets = {
             "Ester from two branches": ("CCOC(C)=O", "CCBr; CC#N", 3),
             "Trace a carbon bond": ("CC(O)CC", "CC=O; CCBr", 2),
+            "Protect a longer aldehyde": ("CC(O)CCC=O", "CC(=O)CCC=O", 3),
             "Meet at a primary alcohol": ("CCC=O", "CCCOC(C)=O", 2),
             "Protect during ester reduction": ("OCCC=O", "CCOC(=O)CC=O", 3),
             "Protect an alcohol": ("CC(O)CCO", "O=CCCO; C[Mg]Br", 3),
@@ -1375,17 +1419,27 @@ def dashboard(tab="Home"):
                 "COc1ccc(-c2ccc(C#N)cc2)cc1",
                 "COc1ccc(I)cc1; N#Cc1ccc(Br)cc1; CC1(C)OB(B2OC(C)(C)C(C)(C)O2)OC1(C)C", 2),
             "Compare ester routes": ("CCOC(C)=O", "CC(=O)O; CCO; CCC(C)=O", 1),
+            "Alkylate a cyclic keto ester": ("CCCC1CCCC1=O", "CCOC(=O)CCCCC(=O)OCC; CCCBr", 3),
+            "Fuse rings by conjugate addition": ("CC1CC(=O)CC2CCCC(=O)C12", "O=C1CCCCC1; CC=CC(C)=O", 4),
         }
         preset = select("Example", list(presets))
         load = button("Load route example", "refresh")
 
         def load_example(_):
+            start.value = ""
+            via.value = final.value = ""
+            diverse.value = preset.value == "Compare ester routes"
+            allowed.value = (("ethylene glycol/H+", "NaBH4", "H2O/H+")
+                             if preset.value in ("Protect an aldehyde", "Protect a longer aldehyde") else ())
             target.value, stock.value, depth.value = presets[preset.value]
             only.value = strict.value = protect.value = drawings.value = True
             method.value, ahead.value, carbon.value = "guided", 1, False
             variants.value = assist.value = False
             avoid_minor.value, exclude.value = False, ""
             replay.value = prefer.value = preset.value == "Inspect a competing site"
+            ranking.value = "balanced"
+            if preset.value in ("Alkylate a cyclic keto ester", "Fuse rings by conjugate addition"):
+                carbon.value = replay.value = True
             if preset.value in ("Couple an aryl iodide", "Prepare a boronate partner"):
                 ahead.value, carbon.value, replay.value = 0, True, True
             if preset.value == "Prepare the amine partner":
@@ -1397,6 +1451,9 @@ def dashboard(tab="Home"):
         load.on_click(load_example)
         examples = line(preset, load)
         def open_scheme(payload):
+            start.value, allowed.value = "", ()
+            via.value = final.value = ""
+            diverse.value = False
             molecule, inventory = payload
             kind.value = "Compare routes"
             target.value, stock.value = molecule, "; ".join(inventory)
@@ -1437,9 +1494,14 @@ def dashboard(tab="Home"):
                 display(value)
                 return "AI proposals · unverified steps lack an exact toolkit replay. ZINC is a stock snapshot."
             if kind.value == "Compare routes":
+                sources = [v.strip() for v in stock.value.split(";") if v.strip()]
+                if start.value.strip():
+                    sources.append(start.value.strip())
                 value = plan_retrosynthesis(
-                    name, [v.strip() for v in stock.value.split(";") if v.strip()],
-                    depth.value, limit.value, count.value, strict_stereo=strict.value,
+                    name, sources, depth.value, limit.value, count.value, strict_stereo=strict.value,
+                    required_start=start.value.strip() or None, reagents=allowed.value,
+                    final_reaction=final.value.strip() or None, via=via.value.strip() or None,
+                    diverse_cuts=diverse.value,
                     protection=protect.value, stock_only=only.value, show=drawings.value,
                     search=method.value, forward_depth=ahead.value, carbon_stock=carbon.value,
                     ai_assist=assist.value,
@@ -1447,10 +1509,13 @@ def dashboard(tab="Home"):
                     exclude=[rx.strip() for rx in exclude.value.split(";") if rx.strip()],
                     avoid_minor=avoid_minor.value,
                     prioritize_selectivity=prefer.value, review_competition=replay.value,
+                    route_priority=ranking.value,
                 )
                 shared["result"] = ui.last_result = value
                 _show_tool_value("plan_retrosynthesis", value)
                 suffix = " · budget reached" if value["limited"] else ""
+                if value["carbon_pruned"]:
+                    suffix += f" · {value['carbon_pruned']} branches skipped by carbon tracing"
                 return (f"{value['status']} · {value['found']} routes · "
                         f"{value['forward_expanded']} forward / {value['reverse_expanded']} reverse "
                         f"expansions · {value['meetings']} intersections{suffix}")
@@ -1482,7 +1547,7 @@ def dashboard(tab="Home"):
             visible(advanced, kind.value not in ("One step", skeletons))
             for control in (depth, limit):
                 visible(control, kind.value not in ("One step", ai, skeletons))
-            for control in (examples, switches, strategy):
+            for control in (examples, switches, strategy, restriction):
                 visible(control, compare)
             visible(count, compare or kind.value == ai)
             visible(verify, not compare and kind.value not in (ai, skeletons))
@@ -1498,14 +1563,20 @@ def dashboard(tab="Home"):
             target.value = smiles
             strict.value, variants.value = True, False
 
+        def replan(smiles):
+            start.value = smiles
+            only.value = True
+            restriction.selected_index = 0
+
         frame = panel(
             "Retrosynthesis",
             "Choose <b>Skeletons and cuts</b> to compare carbon graphs, or <b>Compare routes</b> for forward-checked plans. Separate stock with semicolons. Carbon tracing requires stock. Set forward levels to 0 for reverse search alone.",
-            [kind, examples, target, editor, stock, inventory, depth, switches, advanced, verify],
+            [kind, examples, target, editor, stock, inventory, restriction, depth, switches, advanced, verify],
             calculate,
             "Build tree",
             routes=lambda: kind.value == "Compare routes" and drawings.value,
             exact_target=set_exact_target,
+            replan=replan,
         )
         listen(kind, show_settings)
         def require_stock():
@@ -1515,7 +1586,8 @@ def dashboard(tab="Home"):
 
         listen(carbon, require_stock)
         for item in (target, stock, depth, limit, verify, strict, variants, protect, avoid_minor,
-                     prefer, replay, exclude, only, carbon, assist, method, ahead, count, drawings):
+                     prefer, replay, exclude, only, carbon, assist, method, ranking, ahead, count, drawings, start, allowed,
+                     via, final, diverse):
             listen(item, frame.clear_previous)
         show_settings()
         return frame
@@ -1537,9 +1609,12 @@ def dashboard(tab="Home"):
                     "range midpoints otherwise.")
             mol = molecule(source)
             lines = [] if resolved else _ring_lines(mol, rows, 400)
+            if any(" · face " in r.environment for r in rows):
+                note += (" Face A/B are distinct environments with shared possible atom indices. "
+                         "The model does not assign which is farther downfield.")
             if pairs := _diastereotopic_sites(mol):
                 note += (f" Diastereotopic CH₂ at atom indices {', '.join(map(str, pairs))}: "
-                         "the table groups both protons. Use Coupled CH₂ with assigned shifts and J values.")
+                         "use Coupled CH₂ with assigned shifts and J values to simulate the pair.")
             if lines:
                 note += (" The second-order trace models supported rings independently, with "
                          "estimated shifts and couplings. It excludes coupling to other groups.")
@@ -1721,7 +1796,8 @@ def dashboard(tab="Home"):
         if len(model_line.children) > 1:
             model_line.children[1].on_click(lambda _: setattr(solvent, "index", 0))
         for filename, label in (("shift-model-v2.json", "Load V2 model"),
-                                ("shift-model-v2-shell.json", "Load extended V2")):
+                                ("shift-model-v2-shell.json", "Load extended V2"),
+                                ("shift-model-v2-paths.json", "Load path model")):
             if not data or not (data / filename).is_file():
                 continue
             load_v2 = button(label, "folder-open")
@@ -1797,7 +1873,23 @@ def dashboard(tab="Home"):
         shared["inspect_product"] = inspect_product
         return lab
 
+    def studio(label, base, factory):
+        toggle = w.ToggleButton(description=label, icon="pencil", layout=w.Layout(width="220px"))
+        body = w.VBox()
+
+        def switch(change):
+            if change.new and not body.children:
+                body.children = (factory(w, shared),)
+            visible(body, change.new)
+            visible(base, not change.new)
+
+        toggle.observe(switch, "value")
+        return w.VBox([toggle, body, base])
+
     def stereo():
+        from .carbohydrates import fischer_projection
+        from ._stereo_studio import _stereo_studio
+
         def rs(s):
             data = assign_rs(s)
             if not data:
@@ -1806,13 +1898,15 @@ def dashboard(tab="Home"):
                 print(f"Atom {i} · {r['configuration']} · {r['sense']}")
                 display(r["ligands"])
 
-        return analysis(
+        base = analysis(
             "Stereochemistry",
-            "Use isomeric SMILES for R/S or E/Z. Try CC1CCCCC1 for chair analysis.",
+            "Use isomeric SMILES for R/S or E/Z. For a custom Fischer backbone, "
+            "choose fischer_projection in Index. Try CC1CCCCC1 for chair analysis.",
             "C[C@H](O)CC",
             {
                 "Chirality": chirality,
                 "R/S priorities": rs,
+                "Fischer projection": fischer_projection,
                 "E/Z assignment": assign_ez,
                 "Stereoisomers": stereoisomers,
                 "Mirror image": mirror_image,
@@ -1825,6 +1919,8 @@ def dashboard(tab="Home"):
                 "Steric contacts": steric_interactions,
             },
         )
+
+        return studio("Stereo studio", base, _stereo_studio)
 
     def quantum():
         return analysis(
@@ -2042,6 +2138,7 @@ def dashboard(tab="Home"):
         answer = w.HTML()
         options = {
             ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth"],
+            ("plan_retrosynthesis", "route_priority"): ["balanced", "shortest", "minimal protection", "stock carbon", "convergent"],
             ("predict_reaction","reagent"):list(_profiles),
             ("generate_mechanism", "reagent"): [*_donors, *_surface_keys],
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
@@ -2187,6 +2284,7 @@ def dashboard(tab="Home"):
                     "Use the brackets and quotes shown in the editable examples. A blank optional field uses the function default."
                 )
             if name == "solve_spectra":
+                hints.append("For selected EI fragments use ei_mz=[31, 45]. Supported cleavages break ties only.")
                 hints.append("Enter (ppm, splitting, H count) triples, carbon ppm and IR cm⁻¹. Clear unused lists. Try C8H10O with [(7.2,'m',5),(4.15,'exchange',1),(3.7,'t',2),(2.7,'t',2)]. Check scope for the assumed ring system.")
                 hints.append("Use formula None for a mixed shortlist. Cross-peaks use input order from 1, e.g. [('HSQC',1,1)]. For guided editing open Spectra → Compare unknowns.")
             if name in ("solve_spectra", "ir_compare"):
@@ -2212,6 +2310,9 @@ def dashboard(tab="Home"):
                 + "".join("<br><i>" + escape(h) + "</i>" for h in hints)
                 + "</div>"
             )
+            definitions = {key: f"{status} · {meaning}" for key, status, meaning in _parameters(name, fn)}
+            if definitions:
+                description.value += _help_html("What do these parameters mean?", definitions.items())
             for key, value in values.items():
                 if (name, key) in options and (value in options[name, key] or value is None):
                     control = select(key, options[name, key], value)
@@ -2223,15 +2324,7 @@ def dashboard(tab="Home"):
                     control = text(key, "" if value is None else str(value))
                     if value is None:
                         control.placeholder = "Optional · None"
-                control.tooltip = (
-                    key
-                    + " · "
-                    + (
-                        "required"
-                        if signature.parameters[key].default is inspect.Parameter.empty
-                        else "default: " + repr(signature.parameters[key].default)
-                    )
-                )
+                control.tooltip = key + " · " + definitions[key]
                 editors[key] = control
             if name in ("predict_reaction", "generate_mechanism"):
 
@@ -2267,11 +2360,15 @@ def dashboard(tab="Home"):
                 listen(editors["reaction"], set_pair)
                 set_pair()
             widgets = []
+            if name == "fischer_projection":
+                widgets.append(note("Enter a sugar or draw/paste a structure. Optional backbone: top to bottom "
+                                    "using zero-based atom_indices, e.g. [3, 1, 2] for N[C@@H](C)C(=O)O. "
+                                    "Horizontal bonds point toward you; vertical bonds point away."))
             for key, control in editors.items():
                 widgets.append(control)
                 if isinstance(control, w.Text) and key in {
                     "name", "smiles", "substrate", "second", "target", "structure", "start",
-                    "reactant", "product", "molecule", "dienophile", "diene",
+                    "reactant", "product", "molecule", "dienophile", "diene", "required_start",
                 } and name not in ("dashboard", "pubchem_section"):
                     widgets.append(structure_picker(control))
             fields.children = tuple(widgets) or (note("No inputs required."),)
@@ -2368,11 +2465,20 @@ def dashboard(tab="Home"):
             from ._course_hub import _course_hub
             hub = _course_hub(w, course_mode, chapter, exercise if lessons else tool, open_practice)
         if lessons:
+            launch = button("Open topic in Synthesis Studio", "share-alt")
+
+            def launch_topic(_):
+                shell.go("Synthesis")
+                shared["studio_view"].value = "Scheme"
+                shared["synthesis_mode"].value = "Synthesis Studio"
+                shared["board"].children[0].open_topic(course_mode, chapter.value)
+
+            launch.on_click(launch_topic)
             form = panel(
                 course_mode,
                 "Choose a topic and an example. Predict the result, click <b>Run tool</b>, then open "
                 "<b>Check your reasoning</b>. Edit the inputs to experiment or restore the original example.",
-                [chapter, exercise, hub, description, fields, reload, answer, example],
+                [chapter, exercise, launch, hub, description, fields, reload, answer, example],
                 execute,
                 "Run tool",
             )
@@ -2435,7 +2541,9 @@ def dashboard(tab="Home"):
         remove = button("Remove", "trash")
         destination = select("Send to", [
             "Retrosynthesis · Target", "Retrosynthesis · Add to stock",
-            "Synthesis · Starting material", "Synthesis · Second reactant", "Synthesis · Target",
+            "Reactions · Starting material", "Reactions · Second reactant",
+            "Synthesis · Starting material", "Synthesis · Target",
+            "Synthesis · Studio node",
             "Prediction · Substrate", "Prediction · Partner", "Puzzle · Structure",
             "Spectroscopy · Add candidate",
         ])
@@ -2467,16 +2575,23 @@ def dashboard(tab="Home"):
                     canvas.load_id += 1
                 elif action is send:
                     tab_name, role = destination.value.split(" · ")
-                    if tab_name == "Synthesis":
+                    if tab_name == "Reactions":
+                        shell.go("Reactions")
+                        shared["reaction_mode"].value = "Named template"
+                        if role == "Second reactant":
+                            shared["template_mode"].value = "Coupling"
+                        shared["template_fields"][role].value = s
+                    elif tab_name == "Synthesis":
                         tabs.selected_index = names.index(tab_name)
                         mode = shared["synthesis_mode"]
-                        if role == "Target":
-                            mode.value = "Plan a route"
-                        elif role == "Second reactant":
-                            mode.value = "Coupling"
-                        elif shared["synthesis_fields"][role].layout.display == "none":
-                            mode.value = "Single reaction"
-                        shared["synthesis_fields"][role].value = s
+                        if role == "Studio node":
+                            shared["studio_view"].value = "Scheme"
+                            mode.value = "Synthesis Studio"
+                            shared["board"].children[0].accept_structure(s)
+                        else:
+                            if role == "Target" or shared["synthesis_fields"][role].layout.display == "none":
+                                mode.value = "Plan a route"
+                            shared["synthesis_fields"][role].value = s
                     elif tab_name == "Spectroscopy":
                         tabs.selected_index = names.index(tab_name)
                         shared["add_spectral_candidate"](s)
@@ -2590,11 +2705,51 @@ def dashboard(tab="Home"):
 
     def reactions():
         from ._reaction_view import _reaction_view
-        return _reaction_view(w, shared, use_structure, send_to)
+        from ._arrow_editor import _arrow_editor
+        mode = w.ToggleButtons(description="Use", options=["Predict", "Named template", "Mechanism editor"],
+                               style={"button_width": "auto"}).add_class("octk-modes")
+        shared["reaction_mode"] = mode
+        views = {"Predict": _reaction_view(w, shared, use_structure, send_to)}
+        body = w.VBox([views["Predict"]])
+
+        def reset_template():
+            views["Named template"] = synth(named=True)
+            body.children = (views[mode.value],)
+
+        def show_mode():
+            if mode.value not in views:
+                views[mode.value] = synth(named=True) if mode.value == "Named template" else _arrow_editor(w, shared)
+            body.children = (views[mode.value],)
+
+        shared["reset_template"] = reset_template
+        listen(mode, show_mode)
+        return w.VBox([mode, body])
 
     def problems():
         from ._problem import _problem_panel
         return _problem_panel(w, field, select, button, line, shared, shell.go)
+
+    def blind():
+        from ._blind_view import _blind_view
+        return _blind_view(w, shared, field, button, line)
+
+    def sequences():
+        from ._sequence_view import _sequence_view
+        if "sequence_panel" not in shared:
+            shared["sequence_panel"] = _sequence_view(w, shared, field, button, line)
+        return shared["sequence_panel"]
+
+    def elucidation():
+        from ._elucidation_view import _elucidation_view
+        return _elucidation_view(w, shared, field, button, line)
+
+    def reasoning():
+        from ._reasoning_view import _reasoning_view
+        return _reasoning_view(w, shared, field, button, line)
+
+    def approach():
+        from ._approach_view import _approach_view
+        return _approach_view(w, shared, field, button, line)
 
     factories = {
         "Molecules": molecules,
@@ -2615,6 +2770,11 @@ def dashboard(tab="Home"):
         "Favorites": lambda: shell.home(),
         "Reactions": reactions,
         "Problems": problems,
+        "Blind Test Studio": blind,
+        "Validation": validation,
+        "Structure elucidation": elucidation,
+        "Reaction reasoning": reasoning,
+        "3D approach": approach,
     }
     names = list(factories)
     short = [
@@ -2632,10 +2792,12 @@ def dashboard(tab="Home"):
         "CHMB41",
         "CHMB42",
         "Exams",
-        "Home", "Favorites", "Reactions", "Problems",
+        "Home", "Favorites", "Reactions", "Problems", "Blind test", "Validation", "Elucidation",
+        "Reasoning", "Approach",
     ]
     aliases = {label.casefold(): i for labels in (names, short) for i, label in enumerate(labels)}
     aliases.update({"network": 1, "reaction network": 1, "tools": 8, "all tools": 8})
+    aliases.update({"sequences": 1, "reaction sequences": 1})
     requested = (
         None
         if tab.casefold() in aliases
@@ -2683,6 +2845,8 @@ def dashboard(tab="Home"):
 
     ui._report_html = dashboard_snapshot
     open_tab()
+    if tab.casefold() in ("sequences", "reaction sequences"):
+        shared["studio_view"].value = "Sequences"
     return ui
 
 

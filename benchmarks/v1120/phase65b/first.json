@@ -1,0 +1,52 @@
+{
+  "7.1": {
+    "candidates": [
+      [
+        "COC(=O)c1cnc(CCc2ccccc2)c(NC(=O)OCc2ccccc2)c1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "COC(=O)c1cnc(CCc2ccccc2)c(NC(=O)OCc2ccccc2)c1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "H2/Pd",
+        "status": "unranked"
+      }
+    ]
+  },
+  "7.11": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "BH3.SMe2/catalytic (S)-2-methyl-CBS"
+      }
+    ]
+  },
+  "7.3": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "H2/RhCl(PPh3)3"
+      }
+    ]
+  },
+  "7.5": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "Zn"
+      }
+    ]
+  }
+}

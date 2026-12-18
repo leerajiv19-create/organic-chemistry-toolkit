@@ -1,15 +1,15 @@
 from rdkit import Chem
 from numbers import Integral
 import numpy as np
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 
 
 def draw_mechanism(
     smiles, arrows=None, numbering=False, title=None, figsize=(9, 5), *, single_electron=False
 ):
     """Draw a 2D mechanism panel with curved electron-pushing arrows."""
-    _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron)
-    plt.show()
+    fig = _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron)
+    _show(fig)
 
 
 def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron, *, figure=None):
@@ -59,7 +59,7 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
     image = Image.open(io.BytesIO(drawer.GetDrawingText()))
 
     if figure is None:
-        fig, ax = plt.subplots(figsize=figsize)
+        fig, ax = _subplots(figsize=figsize)
     else:
         fig, ax = figure, figure.subplots()
     ax.imshow(image)

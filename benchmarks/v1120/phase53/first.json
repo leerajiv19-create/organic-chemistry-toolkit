@@ -1,0 +1,64 @@
+{
+  "10.1": "aromatic",
+  "10.2": "nonaromatic",
+  "10.3": "unresolved",
+  "10.4": "unresolved",
+  "10.5": "aromatic",
+  "10.6": "aromatic",
+  "2b": {
+    "candidates": [
+      [
+        "C[C@@H]1CCC[C@@H]1N=[N+]=[N-]"
+      ]
+    ],
+    "favored": [
+      [
+        "C[C@@H]1CCC[C@@H]1N=[N+]=[N-]"
+      ]
+    ],
+    "status": "ranked"
+  },
+  "2c": {
+    "candidates": [],
+    "favored": [],
+    "status": "no prediction"
+  },
+  "2d": {
+    "candidates": [],
+    "favored": [],
+    "status": "no prediction"
+  },
+  "2e": {
+    "candidates": [],
+    "favored": [],
+    "status": "no prediction"
+  },
+  "7a": {
+    "candidates": [
+      [
+        "C[C@H]1C=CCCC1"
+      ]
+    ],
+    "favored": [
+      [
+        "C[C@H]1C=CCCC1"
+      ]
+    ],
+    "status": "ranked"
+  },
+  "7b": {
+    "candidates": [
+      [
+        "CCO[C@@H](CC)[C@@H](C)C(C)C"
+      ],
+      [
+        "CC/C=C(/C)C(C)C"
+      ],
+      [
+        "CC=C[C@@H](C)C(C)C"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  }
+}

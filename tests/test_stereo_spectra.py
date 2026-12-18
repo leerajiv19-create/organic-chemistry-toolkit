@@ -25,7 +25,7 @@ def test_equal_j_is_opt_in_and_excludes_vinyl_coupling():
 def test_distinct_vinyl_couplings_do_not_merge_with_alkyl_coupling():
     def splits(s):
         return {r.atoms: r.splitting for r in k.predict_h_nmr(s, equal_j=True).itertuples()
-                if r.environment == "vinyl"}
+                if r.environment.startswith("vinyl")}
 
     assert splits("C/C=C\\C(C)C") == {(1,): "dq", (2,): "dd"}
     assert splits("CC=C") == {(1,): "m", (2,): "m"}

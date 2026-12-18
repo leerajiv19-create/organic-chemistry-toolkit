@@ -7,7 +7,7 @@ from scipy.interpolate import PchipInterpolator
 from math import comb
 from IPython.display import display
 import numpy as np
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 import random
 from rdkit.Chem import rdMolDescriptors
 from rdkit.Chem import rdMolTransforms
@@ -152,12 +152,11 @@ def arrhenius(Ea, A=1e13, Tmin=250, Tmax=500):
     T = np.linspace(Tmin, Tmax, 200)
     k = A * np.exp(-(Ea * 1000) / (R * T))
 
-    plt.semilogy(T, k)
-    plt.xlabel("Temperature (K)")
-    plt.ylabel("Rate constant")
-    plt.title("Arrhenius equation")
-    plt.grid()
-    plt.show()
+    fig, ax = _subplots()
+    ax.semilogy(T, k)
+    ax.set(xlabel="Temperature (K)", ylabel="Rate constant", title="Arrhenius equation")
+    ax.grid()
+    _show(fig)
 
 
 def reaction_enthalpy(broken, formed):
@@ -252,10 +251,10 @@ def boltzmann(energies, T=298.15):
     for i, population in enumerate(populations, 1):
         print(f"Conformer {i}: {population:.2f}%")
 
-    plt.bar(range(1, len(energies) + 1), populations)
-    plt.xlabel("Conformer")
-    plt.ylabel("Population (%)")
-    plt.show()
+    fig, ax = _subplots()
+    ax.bar(range(1, len(energies) + 1), populations)
+    ax.set(xlabel="Conformer", ylabel="Population (%)")
+    _show(fig)
 
 
 def halogen_pattern(name):
@@ -272,12 +271,10 @@ def halogen_pattern(name):
     intensity = intensity / max(intensity) * 100
     masses = M + 2 * np.arange(len(intensity))
 
-    plt.stem(masses, intensity)
-    plt.xlabel("Approximate m/z")
-    plt.ylabel("Relative intensity (%)")
-    plt.title(_mol_label(name))
-    plt.ylim(0, 110)
-    plt.show()
+    fig, ax = _subplots()
+    ax.stem(masses, intensity)
+    ax.set(xlabel="Approximate m/z", ylabel="Relative intensity (%)", title=_mol_label(name), ylim=(0, 110))
+    _show(fig)
 
 
 def _ei_fragments(mol):
@@ -438,13 +435,12 @@ def torsional_energy(name, a, b, c, d):
     energies = np.array(energies)
     energies -= np.min(energies)
 
-    plt.plot(angles, energies)
-    plt.xlabel("Dihedral angle (degrees)")
-    plt.ylabel("Relative energy (kcal/mol)")
-    plt.title(f"{_mol_label(name)} (rigid scan {a}-{b}-{c}-{d})")
-    plt.xticks(np.arange(0, 361, 60))
-    plt.grid()
-    plt.show()
+    fig, ax = _subplots()
+    ax.plot(angles, energies)
+    ax.set(xlabel="Dihedral angle (degrees)", ylabel="Relative energy (kcal/mol)",
+           title=f"{_mol_label(name)} (rigid scan {a}-{b}-{c}-{d})", xticks=np.arange(0, 361, 60))
+    ax.grid()
+    _show(fig)
 
 
 def conformations(name, n=50):
@@ -474,12 +470,11 @@ def conformations(name, n=50):
     print("Energy difference:", np.ptp(energies), "kcal/mol")
 
     energies -= np.min(energies)
-    plt.plot(sorted(energies), "o")
-    plt.xlabel("Conformation")
-    plt.ylabel("Relative energy (kcal/mol)")
-    plt.title(_mol_label(name))
-    plt.grid()
-    plt.show()
+    fig, ax = _subplots()
+    ax.plot(sorted(energies), "o")
+    ax.set(xlabel="Conformation", ylabel="Relative energy (kcal/mol)", title=_mol_label(name))
+    ax.grid()
+    _show(fig)
 
 
 def fukui(name, basis="6-31+g*"):
@@ -599,23 +594,20 @@ def huckel(name, alpha=0, beta=-1):
                 remaining -= 1
         group_occupations.append(occ)
 
-    plt.figure(figsize=(5.5, 7))
+    fig, ax = _subplots(figsize=(5.5, 7))
     for (energy, deg), occ in zip(groups, group_occupations):
         span = 0.65
         step = span / deg
         bar_w = min(0.32, step * 0.72)
         for k, count in enumerate(occ):
             cx = 0.5 - span / 2 + (k + 0.5) * step
-            plt.hlines(energy, cx - bar_w / 2, cx + bar_w / 2, linewidth=2)
+            ax.hlines(energy, cx - bar_w / 2, cx + bar_w / 2, linewidth=2)
             arrows = ["", "↑", "↑↓"][count]
-            plt.text(cx, energy, arrows, ha="center", va="bottom", fontsize=12)
+            ax.text(cx, energy, arrows, ha="center", va="bottom", fontsize=12)
 
-    plt.ylabel("Orbital energy")
-    plt.xticks([])
-    plt.title(f"{_mol_label(name)} - Huckel MO diagram")
-    plt.xlim(0, 1)
-    plt.margins(y=0.12)
-    plt.show()
+    ax.set(ylabel="Orbital energy", xticks=[], title=f"{_mol_label(name)} - Huckel MO diagram", xlim=(0, 1))
+    ax.margins(y=0.12)
+    _show(fig)
 
     return energies, orbitals
 
@@ -707,13 +699,12 @@ def competing_reactions(Ea1, Ea2, G1, G2, T=298.15):
     x = [0, 1, 2]
     xx = np.linspace(0, 2, 300)
 
-    plt.plot(xx, PchipInterpolator(x, [0, Ea1, G1])(xx), label="Product 1")
-    plt.plot(xx, PchipInterpolator(x, [0, Ea2, G2])(xx), label="Product 2")
-    plt.xlabel("Reaction coordinate")
-    plt.ylabel("Free energy (kJ/mol)")
-    plt.xticks([])
-    plt.legend()
-    plt.show()
+    fig, ax = _subplots()
+    ax.plot(xx, PchipInterpolator(x, [0, Ea1, G1])(xx), label="Product 1")
+    ax.plot(xx, PchipInterpolator(x, [0, Ea2, G2])(xx), label="Product 2")
+    ax.set(xlabel="Reaction coordinate", ylabel="Free energy (kJ/mol)", xticks=[])
+    ax.legend()
+    _show(fig)
 
     print("Kinetic product distribution:")
     print(f"Product 1: {kinetic * 100:.2f}%")
@@ -735,14 +726,14 @@ def acid_base(pKa, pH=None):
     protonated = 100 / (1 + 10 ** (x - pKa))
     deprotonated = 100 - protonated
 
-    plt.plot(x, protonated, label="Protonated")
-    plt.plot(x, deprotonated, label="Deprotonated")
-    plt.axvline(pKa, linestyle="--", label="pKa")
-    plt.xlabel("pH")
-    plt.ylabel("Population (%)")
-    plt.legend()
-    plt.grid()
-    plt.show()
+    fig, ax = _subplots()
+    ax.plot(x, protonated, label="Protonated")
+    ax.plot(x, deprotonated, label="Deprotonated")
+    ax.axvline(pKa, linestyle="--", label="pKa")
+    ax.set(xlabel="pH", ylabel="Population (%)")
+    ax.legend()
+    ax.grid()
+    _show(fig)
 
     if pH is not None:
         prot = 100 / (1 + 10 ** (pH - pKa))
@@ -782,11 +773,11 @@ def solvent_energy(name, basis="6-31g"):
     vacuum = energies["Vacuum"]
     relative = {s: (E - vacuum) * 627.509 for s, E in energies.items()}
 
-    plt.bar(relative.keys(), relative.values())
-    plt.xticks(rotation=45)
-    plt.ylabel("Relative electronic energy (kcal/mol)")
-    plt.title(_mol_label(name))
-    plt.show()
+    fig, ax = _subplots()
+    ax.bar(relative.keys(), relative.values())
+    ax.tick_params(axis="x", labelrotation=45)
+    ax.set(ylabel="Relative electronic energy (kcal/mol)", title=_mol_label(name))
+    _show(fig)
 
     return relative
 
@@ -805,21 +796,18 @@ def orbital_diagram(name, n=5, basis="6-31g"):
     start = max(0, homo - n + 1)
     end = min(len(E), homo + n + 1)
 
-    plt.figure(figsize=(6, 8))
+    fig, ax = _subplots(figsize=(6, 8))
     for i in range(start, end):
-        plt.hlines(E[i], 0.3, 0.7)
+        ax.hlines(E[i], 0.3, 0.7)
         if i <= homo:
-            plt.text(0.5, E[i], "↑↓", ha="center", va="bottom")
+            ax.text(0.5, E[i], "↑↓", ha="center", va="bottom")
             label = "HOMO" if i == homo else f"HOMO-{homo - i}"
         else:
             label = "LUMO" if i == homo + 1 else f"LUMO+{i - homo - 1}"
-        plt.text(0.73, E[i], label)
+        ax.text(0.73, E[i], label)
 
-    plt.ylabel("Orbital energy (eV)")
-    plt.xticks([])
-    plt.xlim(0, 1.1)
-    plt.title(_mol_label(name))
-    plt.show()
+    ax.set(ylabel="Orbital energy (eV)", xticks=[], xlim=(0, 1.1), title=_mol_label(name))
+    _show(fig)
 
 
 def similarity_matrix(names):
@@ -841,19 +829,19 @@ def similarity_matrix(names):
         for j in range(n):
             matrix[i, j] = DataStructs.TanimotoSimilarity(fingerprints[i], fingerprints[j])
 
-    plt.figure(figsize=(7, 6))
-    plt.imshow(matrix, vmin=0, vmax=1)
-    plt.colorbar(label="Tanimoto similarity")
-    plt.xticks(range(n), labels, rotation=45, ha="right")
-    plt.yticks(range(n), labels)
+    fig, ax = _subplots(figsize=(7, 6))
+    image = ax.imshow(matrix, vmin=0, vmax=1)
+    fig.colorbar(image, ax=ax, label="Tanimoto similarity")
+    ax.set_xticks(range(n), labels, rotation=45, ha="right")
+    ax.set_yticks(range(n), labels)
 
     for i in range(n):
         for j in range(n):
             color = "white" if matrix[i, j] < 0.5 else "black"
-            plt.text(j, i, f"{matrix[i, j]:.2f}", ha="center", va="center", color=color)
+            ax.text(j, i, f"{matrix[i, j]:.2f}", ha="center", va="center", color=color)
 
-    plt.tight_layout()
-    plt.show()
+    fig.tight_layout()
+    _show(fig)
     return matrix
 
 

@@ -1,6 +1,11 @@
-"""Never read or update a learner's dashboard profile during tests."""
+"""Run tests without a desktop display or a learner's dashboard profile."""
+
+import os
 
 import pytest
+
+# Match the installed dashboard gate before importing pyplot during collection.
+os.environ.setdefault("MPLBACKEND", "Agg")
 
 
 @pytest.fixture(autouse=True)

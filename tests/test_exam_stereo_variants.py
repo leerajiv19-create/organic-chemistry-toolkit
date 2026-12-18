@@ -5,17 +5,36 @@ from itertools import product
 import pytest
 from rdkit import Chem
 
+import organic_chemistry_toolkit as kit
 from organic_chemistry_toolkit._exam_stereo import _exam_variants
-from organic_chemistry_toolkit.prediction import reaction_outcomes
-
+from organic_chemistry_toolkit.planning import _reaction_outcomes
 
 _RADICAL = "anti-Markovnikov HBr addition"
 _E2 = "dehydrohalogenation"
 
 
+@pytest.mark.parametrize("substrate,allowed,forbidden", [
+    ("C[C@H](Br)[C@H](C)CC", "C/C=C(/C)CC", r"C/C=C(\C)CC"),
+    ("C[C@H](Br)[C@@H](C)CC", r"C/C=C(\C)CC", "C/C=C(/C)CC"),
+    ("C[C@H]1[C@H](Br)CCCC1", "C[C@H]1C=CCCC1", "CC1=CCCCC1"),
+])
+def test_anti_constraint_survives_exact_route_search(substrate, allowed, forbidden):
+    template = kit.reaction_outcomes(substrate, _E2)
+    forward = kit.predict_reaction(substrate, "NaOEt", temperature=80)
+    assert set(template["outcomes"]) == set(forward["candidates"].query("mechanism == 'E2'").products)
+    for target, possible in [(allowed, True), (forbidden, False)]:
+        plan = kit.plan_retrosynthesis(target, [substrate], stock_only=True, max_steps=1,
+                                       max_nodes=30, forward_depth=1, show=False)
+        assert bool(plan["found"]) == possible
+    if "1" not in substrate:
+        assert "anti alignment" in template["stereochemistry"]
+        solvolysis = kit.predict_reaction(substrate, "MeOH")
+        assert ("CC=C(C)CC",) in set(solvolysis["candidates"].query("mechanism == 'E1'").products)
+
+
 def _variants(smiles, key="KOtBu", rx=_E2):
     mol = Chem.MolFromSmiles(smiles)
-    rows = reaction_outcomes(mol, rx, explain=True)["ranked_outcomes"]
+    rows = _reaction_outcomes(mol, rx, explain=True, apply_anti=False)["ranked_outcomes"]
     assert rows
     variants = []
     for row in rows:

@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from math import isfinite
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 from .core import _mol_label, _require_module, molecule
 from .planning import _syn_size
 from .analysis import atom_economy
@@ -184,7 +184,7 @@ def tlc_plate(lanes, solvent_front, units="cm", *, show=True):
                     note = "At solvent front"
             rows.append({"Lane": name, "Spot": spot_number, col: distance, "Rf": rf, "Notes": note})
 
-    fig, ax = plt.subplots(figsize=(max(5.0, 1.3 * len(lanes) + 1.0), 5))
+        fig, ax = _subplots(figsize=(max(5.0, 1.3 * len(lanes) + 1.0), 5))
     ax.axhline(0, color="0.35", label="Baseline")
     ax.axhline(front, color="tab:blue", linestyle="--", label="Solvent front")
     for x, spot, y, rf in drawn:
@@ -210,7 +210,7 @@ def tlc_plate(lanes, solvent_front, units="cm", *, show=True):
     ax.legend(loc="upper right", fontsize="small")
     fig.tight_layout()
     if show:
-        plt.show()
+        _show(fig)
     table = pd.DataFrame(rows)
     table["Spot"] = table["Spot"].astype("Int64")
     return table, fig
@@ -365,13 +365,10 @@ def overall_yield(yields, *, show=True):
         raise ValueError("Enter step yields in 0–100")
     remaining = 100 * np.cumprod(np.r_[1.0, y / 100])
     if show:
-        plt.figure(figsize=(7, 3))
-        plt.plot(remaining, "o-", color="#007d76")
-        plt.xticks(range(len(remaining)))
-        plt.xlabel("Step")
-        plt.ylabel("Cumulative yield (%)")
-        plt.ylim(0, 105)
-        plt.show()
+        fig, ax = _subplots(figsize=(7, 3))
+        ax.plot(remaining, "o-", color="#007d76")
+        ax.set(xticks=range(len(remaining)), xlabel="Step", ylabel="Cumulative yield (%)", ylim=(0, 105))
+        _show(fig)
     return float(remaining[-1])
 
 
@@ -455,12 +452,11 @@ def calibration_curve(x, y, *, show=True):
     fit = linregress(x, y)
     if show:
         xs = np.sort(x)
-        plt.figure(figsize=(6, 3))
-        plt.scatter(x, y)
-        plt.plot(xs, fit.intercept + fit.slope * xs, color="#007d76")
-        plt.xlabel("Concentration")
-        plt.ylabel("Response")
-        plt.show()
+        fig, ax = _subplots(figsize=(6, 3))
+        ax.scatter(x, y)
+        ax.plot(xs, fit.intercept + fit.slope * xs, color="#007d76")
+        ax.set(xlabel="Concentration", ylabel="Response")
+        _show(fig)
     return dict(
         slope=fit.slope,
         intercept=fit.intercept,

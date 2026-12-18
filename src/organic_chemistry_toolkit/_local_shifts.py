@@ -57,10 +57,19 @@ def _refine(mol, table, estimates):
             pair = next((estimates["P" + k] for k in keys[i] if "P" + k in estimates), None)
             if pair:
                 (low, high), count = pair
-                for shift in (low, high):
+                for shift in _pair_shifts(row, low, high):
                     rows.append(dict(row, ppm=shift, H=1, splitting="m", method="CH₂ pair", support=count))
                 continue
         rows.append(row)
     if not rows:
         return table.copy()
     return pd.DataFrame(rows).sort_values("ppm", ascending=False, ignore_index=True)
+
+
+def _pair_shifts(row, low, high):
+    """Emit a calibrated pair once, without assigning shifts to structural faces."""
+    label, sep, face = row["environment"].partition(" · face ")
+    if not sep:
+        return (low, high) if row["H"] == 2 else ()
+    row["environment"] = label
+    return (low, high) if face == "A" else ()

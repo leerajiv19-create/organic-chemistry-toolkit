@@ -1,0 +1,15 @@
+case,inputs,operation,expected,status,candidates,connectivity_included,exact_included,exact_set,favored,favored_exact,route_audit
+ex2.3a,C=C(C)CCC,BH3,CCC[C@@H](C)CO CCC[C@H](C)CO,unranked,CCC[C@@H](C)CO CCC[C@H](C)CO,True,True,True,,,
+ex2.3b,BrCCC1CCCCC1,NaI/acetone,ICCC1CCCCC1,unranked,ICCC1CCCCC1,True,True,True,,,
+ex2.3c,CC1=CCCC1,mCPBA,C[C@@]12CCC[C@@H]1O2 C[C@]12CCC[C@H]1O2,unranked,C[C@@]12CCC[C@@H]1O2 C[C@]12CCC[C@H]1O2,True,True,True,,,
+ex2.3d.ring,C1=CCCC1,H2O/H+,OC1CCCC1,unranked,OC1CCCC1,True,True,True,,,
+ex2.3d.chain1,C=CCCC,BH3,CCCCCO,unranked,CCCCCO,True,True,True,,,
+ex2.3d.chain2,CCCCCO,PBr3,CCCCCBr,unranked,CCCCCBr,True,True,True,,,
+ex2.3d.join,OC1CCCC1 CCCCCBr,Williamson ether synthesis,CCCCCOC1CCCC1,template,CCCCCOC1CCCC1,True,True,True,,,
+ex3.2a,C#CC1CCC1 CI,acetylide alkylation,CC#CC1CCC1,template,CC#CC1CCC1,True,True,True,,,
+ex3.2b,c1ccc2c(c1)CCCC2,Na/NH3,C1=CCC2=C(C1)CCCC2,unranked,C1=CCC2=C(C1)CCCC2,True,True,True,,,
+ex3.3b.1,C#C CCBr,acetylide alkylation,C#CCC,template,C#CCC,True,True,True,,,
+ex3.3b.2,C#CCC CCCBr,acetylide alkylation,CCC#CCCC,template,CCC#CCCC,True,True,True,,,
+ex3.3b.3,CCC#CCCC,Na/NH3,CC/C=C/CCC,unranked,CC/C=C/CCC,True,True,True,,,
+ex3.3c,c1ccccc1,HNO3/H2SO4,O=[N+]([O-])c1ccccc1,unranked,O=[N+]([O-])c1ccccc1,True,True,True,,,
+ex2.3d.search,C1=CCCC1 C=CCCC,plan_retrosynthesis,CCCCCOC1CCCC1,stock matched,alkene hydration: C1=CCCC1 -> OC1CCCC1; anti-Markovnikov HBr addition: C=CCCC -> CCCCCBr; Williamson ether synthesis: OC1CCCC1 + CCCCCBr -> CCCCCOC1CCCC1 | terminal alkene hydroboration: C=CCCC -> CCCCCO; PBr3 alcohol substitution: CCCCCO -> CCCCCBr; alkene hydration: C1=CCCC1 -> OC1CCCC1; Williamson ether synthesis: OC1CCCC1 + CCCCCBr -> CCCCCOC1CCCC1 | terminal alkene hydroboration: C=CCCC -> CCCCCO; alcohol to bromide: CCCCCO -> CCCCCBr; alkene hydration: C1=CCCC1 -> OC1CCCC1; Williamson ether synthesis: OC1CCCC1 + CCCCCBr -> CCCCCOC1CCCC1 | radical bromination: C=CCCC -> C=CCCCBr; alkene hydrogenation: C=CCCCBr -> CCCCCBr; alkene hydration: C1=CCCC1 -> OC1CCCC1; Williamson ether synthesis: OC1CCCC1 + CCCCCBr -> CCCCCOC1CCCC1 | alkene hydrohalogenation: C1=CCCC1 -> BrC1CCCC1; halide to alcohol: BrC1CCCC1 -> OC1CCCC1; anti-Markovnikov HBr addition: C=CCCC -> CCCCCBr; Williamson ether synthesis: OC1CCCC1 + CCCCCBr -> CCCCCOC1CCCC1,,,,,,5/5 verified; expanded=42; limited=True

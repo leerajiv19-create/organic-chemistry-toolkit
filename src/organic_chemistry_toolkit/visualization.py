@@ -3,7 +3,8 @@ from rdkit import Chem
 from numbers import Integral
 from math import comb
 import numpy as np
-import matplotlib.pyplot as plt
+from matplotlib.patches import Circle
+from ._plots import _show, _subplots
 from rdkit.Chem import rdMolTransforms
 from .core import _embed_3d, _mol_label, _require_module, _validate_dihedral_atoms, molecule
 
@@ -74,8 +75,8 @@ def newman_projection(name, a, b, c, d, angle=180):
             theta += np.deg2rad(7)
         adjusted_back.append((theta, neighbour))
 
-    fig, ax = plt.subplots(figsize=(6, 6))
-    circle = plt.Circle((0, 0), 0.35, fill=False, linewidth=2, color="black")
+    fig, ax = _subplots(figsize=(6, 6))
+    circle = Circle((0, 0), 0.35, fill=False, linewidth=2, color="black")
     ax.add_patch(circle)
 
     for items, radius, lw, color in [
@@ -106,7 +107,7 @@ def newman_projection(name, a, b, c, d, angle=180):
     ax.set_aspect("equal")
     ax.axis("off")
     ax.set_title(f"{_mol_label(name)} (C{b}→C{c}): {angle}°")
-    plt.show()
+    _show(fig)
 
 
 def chair_flip(name, n=100):
@@ -214,14 +215,11 @@ def nmr_spectrum(peaks, frequency=400, linewidth=1):
             intensity = integration * weight
             spectrum += intensity * (width**2 / ((ppm - centre) ** 2 + width**2))
 
-    plt.figure(figsize=(12, 4))
-    plt.plot(ppm, spectrum)
-    plt.xlim(max_ppm, min_ppm)
-    plt.xlabel("Chemical shift (ppm)")
-    plt.ylabel("Intensity")
-    plt.title(f"Simulated Proton NMR Spectrum ({frequency:g} MHz)")
-    plt.yticks([])
-    plt.show()
+    fig, ax = _subplots(figsize=(12, 4))
+    ax.plot(ppm, spectrum)
+    ax.set(xlim=(max_ppm, min_ppm), xlabel="Chemical shift (ppm)", ylabel="Intensity",
+           title=f"Simulated Proton NMR Spectrum ({frequency:g} MHz)", yticks=[])
+    _show(fig)
 
 
 def ir_spectrum(name):
@@ -234,6 +232,6 @@ def ir_spectrum(name):
         return
     for center, _, _, label in bands:
         print(f"{label}: {center} cm⁻¹")
-    _, ax = plt.subplots(figsize=(11, 4.6), layout="constrained")
+    fig, ax = _subplots(figsize=(11, 4.6), layout="constrained")
     _draw_ir(ax, bands, title=f"Simulated IR · {_mol_label(name)}")
-    plt.show()
+    _show(fig)

@@ -147,6 +147,31 @@ def _refine_v2(mol, table, filename, solvent=""):
     return _apply_v2(mol, table, model, solvent)
 
 
+def _path_features(mol, contexts):
+    """Count short substituent paths, retaining the bonding pattern along each path."""
+    graph = [[] for _ in mol.GetAtoms()]
+    for atom in mol.GetAtoms():
+        for bond in atom.GetBonds():
+            other = bond.GetOtherAtom(atom)
+            graph[atom.GetIdx()].append((other.GetIdx(), f"{bond.GetBondTypeAsDouble():g}/"
+                                         f"{other.GetAtomicNum()}/{other.GetTotalNumHs()}/"
+                                         f"{int(other.GetHybridization())}/{other.GetFormalCharge()}"))
+    for i, context in contexts.items():
+        keys = []
+        stack = [(i, (i,), "")]
+        while stack:
+            j, seen, prefix = stack.pop()
+            for k, label in graph[j]:
+                if k in seen:
+                    continue
+                path = prefix + "|" + label
+                if len(seen) >= 2:
+                    keys.append(context[0] + path)
+                if len(seen) < 4:
+                    stack.append((k, seen + (k,), path))
+        yield i, keys
+
+
 def _apply_v2(mol, table, model, solvent):
     import pandas as pd
 
@@ -155,6 +180,8 @@ def _apply_v2(mol, table, model, solvent):
     backoff = model.get("backoff", {}).get(kind, {})
     sites = set(_pair_sites(mol)) if kind == "H" else set()
     contexts = _contexts(mol)
+    corrections = model.get("paths", {}).get(kind, {})
+    features = dict(_path_features(mol, contexts)) if corrections else {}
     rows = []
     for row in table.to_dict("records"):
         ids = row["atoms"]
@@ -170,14 +197,21 @@ def _apply_v2(mol, table, model, solvent):
                         break
             if result:
                 value, support, method = result
+                terms = [corrections[k] for k in features.get(i, ()) if k in corrections]
+                if terms:
+                    value += sum(delta for delta, _ in terms)
+                    support = min(support, *(n for _, n in terms))
+                    method += " + paths"
                 row.update(ppm=value, support=support, method=method)
-                if len(ids) == 1 and i in sites and row["H"] == 2:
+                if len(ids) == 1 and i in sites and (row["H"] == 2 or " · face " in row["environment"]):
                     prefix = _pair_class(mol.GetAtomWithIdx(i)) + ":"
                     pair = next((model["P"][prefix + k] for k in
                                  (contexts[i][4], contexts[i][0], "*") if prefix + k in model["P"]), None)
                     if pair and pair[0] >= .02:
+                        from ._local_shifts import _pair_shifts
+
                         gap, n = pair
-                        for shift in (value - gap / 2, value + gap / 2):
+                        for shift in _pair_shifts(row, value - gap / 2, value + gap / 2):
                             rows.append(dict(row, ppm=shift, H=1, splitting="m",
                                              method=method + " CH₂ pair", support=min(n, support)))
                         continue

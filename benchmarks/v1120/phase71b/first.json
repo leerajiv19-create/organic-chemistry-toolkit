@@ -1,0 +1,657 @@
+{
+  "1": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            5,
+            6
+          ]
+        ],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "C=C(OCC)OC1C(=O)CCC(C(=O)OCC)=C1C"
+        ],
+        "reaction": "Claisen rearrangement",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          10,
+          4
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            5,
+            6
+          ]
+        ],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [
+          "CCOC(=O)CBr"
+        ],
+        "inputs": [
+          "CCOC(=O)C1CCC(=O)C=C1C",
+          "CCOC(=O)CBr"
+        ],
+        "reaction": "enolate alkylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(O)C=C1C"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          12,
+          2
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [
+          "CCO"
+        ],
+        "inputs": [
+          "CCOC(=O)C1(CC(=O)O)CCC(=O)C=C1C",
+          "CCO"
+        ],
+        "reaction": "esterification",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          12,
+          2
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [
+          "CCO"
+        ],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)O)CCC(=O)C=C1C",
+          "CCO"
+        ],
+        "reaction": "esterification",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C(O)C1C"
+        ],
+        "reaction": "alcohol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(=O)CC1(C)O"
+        ],
+        "reaction": "aldol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          15
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(=O)CC1(C)OC"
+        ],
+        "reaction": "beta methoxy elimination",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(O)C=C1C"
+        ],
+        "reaction": "allylic alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)OCC)CCC(=O)CC1(C)O"
+        ],
+        "reaction": "alcohol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "major"
+      },
+      {
+        "alternatives": 3,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)C1(CC(=O)CC)CCC(=O)C=C1C"
+        ],
+        "reaction": "Baeyer-Villiger oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 3,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC1(C(=O)CC)CCC(=O)C=C1C"
+        ],
+        "reaction": "Baeyer-Villiger oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "minor"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          12,
+          2
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            6,
+            12
+          ],
+          [
+            13,
+            14
+          ]
+        ],
+        "forward_product": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C",
+        "in_stock": [],
+        "inputs": [
+          "CCOC(=O)CC(C(=O)OCC)=C(C)C=C=O",
+          "C=C"
+        ],
+        "reaction": "Diels-Alder",
+        "same_skeleton_only": [
+          "C=C"
+        ],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 50,
+    "found": 0,
+    "limited": true,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "CCOC(=O)CC1(C(=O)OCC)CCC(=O)C=C1C"
+  },
+  "14": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          14,
+          1
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [
+          "CO"
+        ],
+        "inputs": [
+          "COc1ccc(OC)c(C2(CC(=O)O)CCC(=O)O2)c1",
+          "CO"
+        ],
+        "reaction": "esterification",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)CC1(c2cc(O)ccc2OC)CCC(=O)O1"
+        ],
+        "reaction": "phenol methylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)CC1(c2cc(OC)ccc2O)CCC(=O)O1"
+        ],
+        "reaction": "phenol methylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14,
+          1
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [
+          "CBr"
+        ],
+        "inputs": [
+          "COC(=O)CC1(c2cc(O)ccc2OC)CCC(=O)O1",
+          "CBr"
+        ],
+        "reaction": "phenol Williamson synthesis",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          14,
+          1
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [
+          "CBr"
+        ],
+        "inputs": [
+          "COC(=O)CC1(c2cc(OC)ccc2O)CCC(=O)O1",
+          "CBr"
+        ],
+        "reaction": "phenol Williamson synthesis",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          15
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)CC(O)(CCC(=O)O)c1cc(OC)ccc1OC"
+        ],
+        "reaction": "gamma lactonization",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          15
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)CC1(c2cc(OC)ccc2OC)CCC1=O"
+        ],
+        "reaction": "Baeyer-Villiger oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "major"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          15
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COc1ccc(OC)c(C2(CC(C)=O)CCC(=O)O2)c1"
+        ],
+        "reaction": "Baeyer-Villiger oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "minor"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          8,
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            5,
+            6
+          ]
+        ],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COc1ccc(OC)c(Br)c1",
+          "COC(=O)C[C]1([Sn]([CH3])([CH3])[CH3])CCC(=O)O1"
+        ],
+        "reaction": "Stille coupling",
+        "same_skeleton_only": [
+          "COc1ccc(OC)c(Br)c1"
+        ],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          8,
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            5,
+            6
+          ]
+        ],
+        "forward_product": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1",
+        "in_stock": [],
+        "inputs": [
+          "COc1ccc(OC)c(Br)c1",
+          "COC(=O)C[C]1([Zn][Cl])CCC(=O)O1"
+        ],
+        "reaction": "Negishi coupling",
+        "same_skeleton_only": [
+          "COc1ccc(OC)c(Br)c1"
+        ],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 50,
+    "found": 0,
+    "limited": true,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "COC(=O)CC1(c2cc(OC)ccc2OC)CCC(=O)O1"
+  },
+  "24": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1(C)OC[C@@H]2CC(=O)C[C@@H]2CO1",
+        "in_stock": [],
+        "inputs": [
+          "CC1(C)OC[C@@H]2CC(O)C[C@@H]2CO1"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 2,
+    "found": 0,
+    "limited": false,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "CC1(C)OC[C@@H]2CC(=O)C[C@@H]2CO1"
+  },
+  "34": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          17
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "OC1C=CC2(CCC(OCc3ccccc3)CC2)C1"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          17
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "O=C1CC(O)C2(CCC(OCc3ccccc3)CC2)C1"
+        ],
+        "reaction": "alcohol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          17
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "O=C1CC2(CCC(OCc3ccccc3)CC2)CC1O"
+        ],
+        "reaction": "alcohol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          17
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "O=C1CC(O)C2(CCC(OCc3ccccc3)CC2)C1"
+        ],
+        "reaction": "aldol dehydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10,
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [
+          "BrCc1ccccc1"
+        ],
+        "inputs": [
+          "O=C1C=CC2(CCC(O)CC2)C1",
+          "BrCc1ccccc1"
+        ],
+        "reaction": "Williamson ether synthesis",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          18
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "COC1CC(=O)CC12CCC(OCc1ccccc1)CC2"
+        ],
+        "reaction": "beta methoxy elimination",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          17
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "OC1C=CC2(CCC(OCc3ccccc3)CC2)C1"
+        ],
+        "reaction": "allylic alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          6,
+          11
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            9,
+            10
+          ]
+        ],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "Brc1ccccc1",
+          "O=C1C=CC2(CCC(O[CH2][Zn][Cl])CC2)C1"
+        ],
+        "reaction": "Negishi coupling",
+        "same_skeleton_only": [
+          "Brc1ccccc1"
+        ],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          6,
+          14
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            9,
+            10
+          ]
+        ],
+        "forward_product": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1",
+        "in_stock": [],
+        "inputs": [
+          "Brc1ccccc1",
+          "[CH3][Sn]([CH3])([CH3])[CH2]OC1CCC2(C=CC(=O)C2)CC1"
+        ],
+        "reaction": "Stille coupling",
+        "same_skeleton_only": [
+          "Brc1ccccc1"
+        ],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 45,
+    "found": 0,
+    "limited": false,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "O=C1C=CC2(CCC(OCc3ccccc3)CC2)C1"
+  }
+}

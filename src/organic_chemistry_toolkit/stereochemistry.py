@@ -5,7 +5,8 @@ import numpy as np
 import pandas as pd
 from .core import _embed_3d, molecule
 from .laboratory import _lab_number
-from .planning import _syn_key, _syn_size
+from .planning import _syn_size
+from ._stereo_analysis import _meso_report
 
 
 def _positive(x):
@@ -80,15 +81,8 @@ def assign_ez(name):
 
 
 def meso_check(name):
-    """Compare the tetrahedral mirror with the input. Return None for unresolved stereocenters."""
-    m = molecule(name)
-    centers = Chem.FindMolChiralCenters(m, includeUnassigned=True, useLegacyImplementation=False)
-    if any(l == "?" for i, l in centers):
-        return None
-    mirror = Chem.Mol(m)
-    for i, l in centers:
-        mirror.GetAtomWithIdx(i).InvertChirality()
-    return len(centers) >= 2 and _syn_key(m) == _syn_key(mirror)
+    """Test whole-molecule tetrahedral mirror identity; None for incomplete or unsupported stereo."""
+    return _meso_report(molecule(name))[0]
 
 
 def _ensemble(name, n):

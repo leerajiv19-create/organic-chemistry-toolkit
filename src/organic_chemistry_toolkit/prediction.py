@@ -13,13 +13,36 @@ from IPython.display import display
 from .core import molecule
 from .chmc42 import _ring_face, trans_diaxial
 from .planning import _alkene_substitution_score, _bond_geometries, _stereospecific_alkene_addition, reaction_outcomes
+from .planning import _reaction_outcomes
 from .templates import reaction_conditions
 from .composition import verify_smiles
 from . import _exam_transformations as _exam_rx
 from ._bromoether_stereo import _variants as _bromoether_variants
 from ._product_review import _formula, _review
-from ._path_assessment import _assess
+from ._path_assessment import _assess, _minor_groups
 from ._exam_stereo import _exam_variants
+from ._reaction_audit import _audited
+from ._alkene_workups import _aryl_alkene, _aryl_hydration, _cleave_all, _deuterate, _permanganate
+from ._base_paths import _displace, _halo_ketone, _haloalcohol, _hydroxide, _ring_capture, _vinyl_halide
+from ._base_paths import _VINYL_EXCESS, _VINYL_WORKUP
+from . import _allylic, _carbon_acid, _cyclic_aldol, _excess, _ion_pairs, _repeated, _tether
+from . import _selective_reduction as _selective
+from . import _fetizon
+from . import _acyl_exchange
+from . import _enone_addition
+from . import _ether_cleavage
+from . import _grignard_scope
+from . import _alkyne_addition
+from . import _conjugated_capture
+from . import _tertiary_capture
+from . import _alcohol_shift
+from . import _allylic_competition as _competition
+from ._borohydride import _carbonyl_plan
+from ._reagent_interpreter import _LDA
+from . import _pair_paths
+from . import _polar_prediction
+from . import _additional_paths
+from ._reactivity import _compare_sites, _compatibility, _features, _multiple_acceptors, _roles
 
 
 @dataclass(frozen=True)
@@ -55,10 +78,36 @@ _add(
     _SULFONATE_E2,
     "halide to tert-butyl ether",
 )
+_add(_VINYL_WORKUP + "|1) NaNH2 2) H3O+", "vinylic elimination",
+     "Remove a vinylic hydrogen and expel halide before acidic workup.",
+     "Single acyclic vinyl halide. One amide equivalent illustrated; no rate prediction.",
+     "CC/C=C/Cl", "vinyl halide to alkyne")
+_add(_VINYL_EXCESS, "vinylic elimination",
+     "Eliminate, deprotonate the terminal alkyne, then restore it with acid.",
+     "Single acyclic vinyl halide giving a terminal alkyne only.",
+     r"Cl/C=C\C", "vinyl halide to alkyne")
+_add("Me2Cu(CN)Li2|Me2Cu(CN)Li2 then H3O+|Me2Cu(CN)Li2/H3O+",
+     "epoxide opening",
+     "Methyl transfer opens the epoxide from behind. Protonate the retained alkoxide at workup.",
+     "Simple saturated monoepoxides in dry ether or THF. Only the less substituted site is modeled; "
+     "equally substituted sites and competing functional groups are outside scope.",
+     "CC(C)[C@@H]1[C@@](C)(CC)O1", "epoxide methyl opening")
 _add("NaOtBu|sodium tert-butoxide|tBuONa", "bulky base",
      "A bulky base can abstract an accessible anti beta hydrogen while the leaving group departs.",
      "E2 only. Ion pairing and substitution are not modeled.",
      "CC(Br)CC", _E2, _SULFONATE_E2)
+_add("NaOPr|NaOnPr|nPrONa|PrONa|sodium propoxide|sodium n-propoxide", "small base",
+     "Straight-chain propoxide can displace a halide or abstract an anti beta H.",
+     "Monoalkyl chlorides, bromides or iodides. Branching impedes backside attack.",
+     "C[C@H](Br)CC", "halide to propyl ether", _E2)
+_add("NaCl|sodium chloride", "nucleophile",
+     "Chloride can displace accessible bromide or iodide. Protic media can also permit ionization.",
+     "No solubility or rate prediction. In methanol, check competing solvent capture.",
+     "CCBr", "halide to chloride")
+_add("D2/Pd-C|D2/Pd/C|D₂/Pd-C|D2/Pd|D2, Pd/C", "surface addition",
+     "Surface delivery places one deuterium on each alkene carbon from the same face.",
+     "One hydrocarbon alkene; specify E/Z where applicable. No exchange or arene reduction modeled.",
+     "C/C=C/C")
 for label, rx in (
     ("NaOEt|sodium ethoxide|EtONa", "halide to ethyl ether"),
     ("NaOMe|sodium methoxide|MeONa", "halide to methyl ether"),
@@ -68,12 +117,15 @@ for label, rx in (
         label,
         "small base",
         "Backside attack competes with anti beta-H abstraction. A small base often favors the more substituted accessible alkene within E2.",
-        "Substrate branching, solvation, concentration and temperature can change the pathway.",
+        "Substrate branching, solvation, concentration and temperature can change the pathway."
+        + (" Simple haloalcohols can also form three- to six-membered ethers."
+           if label.startswith("NaOH") else ""),
         "CC(Br)CC",
         rx,
         _E2,
         rx.replace("halide", "sulfonate"),
         _SULFONATE_E2,
+        *(("terminal epoxide methoxide opening",) if label.startswith("NaOMe") else ()),
     )
 for label, rx in (
     ("NaN3|sodium azide", "azide"),
@@ -99,7 +151,7 @@ for key, group in (("NaSMe|NaSCH3|sodium methanethiolate", "methyl"),
          "C[C@H](Br)CC", f"halide to {group} sulfide", f"sulfonate to {group} sulfide")
 for key, solvent in (("EtOH|ethanol", "ethanol"), ("MeOH|methanol", "methanol")):
     _add(key, "solvent capture", "Alcohol traps an ionized halide; a 1,2 hydride shift can precede capture.",
-         "Heat can favor elimination. E1 covers the initial acyclic cation only. No product ratios.",
+         "Heat can favor elimination. Includes selected cyclic hydride shifts. No product ratios.",
          "CC(Br)C(C)C", f"{solvent} solvolysis", f"{solvent} hydride shift capture",
          f"{solvent} allylic substitution", f"{solvent} allylic transposition",
          f"{solvent} cyclic alpha-haloether capture", _E2)
@@ -136,7 +188,8 @@ _add(
     "HBr|hydrogen bromide",
     "polar addition",
     "Protonation favoring a more substituted carbocation directs bromide capture.",
-    "Dienes may undergo 1,4 addition. No ratio or solvent trapping. Use HBr/ROOR for the radical pathway.",
+    "Dienes may undergo 1,4 addition. No ratio or solvent trapping. Use HBr/ROOR for the radical pathway. "
+    "Selected primary benzylic alcohols also support substitution under mild conditions.",
     "CC=C",
     "alkene hydrohalogenation",
     "terminal alkyne hydrobromination",
@@ -162,12 +215,13 @@ _add(
     "H2O/H+|acid hydration|H3O+",
     "polar addition",
     "Water can trap a protonated alkene or hydrolyze an acid-sensitive functional group.",
-    "Includes selected 1,2 hydride and alkyl shifts and tethered epoxide opening; no equilibrium estimates.",
+    "Selected shifts, tethered epoxide opening and simple acyl hydrolysis. Amides assume heat; no equilibrium estimates.",
     "CC=C",
     "alkene hydration",
     "imine hydrolysis",
     "enamine hydrolysis",
     "epoxide hydrolysis",
+    "dimethyl acetal hydrolysis",
     "cyclic acetal deprotection",
     "cyclic ketal deprotection",
     "ketal hydrolysis with conjugation",
@@ -256,8 +310,9 @@ _add("ICH2ZnI/ether|Simmons-Smith", "cyclopropanation",
 _add(
     "Lindlar|Lindlar catalyst",
     "partial reduction",
-    "Delivery from one catalyst surface favors the cis alkene.",
-    "Internal alkynes; assumes hydrogen and a poisoned catalyst.",
+    "Hydrogen is delivered from one catalyst surface. Internal alkynes give the cis alkene; "
+    "a terminal CH2 has two identical hydrogens and no E/Z label.",
+    "Assumes hydrogen and a poisoned catalyst. Compare other reducible sites separately.",
     "CC#CC",
     "Lindlar reduction",
 )
@@ -265,10 +320,11 @@ _add(
     "Na/NH3|sodium in ammonia",
     "partial reduction",
     "Electron and proton transfers give trans alkenes from internal alkynes or nonconjugated dienes from selected arenes.",
-    "Arene model assumes a proton donor and an alkoxy substituent. No competition ranking.",
+    "Arene model assumes an alcohol proton donor and an alkoxy or ortho-dialkyl pattern. No competition ranking.",
     "CC#CC",
     "dissolving metal reduction",
     "alkoxybenzene Birch reduction",
+    "ortho-dialkylbenzene Birch reduction",
 )
 _add(
     "NaBH4|sodium borohydride",
@@ -289,6 +345,7 @@ _add(
     "LiAlH4 aldehyde reduction",
     "LiAlH4 ketone reduction",
     "LiAlH4 ester reduction",
+    "LiAlH4 lactone reduction",
     "LiAlH4 nitrile reduction",
     "LiAlH4 amide reduction",
     "LiAlH4 acid chloride reduction",
@@ -317,6 +374,7 @@ _add(
     "Jones|Jones reagent",
     "oxidation",
     "An aqueous aldehyde hydrate can oxidize further to a carboxylic acid.",
+    "Assumes sufficient aqueous oxidant. Only simple saturated single-site substrates are ranked. "
     "Secondary alcohols give ketones. Check acid-sensitive groups.",
     "CCO",
     "Jones primary alcohol oxidation",
@@ -371,7 +429,8 @@ _add(
     "RLi|organolithium",
     "carbonyl addition",
     "Nucleophilic carbon adds to a carbonyl or nitrile. A nitrile gives a ketone on hydrolysis.",
-    "Supply a covalent organolithium as second. Acid-base reactions can compete.",
+    "Supply a covalent organolithium as second. Acid-base reactions can compete. "
+    "Also compares terminal epoxide opening and tethered primary chloride displacement in dry ether.",
     "CC=O",
     "organolithium addition",
     "organolithium nitrile addition",
@@ -385,6 +444,7 @@ _add(
     "acid chloride Gilman acylation",
     "anhydride Gilman acylation",
     "Gilman substitution",
+    "terminal epoxide Gilman opening",
 )
 _add(
     "Br2/hv|Br2/light|radical bromination",
@@ -423,22 +483,31 @@ for label, substrate, template, reason in (
 
 for label, substrate, template, reason, limit in (
     ("Fe/HCl", "O=[N+]([O-])c1ccccc1", "aromatic nitro reduction", "Reduce a nitro group to an aniline.", "Neutral workup; check acid-sensitive groups."),
-    ("NaNO2/HCl", "Nc1ccccc1", "aniline diazotization", "Convert the primary aromatic amine into a diazonium ion.", "Transient ion; subsequent capture is a separate event."),
+    ("NaNO2/HCl|HNO2/HCl|nitrous acid/HCl", "Nc1ccccc1", "aniline diazotization",
+     "Acidified nitrite supplies nitrous acid. Nitrosation of a primary aromatic amine "
+     "followed by proton transfers and water loss gives the aryl diazonium ion.",
+     "Assumes cold aqueous acid (0–5 °C). Reports the transient cation without chloride. "
+     "Subsequent capture is a separate event."),
     ("CuCl", "N#[N+]c1ccccc1", "Sandmeyer chlorination", "Replace diazonium with chloride.", "Aryl diazonium substrates only."),
     ("CuBr", "N#[N+]c1ccccc1", "Sandmeyer bromination", "Replace diazonium with bromide.", "Aryl diazonium substrates only."),
-    ("KI", "N#[N+]c1ccccc1", "diazonium iodination", "Loss of nitrogen permits iodide substitution.", "Aryl diazonium substrates only."),
+    ("KI", "N#[N+]c1ccccc1", "diazonium iodination", "Iodide traps an aryl diazonium site or displaces a primary leaving group.", "Aryl diazonium or simple methyl/primary halide or sulfonate. No conversion estimate."),
     ("HBF4/heat", "N#[N+]c1ccccc1", "Balz-Schiemann reaction", "Replace the diazonium group with fluorine.", "Formal net transformation only."),
     ("H3PO2", "N#[N+]c1ccccc1", "diazonium reduction", "Replace the diazonium group with hydrogen.", "Aryl diazonium substrates only."),
-    ("KMnO4/heat", "CCc1ccccc1", "benzylic oxidation", "Oxidize a side chain with a benzylic hydrogen to an acid.", "Only benzylic sites shown; other groups may oxidize."),
+    ("KMnO4/heat", "CCc1ccccc1", "benzylic oxidation",
+     "Hot permanganate can cleave alkenes or oxidize side chains with a benzylic hydrogen.",
+     "Assumes acidic workup. Cleavage of one to four separate hydrocarbon alkenes. "
+     "Benzylic oxidation is a separate possibility; no order or preference inferred."),
     ("Zn(Hg)/HCl", "CC(=O)c1ccccc1", "Clemmensen reduction", "Replace ketone oxygen with two hydrogens.", "Ketones only; strongly acidic model."),
-    ("NH2NH2/KOH/heat", "CCC(C)=O", "Wolff-Kishner reduction", "Hydrazone formation and nitrogen loss give a methylene.", "Ketones only; check base and heat sensitivity."),
+    ("NH2NH2/KOH/heat", "CCC(C)=O", "Wolff-Kishner reduction",
+     "Hydrazone formation and nitrogen loss replace C=O with CH2 in a ketone or convert RCHO to RCH3.",
+     "Aldehydes and ketones; check base and heat sensitivity."),
     ("H2/Pd-BaSO4", "CCC(=O)Cl", "Rosenmund reduction", "A moderated catalyst allows acid chloride reduction to an aldehyde.", "Other reducible groups are not assessed."),
     ("NaBH4/CeCl3|Luche", "C=CC(C)=O", "Luche reduction", "Carbonyl coordination promotes 1,2 reduction of an enone.", "Competing 1,4 products are not enumerated."),
-    ("O3/Me2S", "CC=CC", "reductive ozonolysis", "Split the alkene into two carbonyl sites.", "Reductive workup; one double bond per event."),
+    ("O3/Me2S|O3/DMS|O3/(CH3)2S|O3 then Me2S", "CC=CC", "reductive ozonolysis", "Split each alkene into two carbonyl sites.", "Reductive workup; excess ozone assumed for noncumulated hydrocarbon polyenes."),
     ("O3/H2O2", "CC=CC", "oxidative alkene cleavage", "Cleavage with oxidative workup further oxidizes aldehyde sites.", "One double bond per event."),
     ("HgSO4/H2SO4/H2O", "CCC#C", "terminal alkyne hydration", "Markovnikov hydration and tautomerization produce a methyl ketone.", "Substituted terminal alkynes only."),
     ("9-BBN/H2O2", "CCC#C", "terminal alkyne hydroboration", "Anti-Markovnikov hydration gives an aldehyde after tautomerization.", "Terminal alkyne model; competing alkenes are not assessed."),
-    ("NaNH2", "CCC#C", "terminal acetylide formation", "Remove the acidic terminal alkyne proton.", "No alkylation or halide elimination in this profile."),
+    ("NaNH2|sodium amide", "CCC#C", "terminal acetylide formation", "Amide can accept a proton from an alkyne, alcohol or carbonyl-adjacent site.", "Also considers vinyl halide elimination, haloalcohol closure and conditional anti elimination of simple beta-halo ketones."),
     ("NaI/acetone", "CCBr", "alkyl bromide iodide exchange", "Iodide displaces bromide by backside attack.", "Primary and methyl bromides only."),
     ("MsCl/base", "CCCO", "alcohol mesylation", "Activate the alcohol at oxygen while retaining its C-O bond.", "Substitution and elimination are separate steps."),
     ("PBr3", "CCCO", "PBr3 alcohol substitution", "Bromide displaces the activated alcohol with inversion.", "Methyl, primary and secondary alcohols only; competing elimination is not ranked."),
@@ -447,10 +516,19 @@ for label, substrate, template, reason, limit in (
     ("PPh3/H2O", "CCN=[N+]=[N-]", "azide reduction", "Staudinger reduction converts an organic azide to an amine.", "Alkyl azide sites only."),
     ("Mg/ether", "CCCBr", "Grignard formation", "Magnesium insertion creates a carbon nucleophile.", "Requires compatible groups and a nonprotic medium."),
     ("CO2/H3O+", "CC[Mg]Br", "Grignard carboxylation", "Carbon dioxide extends the chain by one carbon.", "Grignard input; acid is added only at workup."),
-    ("MeOH/H+", "CCC(=O)O", "methyl ester formation", "Alcohol addition and water loss form the methyl ester.", "Acid substrate only; equilibrium unresolved."),
-    ("EtOH/H+", "CCC(=O)O", "ethyl ester formation", "Alcohol addition and water loss form the ethyl ester.", "Acid substrate only; equilibrium unresolved."),
 ):
     _add(label, template, reason, limit, substrate, template)
+
+_add("MeOH/H+", "acid-catalyzed alcohol addition",
+     "Methanol and acid can esterify an acid or protect a carbonyl as a dimethyl acetal or ketal.",
+     "Assumes excess methanol and water removal. The first alcohol addition is reversible; "
+     "the hemiacetal is an intermediate. Site competition and equilibrium unresolved.",
+     "CCC(=O)O", "methyl ester formation", "aldehyde dimethyl acetal formation",
+     "ketone dimethyl ketal formation")
+_add("EtOH/H+", "acid-catalyzed alcohol addition",
+     "Alcohol addition and water loss can give an ester from an acid or an acetal from an aldehyde.",
+     "Assume excess ethanol and low water activity; equilibrium unresolved.",
+     "CCC(=O)O", "ethyl ester formation", "aldehyde diethyl acetal formation")
 
 _add("CuCN", "aryl cyanation", "Introduce a nitrile at a diazonium or aryl halide site.",
      "The two substrate classes require different conditions; competing sites are not ranked.",
@@ -480,6 +558,22 @@ _add("secondary amine/H+", "enamine formation",
      "Requires an alpha H. Mild acid and water removal assumed; no E/Z preference.",
      "CCCC=O", "enamine formation")
 
+_add("Beckmann|Beckmann rearrangement", "Beckmann rearrangement",
+     "The group anti to the departing oxygen migrates to nitrogen as the N–O bond breaks.",
+     "Acid activation of a free ketoxime, then aqueous workup. Unknown C=N geometry permits "
+     "both orientations; no isomerization or fragmentation modeled.",
+     r"C/C(=N\O)c1ccccc1", "Beckmann rearrangement")
+_add("Curtius|Curtius rearrangement", "Curtius rearrangement",
+     "Thermal migration to nitrogen releases N2 and produces an isocyanate.",
+     "Thermal acyl azide model. Stop at the isocyanate; water, alcohols or a nearby amine "
+     "may trap this intermediate. No trapping or hydrolysis is included.",
+     "CC[C@H](C)C(=O)N=[N+]=[N-]", "Curtius rearrangement")
+_add("Baeyer-Villiger|Baeyer-Villiger oxidation|mCPBA (ketone)", "Baeyer-Villiger oxidation",
+     "Peracid addition gives a Criegee intermediate. Migration to oxygen accompanies O–O cleavage.",
+     "Ketones with mCPBA only. The migrating bond must align anti to O–O; conformer "
+     "availability, competing oxidations and product ratios are unresolved.",
+     "CC(=O)[C@H](C)CC", "Baeyer-Villiger oxidation")
+
 _partners = {
     "primary amine/H+": "CN",
     "secondary amine/H+": "CNC",
@@ -491,6 +585,26 @@ _partners = {
 
 
 _exam_rx._profiles(_add, _partners)
+_excess._register(_add, _partners)
+_repeated._register(_add)
+_carbon_acid._register(_add)
+_allylic._register(_add)
+_cyclic_aldol._register(_add)
+_ion_pairs._register(_add)
+_selective._register(_add)
+_fetizon._register(_add)
+_enone_addition._register(_add, _partners)
+_ether_cleavage._register(_add)
+_competition._register(_add)
+_add(_LDA, "enolate C-alkylation",
+     "LDA removes an alpha hydrogen. The enolate carbon attacks the alkyl halide by SN2 before workup.",
+     "One simple ketone with an alpha H; methyl or accessible primary bromide or iodide. "
+     "Compare possible alpha sites. No prediction of C/O ratio or repeated alkylation.",
+     "O=C1CCCCC1", "enolate alkylation")
+_partners[_LDA] = "CCBr"
+_pair_paths._register(_add, _partners)
+_additional_paths._register(_add, _partners)
+_polar_prediction._register(_add, _partners)
 _add("BH3 then PCC", "hydroboration and oxidation",
      "Boron adds at the terminal carbon. Alkaline peroxide replaces C–B with C–OH. "
      "After isolation, PCC oxidizes the primary alcohol to an aldehyde.",
@@ -500,6 +614,13 @@ _add("BH3 then PCC", "hydroboration and oxidation",
 
 def _normalize(s):
     return re.sub(r"[\s-]", "", str(s).casefold())
+
+
+_alias_index = {}
+for _name, _profile in _profiles.items():
+    for _alias in [_name, *_profile.aliases.split("|")]:
+        if _alias:
+            _alias_index.setdefault(_normalize(_alias), _name)
 
 
 def reagent_reference(search=""):
@@ -706,7 +827,7 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
             notes.append("Equivalent benzylic halides: model one substitution only. Further reaction may occur.")
             sites = sites[:1]
     if len(sites) + len(sulfonates) != 1 or (sulfonates and key == "H2O"):
-        notes.append("Requires one alkyl halide or sulfonate site; water solvolysis requires a halide.")
+        notes.append("External substitution requires one alkyl halide or sulfonate site; water solvolysis requires a halide.")
         return [], None
     alpha = m.GetAtomWithIdx((sites or sulfonates)[0][0])
     degree = sum(a.GetAtomicNum() == 6 for a in alpha.GetNeighbors())
@@ -737,6 +858,9 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
         return [(profile.templates[0], "SN1", 0), (_E2, "E1", 0)], None
     bulky = profile.family == "bulky base"
     weak = profile.family == "nucleophile"
+    if key in {"NaOPr", "NaCl"} and sulfonates:
+        notes.append("This profile requires an alkyl halide.")
+        return [], None
     if (key == "KOtBu" and solvent in {"tbuoh", "tertbutanol"} and sites and degree <= 1
             and m.GetAtomWithIdx(sites[0][1]).GetAtomicNum() in {35, 53}
             and not m.GetRingInfo().NumRings()
@@ -752,6 +876,12 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
         return [attack, (_E2, "E2", 0)], None
     can_sub = degree < 3 and not bulky
     can_elim = bool(beta) and not weak
+    if degree == 2 and key in {"NaOH", "NaOPr", "NaOEt", "NaOMe"} and any(
+            n.GetAtomicNum() == 6 and n.GetDegree() == 4
+            and all(a.GetAtomicNum() == 6 for a in n.GetNeighbors()) for n in alpha.GetNeighbors()):
+        notes.append("An adjacent quaternary carbon strongly hinders secondary backside attack; "
+                     "favor E2 if an anti beta H is available.")
+        can_sub = False
     if degree == 1 and any(n.GetAtomicNum() == 6 and n.GetDegree() == 4 for n in alpha.GetNeighbors()):
         notes.append("Neopentyl-like crowding suppresses ordinary backside displacement.")
         can_sub = False
@@ -773,7 +903,27 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
         notes.append("Flexible five-membered ring with two beta CH2 sites; E2 is a candidate, not a chair assignment.")
         allowed = None
     elif alpha.IsInRing() and can_elim:
+        if (sulfonates and key in {"NaOMe", "NaOEt", "KOtBu", "NaOtBu"}
+                and len(Chem.GetMolFrags(m)) == 1 and m.GetRingInfo().NumRings() == 1
+                and m.HasSubstructMatch(Chem.MolFromSmarts(
+                    "[CH3][C;R1]1(OS(=O)(=O)[#6])[CH2][CH2][CH2][CH2][CH2]1"))):
+            notes.append("With axial sulfonate both adjacent ring CH2 groups have an anti H. "
+                         "The rotating methyl also permits elimination to the exocyclic alkene.")
+            return [(_SULFONATE_E2, "E2", 0)], None
         if not sulfonates and key in {"NaOMe", "NaOEt", "KOtBu", "NaOtBu"}:
+            if (alpha.IsInRingSize(3) and degree == 3 and m.GetRingInfo().NumRings() == 1
+                    and len(Chem.GetMolFrags(m)) == 1
+                    and solvent in {"", "etoh", "ethanol", "methanol", "meoh", "tbuoh", "tertbutanol"}
+                    and all(a.GetIdx() == sites[0][1] or (a.GetAtomicNum() == 6
+                            and a.GetHybridization() == Chem.HybridizationType.SP3
+                            and not a.GetFormalCharge() and not a.GetNumRadicalElectrons()
+                            and (not a.IsInRing() or a.GetIdx() == alpha.GetIdx() or a.GetTotalNumHs() == 2))
+                            for a in m.GetAtoms())):
+                outside = {i for i in beta if not m.GetAtomWithIdx(i).IsInRing()}
+                if outside:
+                    notes.append("Rotation outside the cyclopropane can align a beta H anti to the halide. "
+                                 "A ring double bond would require a highly strained cyclopropene.")
+                    return [(_E2, "E2", 0)], outside
             anti = _decalin_beta(m, *sites[0])
             if anti:
                 notes.append("Locked trans-decalin: only beta hydrogens opposite the axial "
@@ -809,6 +959,9 @@ def _halide_model(m, key, profile, solvent, temperature, notes):
             notes.append(
                 "Heating favors elimination in this teaching model (60 °C is a heuristic, not a physical threshold)."
             )
+        elif alpha.IsInRingSize(6) and key in {"NaOPr", "NaOEt", "NaOMe"}:
+            notes.append("Cyclohexyl backside attack is hindered. Compare accessible trans-diaxial "
+                         "eliminations separately from substitution, even in aprotic solvent.")
         elif solvent in {"dmso", "dmf", "acetone", "acetonitrile", "mecn"}:
             sub = 1
             notes.append(
@@ -989,17 +1142,28 @@ def _aldimine_geometry(smiles):
     return ""
 
 
-def _new_stereo(rx, products, trace, key, m):
+def _new_stereo(rx, products, trace, key, m, enumerate_faces):
     """Vary only the mapped site formed in this event, not remote unknown sites."""
     if rx.endswith("bromoetherification"):
         return _bromoether_variants(rx, products, trace)
     if key in _exam_rx._CYCLIC_HCL:
         maps = (1 if rx == "HCl addition" else 4,)
+    elif (enumerate_faces and key in {"HCl", "HBr"} and _simple_monoalkene(m)
+          and not m.GetRingInfo().NumRings()
+          and m.HasSubstructMatch(Chem.MolFromSmarts("[CH2,CH]=[CH]"))):
+        # Protonation gives CH3 or CH2; a hydride shift gives CH2 and
+        # a methyl shift gives two identical methyl groups at the acceptor.
+        # Only the carbon trapped by halide can acquire a new configuration.
+        maps = (3 if rx.endswith(("hydride shift", "methyl shift")) else 1,)
     elif key == "PBr3 then Mg then carbonyl":
         maps = (1,)
     elif rx == "terminal alkene hydroboration":
         maps = (2,)
     elif rx == "alkene hydration":
+        if enumerate_faces and _aryl_alkene(m):
+            from ._exam_workups import _alcohols
+            oh, other = (trace["template_sites"][i][1] for i in (1, 2))
+            return sorted(set(_alcohols(m, oh, other, False)) - set(products))
         # Exocyclic methylene on a fused pair of six-membered rings.
         # Only water capture on the ring creates the tertiary alcohol.
         rings = m.GetRingInfo().BondRings()
@@ -1038,6 +1202,7 @@ def _new_stereo(rx, products, trace, key, m):
     return sorted({Chem.MolToSmiles(v) for v in variants})
 
 
+@_audited
 def predict_reaction(substrate, reagent, solvent="", temperature=None, second=None, show=False,
                      *, enumerate_faces=False, product_formula=""):
     """Compare candidates for a reagent profile. Excess Grignard additions include both steps.
@@ -1045,20 +1210,22 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     Use reagent_reference() for names and limits. Temperature is °C. Rankings are qualitative,
     not yields. geometry_options illustrates possible elimination geometries without ranking them.
     For ketone hydrides, enumerate_faces=True also shows enantiomeric alternatives
-    for substrates without a specified stereocentre.
+    for substrates without a specified stereocentre. For HCl/HBr on simple
+    acyclic R–CH=CH2 or R–CH=CH–R it resolves the faces of stereogenic halide capture.
+    It also resolves new configurations in direct acid hydration of aryl alkenes.
+    For LDA then alkyl halide then water it compares enolate faces at the reacting alpha site.
+    If substitution and elimination cannot be ranked against each other,
+    preferred_elimination reports any within-elimination preference separately.
+    preferred_closure compares matched primary halide arms only within ether formation.
+    carbonyl_selectivity lists input carbon indices for mild NaBH4 site comparisons.
+    A preferred site does not establish a preferred stereoisomer or isolated product.
     Optional product_formula must match a neutral product in each retained group.
     Exclusions are reported separately; formula matches never assign a preference.
     Candidate assessment and assessment_reason distinguish qualitative pathway
-    evidence from relative rank. A minor candidate is not an observed product.
+    evidence from relative rank. minor_groups lists predicted minor products
+    supported by all their modeled paths, without estimating abundance.
     """
-    key = next(
-        (
-            n
-            for n, p in _profiles.items()
-            if _normalize(reagent) and _normalize(reagent) in map(_normalize, [n, *p.aliases.split("|")])
-        ),
-        None,
-    )
+    key = _alias_index.get(_normalize(reagent))
     if not key:
         raise ValueError("Unsupported reagent. See reagent_reference() for names and aliases.")
     if temperature is not None:
@@ -1076,10 +1243,24 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     hint = _formula(product_formula)
     m = molecule(substrate)
     partner = molecule(second) if second is not None else None
+    assumed_workup = key == "Gilman" and _enone_addition._acceptor(m) is not None
+    if assumed_workup:
+        key = _enone_addition._CU
     profile = _profiles[key]
     notes = [profile.limits]
+    if assumed_workup:
+        notes.append("Acid workup was not specified. The neutral ketone assumes later protonation.")
     medium = _normalize(solvent)
+    features = [_features(m)] + ([_features(partner)] if partner is not None else [])
+    carbonyl_plan = _carbonyl_plan(m, features[0], key, medium, temperature)
+    blocks, cautions = _compatibility(key, medium, features)
     water = medium in {"water", "h2o", "aqueous"}
+    if key == "KMnO4/heat" and temperature is not None and temperature <= 25:
+        blocks.append("A cold or room-temperature entry conflicts with the hot oxidation profile.")
+    if key == "NaNO2/HCl" and (temperature is not None and not 0 <= temperature <= 5
+                              or medium and not water):
+        blocks.append("This model only reports the cold aqueous diazonium intermediate; "
+                      "warming can lead to nitrogen loss and capture.")
     if water and key in {"HCl", "HBr"} and m.HasSubstructMatch(Chem.MolFromSmarts("C=C")):
         notes.append("Aqueous acid: water capture can compete. HX does not supply electrophilic "
                      "halogen for halohydrin formation. Check the reagent and solvent.")
@@ -1090,8 +1271,125 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                       and not m.HasSubstructMatch(Chem.MolFromSmarts("[CX4][Cl,Br,I,$(OS(=O)(=O)[#6])]")))
     sequence = None
     hydrolysis = None
-    if not _exam_rx._in_scope(key, m, partner):
+    special = None
+    if key == "Grignard" and (scope := _grignard_scope._scope(m, partner, medium)):
+        # A simple amide's N-H is the actual proton-transfer substrate.
+        # The scope check separately excludes other acidic sites and wet solvents.
+        blocks, cautions = [], []
+        special = _grignard_scope._predict(m, partner, scope, notes)
+    elif blocks:
+        special = []
+    elif key == "HCl" and (shifted_alcohol := _alcohol_shift._predict(
+            m, key, medium, temperature, shift_notes := [])) is not None:
+        notes[:] = shift_notes
+        special = shifted_alcohol
+    elif key in {"Cl2", "Br2", "BH3"} and (
+            alkyne := _alkyne_addition._predict(m, key, medium, alkyne_notes := [])) is not None:
+        notes[:] = alkyne_notes
+        special = alkyne
+    elif key in {_enone_addition._CU, _enone_addition._AMINE}:
+        special = _enone_addition._predict(m, partner, key, medium, notes)
+    elif (exchange := _acyl_exchange._predict(m, key, medium, temperature, partner, notes)) is not None:
+        special = exchange
+        halide = False
+    elif key == _fetizon._KEY:
+        special = _fetizon._predict(m, medium, temperature, notes)
+    elif key in _selective._KEYS:
+        special = _selective._predict(m, key, medium, temperature, notes)
+    elif key == "H2/Pd-C (excess)" and (cbz := _selective._cbz(m, medium, notes, excess=True)):
+        special = cbz
+    elif key == "DCl":
+        special = _ion_pairs._diene(m, medium, notes)
+    elif key == "HOAc":
+        special = _ion_pairs._acetolysis(m, medium, notes)
+    elif key in {"MeOH", "EtOH"} and (
+            capture := _tertiary_capture._predict(m, key, medium, temperature, notes)) is not None:
+        special = capture
+    elif key in _cyclic_aldol._KEYS:
+        special = _cyclic_aldol._predict(m, key, medium, notes)
+    elif key in {"KH", "NaH"}:
+        special = _carbon_acid._deprotonate(m, medium, notes)
+    elif key == "KF":
+        special = _allylic._predict(m, medium, notes)
+    elif key in _ether_cleavage._ACIDS and (
+            ethers := _ether_cleavage._predict(m, key, medium, notes)) is not None:
+        special = ethers
+    elif key in {"HI", "TFA"}:
+        special = []
+    elif key == "HBr" and (benzyl := _tether._benzyl(m, medium, temperature)):
+        special = [benzyl]
+        notes = ["The replay illustrates direct displacement, not a measured reaction order."]
+    elif key == "RLi" and (cascade := _tether._closures(m, key, partner, medium, notes)):
+        special = cascade
+    elif key in {"MeOH", "EtOH", "KI", "NaI", "NaBr"} and m.HasSubstructMatch(_polar_prediction._SULFONATE):
+        special = _polar_prediction._sulfonate_paths(m, key, medium, notes)
+    elif key == "KI" and m.HasSubstructMatch(Chem.MolFromSmarts("[CX4][Cl,Br,I]")):
+        special = _polar_prediction._from_search(m, "NaI", medium, notes, partner, temperature)
+    elif key == "AgNO3":
+        special = _competition._predict(m, key, medium, notes)
+    elif key in {_VINYL_WORKUP, _VINYL_EXCESS}:
+        special = _vinyl_halide(m, medium, notes, key) or []
+    elif key == "NaNH2" and (vinyl := _vinyl_halide(m, medium, notes, key)) is not None:
+        special = vinyl
+    elif key == "NaNH2" and (allylic := _competition._predict(m, key, medium, notes)):
+        special = allylic
+    elif key == "NaNH2" and (eliminations := _halo_ketone(m, medium, notes)) is not None:
+        special = eliminations
+    elif key in _polar_prediction._NEW or key == _polar_prediction._ACYL:
+        special = _polar_prediction._from_search(m, key, medium, notes, partner, temperature)
+        if key == "NaNH2" and special is None:
+            special = _haloalcohol(m, medium, notes)
+    elif key == _pair_paths._PAIR:
+        special = _pair_paths._pair_paths(m, partner, medium, temperature, notes)
+    elif key == _excess._QUENCH:
+        special = _excess._acid_quench(m, partner, medium, notes)
+    elif key == _excess._ALPHA_BR:
+        special = _excess._alpha_bromination(m, medium, notes)
+    elif key in _repeated._ALKYL:
+        special = _repeated._alkylate(m, key, medium, notes)
+    elif key in _repeated._CLAISEN or key in {"NaOMe", "NaOEt"}:
+        special = _repeated._claisen(m, key, medium, notes)
+        if special is not None:
+            halide = False
+            if key not in _repeated._CLAISEN:
+                profile = _profiles[key + " then H3O+"]
+                notes[0] = profile.limits
+    elif (key == "NaBH4 (excess)" and carbonyl_plan and carbonyl_plan["supported"]
+          and len(carbonyl_plan["preferred_sites"]) == 1):
+        profile = _profiles["NaBH4"]
+    elif key in {"H+ (cat)", "MeOH/H+"} and water:
+        notes.append("Added water opposes this condensation; no conversion assumed.")
+        special = []
+    elif key == _LDA and medium not in {"", "thf", "drythf", "ether", "dryether", "diethylether"}:
+        notes.append("Use dry ether or THF. Water is added only after alkylation.")
+        special = []
+    elif key in _excess._ALL or key in _excess._HX:
+        special = _excess._exhaustive(key, m, medium, enumerate_faces, notes, carbonyl_plan)
+    elif key == "D2/Pd-C":
+        special = _deuterate(m, notes)
+    elif key == "O3/Me2S":
+        special = _cleave_all(m, notes)
+    elif key == "NaOH":
+        special = _hydroxide(m, medium, notes)
+    elif key in {"NaCl", "MeOH", "EtOH"}:
+        special = _ring_capture(m, key, medium, notes)
+    else:
+        special = _additional_paths._special(key, m, medium, temperature, notes, partner)
+    if special is not None:
+        branches = []
+    elif not _exam_rx._in_scope(key, m, partner):
         notes.append("The substrate or partner falls outside the stated reaction scope.")
+        branches = []
+    elif key == "NaOH then HCl":
+        cyclic = m.HasSubstructMatch(Chem.MolFromSmarts("C(=O)@[N,O]"))
+        branches = [(rx, rx, 0) for rx in profile.templates if rx.startswith("lact") == cyclic]
+        if medium and not water:
+            notes.append("This hydrolysis assumes aqueous hydroxide before acid workup.")
+            branches = []
+        elif not cyclic:
+            notes.append("Separate the acid from the other fragment and dry it before an acid chloride step.")
+    elif key == "Baeyer-Villiger" and m.HasSubstructMatch(Chem.MolFromSmarts("[CH]=O")):
+        notes.append("For aldehyde candidates use reaction_outcomes; this replay requires a ketone.")
         branches = []
     elif _aqueous_ring_capture(m, key, medium):
         # Symmetric, unsubstituted small cycloalkenes only: no site or shift competition.
@@ -1130,6 +1428,27 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             Chem.MolFromSmarts("[N]-[C,S,P](=[O,S,N])")):
         notes.append("Acylated or related deactivated nitrogen partners are outside the amine model.")
         branches = []
+    elif key == "Me2Cu(CN)Li2":
+        branches = []
+        if (medium in {"", "ether", "thf", "diethylether"} and len(Chem.GetMolFrags(m)) == 1
+                and m.GetRingInfo().NumRings() == 1
+                and m.HasSubstructMatch(Chem.MolFromSmarts("[O;X2]1[CX4][CX4]1"))
+                and sum(a.GetAtomicNum() == 8 for a in m.GetAtoms()) == 1
+                and all(a.GetAtomicNum() in (6, 8) and not a.GetFormalCharge()
+                        and not a.GetNumRadicalElectrons() and not a.GetIsotope() for a in m.GetAtoms())
+                and all(b.GetBondType() == Chem.BondType.SINGLE for b in m.GetBonds())):
+            branches = [(profile.templates[0], profile.family, 0)]
+    elif key in {"NaOMe", "Gilman"} and m.HasSubstructMatch(Chem.MolFromSmarts("[CH2]1CO1")):
+        from .planning import _symmetric_dialkylcuprate
+        halide = False
+        branches = []
+        notes = ["Backside attack at the less hindered terminal carbon; protonation at workup."]
+        if (len(Chem.GetMolFrags(m)) == 1 and sum(a.GetAtomicNum() == 8 for a in m.GetAtoms()) == 1
+                and all(a.GetAtomicNum() in (6, 8) and not a.GetFormalCharge() for a in m.GetAtoms())
+                and (key == "NaOMe" or _symmetric_dialkylcuprate(partner))):
+            branches = [(profile.templates[-1], "epoxide opening", 0)]
+        else:
+            notes.append("Requires a simple monoepoxide and, for Gilman, a symmetric dialkylcuprate.")
     elif epoxide_attack:
         halide = False
         notes = ["Terminal attack or secondary sites of internal epoxides; neutral workup assumed."]
@@ -1157,6 +1476,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         branches, allowed = _halide_model(m, key, profile, medium, temperature, notes)
     elif key in {"Br2", "Cl2"}:
         branches = [(profile.templates[int(water)], "halohydrin" if water else profile.family, 0)]
+        if key == "Br2" and _conjugated_capture._remote_possible(m, medium):
+            branches.append((_conjugated_capture._REMOTE, "1,4 addition", 0))
+            notes.append("One equivalent: compare local anti addition with remote allylic capture. "
+                         "The open ion pair is a formal representation, not a measured intermediate.")
         if medium in {"methanol", "meoh", "ch3oh"}:
             branches = [(profile.templates[2], "haloether", 0), (profile.templates[0], profile.family, -1)]
             notes.append("Methanol as bulk solvent favors anti solvent capture at the more substituted "
@@ -1184,7 +1507,9 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 branches.append((_E2, "E1", 0))
     else:
         branches = [
-            (rx, profile.family, int(key == "NaBH4" and "aldehyde" in rx)) for rx in profile.templates
+            (rx, profile.family, int(bool(key == "NaBH4" and "aldehyde" in rx
+                                         and carbonyl_plan and carbonyl_plan["preferred_sites"])))
+            for rx in profile.templates
         ]
     if equilibrating and not (
         len(m.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=[CX3]-[CX3]=[CX3]"))) == 1
@@ -1203,10 +1528,24 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         branches = []
     if key == "DIBAL-H" and temperature is not None and temperature > -50:
         notes.append("Partial reduction is uncertain outside the cold model; no preference assigned.")
-    rows = []
-    if key in _exam_rx._WORKUPS:
-        from rdkit.Chem.rdMolDescriptors import CalcMolFormula
+    rows = special or []
+    if key == "NaOH" and not blocks:
+        rows.extend(_tether._closures(m, key, partner, medium, notes))
+    if key == "H2/Pd-C" and not blocks:
+        rows.extend(_selective._cbz(m, medium, notes))
+    if key == "HBr" and not blocks:
+        rows.extend(_competition._predict(m, key, medium, notes))
+    if key == "KMnO4/heat" and not blocks and (water or not medium):
+        rows.extend(_permanganate(m, notes))
+    notes.extend(blocks + cautions)
+    if key in _exam_rx._WORKUPS and not blocks:
         rows = _exam_rx._workup_rows(key, m, medium, notes)
+        if key == "Hg(OAc)2 then NaBH4" and not rows:
+            rows = _aryl_hydration(m, medium)
+    if key == "NaOAc" and not blocks and (loss := _conjugated_capture._acetate_loss(m, medium, notes)):
+        rows.append(loss)
+    if rows:
+        from rdkit.Chem.rdMolDescriptors import CalcMolFormula
         for row in rows:
             row["formula"] = tuple(CalcMolFormula(Chem.MolFromSmiles(s), separateIsotopes=True)
                                    for s in row["products"])
@@ -1216,11 +1555,16 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     incomplete = False
     shift_risk = False
     for rx, mechanism, priority in branches:
+        if rx in {"halide to propyl ether", "halide to chloride"}:
+            for row in _displace(m, key == "NaCl"):
+                row.update(priority=priority, formula=tuple(verify_smiles(s)["formula"] for s in row["products"]))
+                rows.append(row)
+            continue
         if rx == "alkene hydration with hydride shift" and not (
             (water or not medium) and _single_branch_alkene(m)
         ):
             continue
-        if rx in ("alkoxybenzene Birch reduction", "enone conjugate hydride reduction",
+        if rx.endswith("Birch reduction") or rx in ("enone conjugate hydride reduction",
                   "ketal hydrolysis with conjugation", "pyrrole bromination"):
             mechanism = rx
         if rx.endswith(("epoxyalkene cyclization", "hydride shift capture", "bromoetherification")):
@@ -1243,10 +1587,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             mechanism = "alcohol substitution"
         elif rx.endswith("alkyne hydrobromination"):
             mechanism = "alkyne addition"
-        report = sequence or reaction_outcomes(m, rx, partner, explain=True,
-                                               bulky_base=profile.family == "bulky base" and rx in {_E2, _SULFONATE_E2},
-                                               enumerate_faces=enumerate_faces)
-        if report["blocked"]:
+        # E1 reuses the connectivity rule but cannot inherit an E2 constraint.
+        # For E2 the profile checks chairs and mapped anti geometry below.
+        report = sequence or _reaction_outcomes(
+            m, rx, partner, explain=True, apply_anti=False, single_event_profile=True,
+            bulky_base=profile.family == "bulky base" and rx in {_E2, _SULFONATE_E2},
+            enumerate_faces=enumerate_faces)
+        if report["blocked"] and not (rx == "Jones secondary alcohol oxidation"
+                                      and not m.HasSubstructMatch(Chem.MolFromSmarts("[CH;X4][OH]"))):
             notes.extend(report["blocked_reasons"])
         ranked_rows = (
             _second_addition(report, partner) if rx in _ACYL_STEPS else report["ranked_outcomes"]
@@ -1254,6 +1602,15 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         incomplete |= bool(report["hit_match_cap"] or report["invalid_outcomes"])
         for row in ranked_rows:
             trace = row["why"]["changes"]
+            if key == "Beckmann":
+                nitrogen = m.GetAtomWithIdx(trace["template_sites"][3][1])
+                if not any(a.GetAtomicNum() == 8 and a.GetTotalNumHs() == 1 for a in nitrogen.GetNeighbors()):
+                    notes.append("This acid activation sequence requires a free oxime OH.")
+                    continue
+            if key == "Me2Cu(CN)Li2":
+                attacked, retained = (m.GetAtomWithIdx(trace["template_sites"][i][1]) for i in (1, 2))
+                if attacked.GetDegree() >= retained.GetDegree():
+                    continue
             if allowed is not None and rx in {_E2, "halide to nitrile"}:
                 if trace["template_sites"][1][1] not in allowed and row["products"][0] not in allowed:
                     continue
@@ -1287,6 +1644,23 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 stereo = _wittig_stereo(geometry, tendency)
                 within = int(geometry == tendency)
             reason = report["selectivity"]
+            if key == _LDA:
+                within = 0
+                reason = "Alpha sites and faces are alternatives; no kinetic or equilibrium ratio assigned."
+                if enumerate_faces:
+                    center = trace["product_origins"][0].index(trace["template_sites"][1])
+                    if any(site.centeredOn == center and site.type == Chem.StereoType.Atom_Tetrahedral
+                           and site.specified == Chem.StereoSpecified.Unspecified
+                           for site in Chem.FindPotentialStereo(Chem.MolFromSmiles(products[0]))):
+                        continue  # Do not count the connectivity preview as an additional isomer.
+            if key in {"Curtius", "Beckmann", "Baeyer-Villiger"}:
+                migrating = trace["template_sites"][4 if key == "Baeyer-Villiger" else 1][1]
+                stereo = (f"Migration of C[{migrating}] with spatial retention; CIP labels may change. "
+                          + (stereo or "")).strip()
+                reason = profile.reasoning
+                # The generic migratory aptitude score cannot assess the
+                # antiperiplanar alignment of a specific peroxide conformer.
+                within = 0
             if key == "alkoxide/OTs":
                 reason = reaction_conditions[rx]
             if rx == "alkene hydration with hydride shift":
@@ -1333,6 +1707,12 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 stereo = "Both bridgehead configurations are retained."
             elif mechanism == "E2":
                 sites = trace["template_sites"]
+                if key == "NaOH" and any(
+                        n.GetAtomicNum() == 6 and n.GetHybridization() == Chem.HybridizationType.SP2
+                        and any(b.GetBondType() == Chem.BondType.DOUBLE for b in n.GetBonds())
+                        for n in m.GetAtomWithIdx(sites[1][1]).GetNeighbors()):
+                    within += 5
+                    reason += " The new double bond gains conjugation."
                 reason += f" Requires an anti-periplanar H on C[{sites[1][1]}] opposite the leaving group on C[{sites[2][1]}]."
                 if local:
                     stereo = "Anti elimination fixes the relative positions of the retained groups."
@@ -1343,8 +1723,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             if "elimination_geometry" in row:
                 stereo = f"{row['elimination_geometry']} candidate. No E/Z preference assigned."
                 notes.append("Both diaryl alkene geometries are candidates. A pathway preference does not select E or Z.")
-            if key == "NaBH4" and "aldehyde" in rx:
-                reason += " Aldehyde generally less hindered than ketone."
+            if carbonyl_plan and "aldehyde" in rx:
+                reason += " " + carbonyl_plan["reason"]
             if key == "HBr/ROOR":
                 reason = ("Attack at the less substituted end leaves the more substituted radical."
                           if rx == profile.templates[0] else
@@ -1373,6 +1753,13 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 notes.append(
                     "The ketone is an intermediate. The same Grignard reagent adds again before workup."
                 )
+            elif key == "MeOH/H+":
+                changes.update(net_inputs="CO" if rx == "methyl ester formation" else "CO.CO",
+                               coproducts=("O",))
+            elif rx == _conjugated_capture._REMOTE:
+                reason = "Allylic delocalization allows bromide capture at the remote end as the pi bond shifts."
+                stereo = "No remote face or new double-bond geometry assigned."
+                changes.update(net_inputs="BrBr", coproducts=())
             elif mechanism != profile.family and not halide and mechanism != "E1":
                 notes.append(reaction_conditions[rx])
             candidate = dict(
@@ -1391,6 +1778,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 priority=priority,
                 within=within,
             )
+            if rx == "NaBH4 ketone reduction" and not face:
+                from ._chair_reduction import _chair_candidates
+                chairs = _chair_candidates(m, candidate, medium, temperature, notes,
+                                           compare_relative=bool(enumerate_faces and carbonyl_plan
+                                                                 and carbonyl_plan["supported"]))
+                if chairs:
+                    rows.extend(chairs)
+                    continue
             if local:
                 variants = local
                 description = ("Br addition and hydrogen abstraction are separate steps. Compare both faces."
@@ -1400,11 +1795,19 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 description = ("Syn addition from either face gives the same stereoisomer."
                                if len(variants) == 1 else "Both faces are candidates for syn addition.")
             else:
-                variants = _new_stereo(rx, products, trace, key, m)
+                variants = _new_stereo(rx, products, trace, key, m, enumerate_faces)
                 description = ("Both double-bond geometries are candidates."
                                if rx in {"imine formation", "enamine formation"}
                                else "Both configurations at the new stereocenter are candidates.")
+                if rx == "alkene hydration" and len(variants) > 2:
+                    description = "Stepwise protonation and water capture leave both new centers unrestricted."
             if variants:
+                if key in {"HCl", "HBr"}:
+                    description = "Halide can attack either face of the planar carbocation."
+                    if not Chem.FindPotentialStereo(m) and len(Chem.FindPotentialStereo(
+                            Chem.MolFromSmiles(variants[0]))) == 1:
+                        description += (" In an achiral environment the enantiomers of this connectivity "
+                                        "are expected in equal amounts. This does not compare different connectivities.")
                 if local and mechanism == "E2":
                     notes.append(description)
                 elif key != "ICH2ZnI/ether":
@@ -1428,18 +1831,22 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 row["crowded_face"] = not opposite
                 row["selectivity"] = ("Approach opposite the adjacent angular methyl avoids crowding."
                                       if opposite else "Approach on the angular methyl side is more crowded.")
+    shift_pair = False
     if shift_risk:
         preferred = None
-        if (key in {"HCl", "HBr"} and medium in {"chcl3", "ch2cl2"} and temperature is None
+        if (key in {"HCl", "HBr"} and medium in {"chcl3", "ch2cl2", "dcm"} and temperature is None
                 and not incomplete and len(Chem.GetMolFrags(m)) == 1
                 and not any(a.GetIsotope() for a in m.GetAtoms())):
             shifted = [r for r in rows if r["template"] == f"cyclohexyl {key} addition with hydride shift"]
             if len(shifted) == 1:
                 preferred = shifted[0]
-        if temperature is None and not incomplete and _single_branch_alkene(m):
-            if key in {"HBr", "HCl"} and medium in {"chcl3", "ch2cl2"}:
+        if (temperature is None and not incomplete and _single_branch_alkene(m)
+                and m.HasSubstructMatch(Chem.MolFromSmarts("[CH2]=[CH]"))):
+            if key in {"HBr", "HCl"} and medium in {"chcl3", "ch2cl2", "dcm"}:
                 shifted = [r for r in rows if r["template"] == key + " addition with hydride shift"]
-                if len(shifted) == 1:
+                # Two capture faces of one mapped migration are one pathway.
+                shift_pair = enumerate_faces and len(shifted) == 2 and shifted[0]["sites"] == shifted[1]["sites"]
+                if len(shifted) == 1 or shift_pair:
                     preferred = shifted[0]
                 elif not shifted:
                     preferred = _equivalent_alkyl_shift(m, rows, key)
@@ -1447,11 +1854,12 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 preferred = _equivalent_alkyl_shift(m, rows)
         if preferred is not None:
             shift_risk = False
-            preferred["priority"] = 1
             migration = preferred["template"].split(" with ")[1]
             comparison = (f"A 1,2 {migration} converts the secondary cation to a "
                           "tertiary cation before capture. Direct capture can compete.")
-            preferred["selectivity"] = (preferred["selectivity"] + " " + comparison).strip()
+            for route in shifted if shift_pair else [preferred]:
+                route["priority"] = 1
+                route["selectivity"] = (route["selectivity"] + " " + comparison).strip()
             notes.append(comparison)
             if migration in {"methyl shift", "ethyl shift"}:
                 notes.append("All three migrating groups are equivalent. This preference concerns connectivity only.")
@@ -1503,7 +1911,26 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     elif any(r["template"].startswith("conjugated diene 1,4") for r in rows):
         notes.append("Allylic delocalization permits remote capture. Compare remaining alkene substitution "
                      "under equilibrating conditions; the product list is not a rate or ratio prediction.")
-    if len({r["template"] for r in rows}) > 1 and not halide:
+    if key == "H2O/H+" and not blocks and (water or not medium):
+        opening = _additional_paths._tethered_acetal(m)
+        if opening:
+            opening["formula"] = (verify_smiles(opening["products"][0])["formula"],)
+            rows.append(opening)
+            notes.append("Both alcohol arms stay attached after acetal hydrolysis. "
+                         "Acid may also react with other sites; no relative rates assumed.")
+    complete = _excess._complete_hydrogenation(m, notes) if key == "H2/Pd-C" and not blocks else []
+    if complete:
+        notes.append("H2 amount unspecified: compare single-site products with the fully reduced endpoint. "
+                     "Neither partial conversion nor selective stopping is assumed.")
+        for r in rows:
+            r["selectivity"] = "One site only. " + r["selectivity"]
+        for r in complete:
+            r["formula"] = (verify_smiles(r["products"][0])["formula"],)
+        rows.extend(complete)
+    elif any(r["mechanism"] == "Cbz hydrogenolysis" for r in rows):
+        if len(rows) > 1:
+            notes.append("Compare partial and combined endpoints. The extent of hydrogenation is unresolved.")
+    elif len({r["template"] for r in rows}) > 1 and not halide and special is None:
         notes.append(
             "Several sites can react. Candidates represent individual events, not exhaustive conversion."
         )
@@ -1511,6 +1938,25 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         notes.append(
             "No supported pathway for this input. This does not establish that no reaction occurs."
         )
+    competing_effects = _compare_sites(m, key, rows, notes)
+    if key == "HCl":
+        _conjugated_capture._aryl_priority(m, medium, temperature, rows, notes)
+    if carbonyl_plan:
+        notes.append(carbonyl_plan["reason"])
+        if carbonyl_plan["aldehydes"] and carbonyl_plan["ketones"] and key == "NaBH4":
+            competing_effects = not carbonyl_plan["preferred_sites"]
+    if key == "KMnO4/heat" and m.HasSubstructMatch(Chem.MolFromSmarts("C=C")):
+        competing_effects = True
+        if any(r["template"] == "benzylic oxidation" for r in rows):
+            notes.append("Benzylic oxidation can compete with cleavage or continue after it. "
+                         "The alternatives do not establish a single major product.")
+    if (key == "H2O/H+" and "acetal or ketal" in features[0]
+            and m.HasSubstructMatch(Chem.MolFromSmarts("C=C"))):
+        competing_effects = True
+    if key == "NaOAc" and rows and m.HasSubstructMatch(Chem.MolFromSmarts("C=C-[CX4][Cl,Br,I]")):
+        competing_effects = True
+        notes.append("Allylic halide: direct acetate displacement is only one possibility. "
+                     "Allylic transposition and competing pathways are unresolved; no major product assigned.")
     # Compare scores only inside a template. Different mechanisms use different scales.
     best = {
         rx: max(r["within"] for r in rows if r["template"] == rx) for rx in {r["template"] for r in rows}
@@ -1519,6 +1965,13 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     for r in rows:
         r["top"] = r["priority"] == priority and r["within"] == best[r["template"]]
     unique = sum(r["top"] for r in rows) == 1
+    # A regioselective elimination does not settle the SN/E competition.
+    # Keep capture alongside the best alkene, never report an overall winner.
+    within_path = (key in {"NaOH", "NaOPr", "NaCl", "MeOH", "EtOH", _pair_paths._PAIR}
+                   and (special is not None or halide)
+                   and any(r["top"] and r["mechanism"] in {"E1", "E2"} for r in rows)
+                   and any(r["top"] and r["mechanism"] in {"SN1", "SN2"} for r in rows)
+                   and any(not r["top"] and r["mechanism"] in {"E1", "E2"} for r in rows))
     # A pathway may be preferred to substitution even when its two
     # geometries tie. Do not select one geometry as the favored product.
     diaryl_pair = (len(rows) > 2 and sum(r["top"] for r in rows) == 2
@@ -1532,24 +1985,33 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     if competing_sites:
         notes.append("Multiple alkene sites: the solvent model does not decide which reacts first.")
     ranked = (
-        (unique or diaryl_pair or kinetic_pair
+        (unique or diaryl_pair or kinetic_pair or shift_pair or within_path
          or ((len(best) == 1 or solvent_capture) and any(not r["top"] for r in rows)))
         and not incomplete
         and not competing_sites
+        and not competing_effects
         and not shift_risk
         and key != "Furan [4+2]"
         and (key not in _exam_rx._CYCLIC_HCL or kinetic_pair)
         and not (water and key in {"HCl", "HBr"})
         and not (key == "DIBAL-H" and temperature is not None and temperature > -50)
     )
-    if any(r["mechanism"] == "bridged elimination" for r in rows):
+    if complete or any("allylic_path" in r["changes"] or r["mechanism"] == "bridged elimination" or
+                       r["template"] in {_tether._CLOSE, _tether._CASCADE, _tether._BENZYL} for r in rows):
         ranked = False
     if len(rows) == 1 and allowed is None and not (halide and key != "H2O"):
-        ranked = False
+        if key == "Jones":
+            ranked = ranked and temperature is None and _excess._jones_endpoint(m, rows[0], medium)
+        else:
+            ranked = ranked and _excess._simple_lactone_endpoint(m, rows[0], medium)
     inventory = Chem.CombineMols(m, partner) if key in {
         "Furan [4+2]", "PBr3 then Mg then carbonyl", "primary amine/H+"
     } else m
-    rows, excluded = _review(inventory, rows, hint, key, medium)
+    rows, excluded = _review(inventory, rows, hint, key, medium, partner=partner)
+    if key in {"Grignard", "RLi", "Gilman"} and _multiple_acceptors(features):
+        ranked = False
+    if key in {"NaBH4", "NaBH4 (excess)"} and "acid" in features[0]:
+        ranked = False
     if any(item["kind"] == "review" for item in excluded):
         incomplete = True
         ranked = False
@@ -1564,6 +2026,27 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             ranked = False
             notes.append("The formula conflicts with the preferred pathway. Remaining candidates are unranked.")
     rows.sort(key=lambda r: (not r["top"], -r["priority"]))
+    preferred_elimination = []
+    if key == "HOAc":
+        ranked = False
+        alkenes = [r for r in rows if r["mechanism"] == "E1"]
+        if len(alkenes) > 1 and sum(r["top"] for r in alkenes) == 1:
+            preferred_elimination = [r["products"] for r in alkenes if r["top"]]
+            notes.append("Within E1 only, the more substituted alkene is preferred.")
+    elif rows and "conjugated_enone" in rows[0]["changes"]:
+        ranked = False
+        preferred_elimination = [r["products"] for r in rows if r["changes"]["conjugated_enone"]]
+        notes.append("Within direct elimination, the carbonyl-adjacent H and conjugation support "
+                     "the enone. No overall major product assigned.")
+    elif within_path and ranked:
+        preferred_elimination = list(dict.fromkeys(
+            r["products"] for r in rows if r["top"] and r["mechanism"] in {"E1", "E2"}
+        ))
+        ranked = False
+        if preferred_elimination:
+            groups = " or ".join(" + ".join(group) for group in preferred_elimination)
+            notes.append(f"Ranked within elimination only: {groups}. "
+                         "No overall preference over substitution is established.")
     favored_groups = [r["products"] for r in rows if ranked and r["top"]]
     for r in rows:
         top = r.pop("top")
@@ -1587,9 +2070,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             notes.append(f"Course model: if asked to draw the product via the more stable carbocation, "
                          f"use path {path} ({row['products'][0]}). {detail} A tertiary cation is more "
                          "stable, but that does not establish whether migration outruns direct capture.")
+    minor_groups = _minor_groups(rows)
     if show and rows:
         drawings = [
-            (Chem.MolFromSmiles(s), f"{i}. {r['rank']}")
+            (Chem.MolFromSmiles(s), f"{i}. " + ("Predicted minor" if r["products"] in minor_groups else r["rank"]))
             for i, r in enumerate(rows, 1)
             for s in r["products"]
         ]
@@ -1626,17 +2110,47 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                     notes.append(f"Path {number} surface check withheld: {exc}")
     return dict(
         reagent=key,
+        discovered_paths={i: r["_history"] for i, r in enumerate(rows, 1) if "_history" in r},
+        reactivity={"features": features, "roles": _roles(key, (
+            rows[0]["mechanism"] if rows and "alkyne_path" in rows[0]["changes"] else
+            "ether cleavage" if rows and "ether_site" in rows[0]["changes"] else
+            "vinylic elimination" if rows and "vinyl_elimination" in rows[0]["changes"] else
+            "acyl substitution" if rows and "acyl_exchange" in rows[0]["changes"] else
+            "benzylic substitution" if special and special[0]["template"] == _tether._BENZYL else
+            "epoxide opening and closure" if special and special[0]["template"] == _tether._CASCADE else
+            profile.family), medium),
+                    "blocked": blocks, "cautions": cautions},
         surface_paths=surface_paths,
+        thermal_comparisons=_competition._thermal(m, rows) if key == "AgNO3" else [],
         product_formula=hint,
         excluded=excluded,
         reasoning=(
+            rows[0]["selectivity"] if rows and {"acyl_exchange", "vinyl_elimination", "enone_site",
+                                               "ether_site", "grignard_scope", "alkyne_path",
+                                               "tertiary_capture", "alcohol_shift"} & rows[0]["changes"].keys() else
+            "Compare bromide capture and loss of water from the protonated allylic alcohol. "
+            "Both ends of the allylic ion can participate." if key == "HBr" and any(
+                "allylic_path" in r["changes"] for r in rows) else
+            "Amide can donate a lone pair at either allylic end or remove a proton. "
+            "An alpha proton beside the ketone enables a conjugated elimination." if key == "NaNH2"
+            and any("allylic_path" in r["changes"] for r in rows) else
+            "Palladium can cleave the benzyl–oxygen bond in N-Cbz and can also reduce an alkene. "
+            "Compare possible extents separately." if any(r["mechanism"] == "Cbz hydrogenolysis" for r in rows) else
+            rows[0]["selectivity"] if rows and rows[0]["template"] == _tether._BENZYL else
+            "Opening the strained epoxide leaves an alkoxide. Before workup, check whether it "
+            "can displace a tethered chloride." if rows and rows[0]["template"] == _tether._CASCADE else
+            "Compare external hydroxide attack with internal attack by the alcohol's conjugate base. "
+            "Count the oxygen and all carbons along the tether to find the ring size."
+            if any(r["template"] == _tether._CLOSE for r in rows) else
+            "Alkoxide closure at a primary site is favored by a five- or six-membered tether."
+            if rows and rows[0]["template"] == "alkoxide ring closure" else
             "The rigid cage prevents free rotation into the usual anti-periplanar E2 geometry. "
             "A near-syn beta C–H alignment is only a conditional route; the base alone does not prove it."
             if rows and rows[0]["mechanism"] == "bridged elimination" else
             "Ethoxide forms a thiolate. Backside attack closes a sulfide ring with inversion at the attacked carbon."
             if rows and rows[0]["mechanism"] == "intramolecular SN2" else
             "Backside attack opens the epoxide with inversion at the attacked carbon; workup gives an alcohol."
-            if epoxide_attack else
+            if epoxide_attack or (rows and rows[0]["mechanism"] == "epoxide opening") else
             "Cyanide adds to the nitro-activated aromatic carbon before halide leaves."
             if key == "NaCN" and not halide else
             "Acid activates the C=N or enamine group. Water addition and amine departure restore a carbonyl."
@@ -1651,6 +2165,11 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         ),
         favored=rows[0]["products"] if ranked and unique else None,
         favored_groups=favored_groups,
+        minor_groups=minor_groups,
+        preferred_elimination=preferred_elimination,
+        preferred_closure=[r["products"] for r in rows if r["template"] == _tether._CLOSE
+                           and r["changes"].get("preferred_closure") and not incomplete],
+        carbonyl_selectivity=carbonyl_plan,
         candidates=pd.DataFrame(
             rows,
             columns=[

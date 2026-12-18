@@ -1,0 +1,732 @@
+{
+  "101a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "PBr3 then Mg then carbonyl",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "101b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "Cc1ccc(S(=O)(=O)O[C@H](C)CC(C)C)cc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "TsCl",
+        "status": "unranked"
+      },
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOPr",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "101c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "MeOH/H+",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "101d": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOMe",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "101g": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOMe",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "102j": {
+    "candidates": [
+      [
+        "CC(C)CN1CCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(C)C(=O)N1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "acyl chloride + nucleophile",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "CC(C)CN1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "unranked"
+      }
+    ]
+  },
+  "102m": {
+    "candidates": [
+      [
+        "CC1(O)COC2OCCC2C1"
+      ],
+      [
+        "CC1COC2OCCC2C1O"
+      ]
+    ],
+    "favored": [
+      [
+        "CC1(O)COC2OCCC2C1"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC1(O)COC2OCCC2C1"
+          ],
+          [
+            "CC1COC2OCCC2C1O"
+          ]
+        ],
+        "favored": [
+          [
+            "CC1(O)COC2OCCC2C1"
+          ]
+        ],
+        "reagent": "H2O/H+",
+        "status": "ranked"
+      }
+    ]
+  },
+  "102n": {
+    "candidates": [
+      [
+        "CCNC(=O)C1CCCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "O=C(O)C1CCCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Jones",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "O=C(Cl)C1CCCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "SOCl2/acid",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "CCNC(=O)C1CCCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "acyl chloride + nucleophile",
+        "status": "unranked"
+      }
+    ]
+  },
+  "10c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "10f": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "Cc1ccc(S(=O)(=O)OC2CCCC2C)cc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "TsCl",
+        "status": "unranked"
+      },
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "NEt3 heat"
+      }
+    ]
+  },
+  "16a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaBH4 (excess)",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "16b": {
+    "candidates": [
+      [
+        "OCCC1CCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "[Br][Mg][CH2]C1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Mg/ether",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "OCCC1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Grignard",
+        "status": "unranked"
+      }
+    ]
+  },
+  "16d": {
+    "candidates": [
+      [
+        "CCC(O)(CC)C1CCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CCC(O)(CC)C1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Grignard",
+        "status": "unranked"
+      }
+    ]
+  },
+  "16e": {
+    "candidates": [
+      [
+        "CC(C)CC(=O)O"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(C)CC(=O)O"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Jones",
+        "status": "unranked"
+      }
+    ]
+  },
+  "16g": {
+    "candidates": [
+      [
+        "C[C@@H]1CCC[C@@H](Br)C1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "C[C@@H]1CCC[C@@H](Br)C1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "PBr3",
+        "status": "unranked"
+      }
+    ]
+  },
+  "22b": {
+    "candidates": [
+      [
+        "CC(O)CC=O"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(O)CC=O"
+          ]
+        ],
+        "favored": [],
+        "reagent": "PCC",
+        "status": "unranked"
+      }
+    ]
+  },
+  "22d": {
+    "candidates": [
+      [
+        "CCCCO",
+        "CO"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CCCCO",
+            "CO"
+          ]
+        ],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "unranked"
+      }
+    ]
+  },
+  "3e": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "62c": {
+    "candidates": [
+      [
+        "O=CCC1CCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "O=CCC1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "9-BBN/H2O2",
+        "status": "unranked"
+      }
+    ]
+  },
+  "62e": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "H2O/H+",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "62f": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "Br2 excess/NaOMe"
+      }
+    ]
+  },
+  "62g": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "LDA then bromoethane"
+      }
+    ]
+  },
+  "63l": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "MeOH/H+",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "68c": {
+    "candidates": [
+      [
+        "O=C1CCCC1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "O=C1CCCC1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "H2O/H+",
+        "status": "unranked"
+      }
+    ]
+  },
+  "68g": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOMe",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "78b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "Br2 excess/NaOMe"
+      }
+    ]
+  },
+  "78c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "H2O/H+",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "78e": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "MeOH/H+",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "78g": {
+    "candidates": [
+      [
+        "COC(=O)C1CCCCC12OCCO2"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "COC(=O)C1CCCCC12OCCO2"
+          ]
+        ],
+        "favored": [],
+        "reagent": "ethylene glycol/H+",
+        "status": "unranked"
+      }
+    ]
+  },
+  "81b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "NaOH then HCl"
+      }
+    ]
+  },
+  "81g": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "H+ (cat)"
+      }
+    ]
+  },
+  "82i": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "MeNH2",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "87c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "NaOH then HCl"
+      }
+    ]
+  },
+  "87f": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "H+ (cat)"
+      }
+    ]
+  },
+  "87g": {
+    "candidates": [
+      [
+        "CC(C)CC(=O)O"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(C)[CH2][Mg][Br]"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Mg/ether",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "CC(C)CC(=O)O"
+          ]
+        ],
+        "favored": [],
+        "reagent": "CO2/H3O+",
+        "status": "unranked"
+      }
+    ]
+  },
+  "88h": {
+    "candidates": [
+      [
+        "CCOC(=O)Cc1ccccc1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "O=C(Cl)Cc1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "SOCl2/acid",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "CCOC(=O)Cc1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "acyl chloride + nucleophile",
+        "status": "unranked"
+      }
+    ]
+  },
+  "88i": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "88k": {
+    "candidates": [
+      [
+        "O=C(O)c1ccccc1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "O=C(O)c1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "KMnO4/heat",
+        "status": "unranked"
+      }
+    ]
+  },
+  "94a": {
+    "candidates": [
+      [
+        "O=C(O)CCc1ccccc1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "[Br][Mg][CH2]Cc1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Mg/ether",
+        "status": "unranked"
+      },
+      {
+        "candidates": [
+          [
+            "O=C(O)CCc1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "CO2/H3O+",
+        "status": "unranked"
+      }
+    ]
+  },
+  "94b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "94c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "95a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "H+ (cat)"
+      }
+    ]
+  },
+  "95b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "EtBr excess/NaOH"
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "rdkit": "2026.09.2",
+  "python": "3.11.18 (main, Dec 11 2026, 15:23:45) [MSC v.1944 64 bit (AMD64)]",
+  "files": {
+    "freeze.py": "8fc05319b2d31f71edb31e1e30e297bf28047077e088a7437b946bc769cec168",
+    "predictions.json": "23dc5f35029f718239cac8ef988fe2885622fb926c4bee8b94ba820c1ddc7e3a"
+  },
+  "source": {
+    "prediction.py": "a3076b3a3cc9684f850c51b80bf8144a598a878404df0cd13969ef187d0a4d88",
+    "reactions.py": "e7547a803ddd6b8adf4cb17c27fdb06269e4ee0abda168f3b9227753700fa8b8",
+    "templates.py": "364165bf1beab3aad74a7a1d5ae61dae79450971cb2b58b7bc7252fc9531cb13"
+  }
+}

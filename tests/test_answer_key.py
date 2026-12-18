@@ -1,5 +1,4 @@
 from base64 import b64decode
-from datetime import datetime, timezone
 
 import ipywidgets as w
 import pytest
@@ -7,7 +6,6 @@ import pytest
 from organic_chemistry_toolkit import dashboard
 from organic_chemistry_toolkit._answer_key import _Part, _pdf
 from organic_chemistry_toolkit._problem import _SAMPLES
-from test_exam_questions import _pdf as paper
 
 
 def _text(raw):
@@ -22,9 +20,7 @@ def _widgets(node):
         yield from _widgets(child)
 
 
-def test_multi_page_review_export_and_edit():
-    raw = paper((60, 690, "1. Show the resonance contributors."),
-                (60, 580, "2. Explain the function of this catalyst."))
+def test_manual_review_export_and_edit():
     ui = dashboard("Problems")
     tabs = ui.children[1]
     panel = tabs.children[tabs.selected_index]
@@ -36,33 +32,35 @@ def test_multi_page_review_export_and_edit():
         return next((x.value for x in _widgets(panel) if isinstance(x, w.HTML)
                      and "data:application/pdf" in x.value), "")
 
-    field("Exam PDF").value = (dict(name="exam.pdf", type="application/pdf", size=len(raw),
-                                    content=memoryview(raw), last_modified=datetime.now(timezone.utc)),)
-    assert field("Last page").value == 2
-    field("Scan paper").click()
+    assert not {"Exam PDF", "Scan paper", "First page", "Last page"}.intersection(
+        getattr(x, "description", "") for x in _widgets(panel))
+    for draft in (_SAMPLES["Basicity"], ""):
+        field("Problem text").value = draft
+        field("Add Problem text").click()
     picker = field("Exam part")
-    assert len(picker.options) == 3
+    assert len(picker.options) == 2
+    picker.index = 0
     assert field("Solve reviewed").disabled
     field("Exclude part").click()
     field("Next part").click()
-    assert "resonance" in field("Part inputs").value
+    assert not field("Part inputs").value
     field("Confirm inputs").click()
     assert field("Solve reviewed").disabled
-    field("Part inputs").value = _SAMPLES["Resonance"]
+    field("Problem text").value = _SAMPLES["Resonance"]
+    field("Use Problem text").click()
     field("Confirm inputs").click()
-    field("Scan paper").click()
-    assert len(picker.options) == 3
+    assert len(picker.options) == 2
     field("Solve reviewed").click()
     assert "Calculated" in picker.label
     field("Build answer PDF").click()
     text = _text(b64decode(download().split("base64,")[1].split('"')[0]))
-    assert "Pages scanned: 1, 2" in text and "carboxylate" in text
-    assert "Excluded" in text and "No calculation" in text and "function of this catalyst" not in text
+    assert "Pages scanned" not in text and "carboxylate" in text
+    assert "Excluded" in text and "No calculation" in text
     field("Part inputs").value = _SAMPLES["Basicity"]
     assert not download() and "Review" in picker.label
     assert field("Solve reviewed").disabled
     field("Clear paper").click()
-    assert not picker.options and not field("Exam PDF").value
+    assert not picker.options and field("Build answer PDF").disabled
 
 
 def test_invalid_part_does_not_erase_worked_answers_or_invent_a_rank():

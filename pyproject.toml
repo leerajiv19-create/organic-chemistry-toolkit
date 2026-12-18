@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "organic-chemistry-toolkit"
-version = "1.11.0"
+version = "1.11.5"
 description = "Organic synthesis planning, stereochemistry, spectroscopy and lab calculations with an interactive Jupyter dashboard"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -43,7 +43,7 @@ line-length = 105
 
 [project.urls]
 Homepage = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
-Documentation = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.0/Organic_Chemistry_Toolkit_V1.11.0_Guide.pdf"
+Documentation = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.5/Organic_Chemistry_Toolkit_V1.11.5_Guide.pdf"
 Repository = "https://github.com/leerajiv19-create/organic-chemistry-toolkit"
 Issues = "https://github.com/leerajiv19-create/organic-chemistry-toolkit/issues"
 

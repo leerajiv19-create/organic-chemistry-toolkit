@@ -1,0 +1,38 @@
+{
+  "13-left": {
+    "centers": [],
+    "meso": null,
+    "mirror": "Warning: unassigned stereochemistry detected; specify wedges/@ for chiral tests.\nSuperimposable mirror image (achiral or meso)"
+  },
+  "13-middle": {
+    "centers": [
+      [
+        2,
+        "S"
+      ],
+      [
+        4,
+        "S"
+      ]
+    ],
+    "meso": false,
+    "mirror": "Non-superimposable mirror image (chiral)"
+  },
+  "13-right": {
+    "centers": [
+      [
+        1,
+        "S"
+      ],
+      [
+        3,
+        "S"
+      ]
+    ],
+    "meso": false,
+    "mirror": "Non-superimposable mirror image (chiral)"
+  },
+  "14-bottom": "Diastereomers",
+  "14-middle": "Diastereomers",
+  "14-top": "Enantiomers"
+}

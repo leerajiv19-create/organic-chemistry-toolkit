@@ -1,0 +1,228 @@
+{
+  "6": {
+    "candidates": [
+      [
+        "CC[C@@H](C)C#N"
+      ]
+    ],
+    "favored": [
+      [
+        "CC[C@@H](C)C#N"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC[C@@H](C)C#N"
+          ]
+        ],
+        "favored": [
+          [
+            "CC[C@@H](C)C#N"
+          ]
+        ],
+        "reagent": "NaCN",
+        "status": "ranked"
+      }
+    ]
+  },
+  "7a": {
+    "candidates": [
+      [
+        "CC#N"
+      ]
+    ],
+    "favored": [
+      [
+        "CC#N"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC#N"
+          ]
+        ],
+        "favored": [
+          [
+            "CC#N"
+          ]
+        ],
+        "reagent": "NaCN",
+        "status": "ranked"
+      }
+    ]
+  },
+  "7b": {
+    "candidates": [
+      [
+        "CC(C)O"
+      ],
+      [
+        "C=CC"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC(C)O"
+          ],
+          [
+            "C=CC"
+          ]
+        ],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "unranked"
+      }
+    ]
+  },
+  "7c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "CC(=O)[CH2-]"
+      }
+    ]
+  },
+  "7d": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOMe",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "7e": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "[Na+].C=C(C)[O-]"
+      }
+    ]
+  },
+  "7f": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "KF"
+      }
+    ]
+  },
+  "7g": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "RLi",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "7h": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "Grignard",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "7i": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "LDA"
+      }
+    ]
+  },
+  "7k": {
+    "candidates": [
+      [
+        "OCCCO"
+      ],
+      [
+        "C=CCO"
+      ]
+    ],
+    "favored": [
+      [
+        "OCCCO"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "OCCCO"
+          ],
+          [
+            "C=CCO"
+          ]
+        ],
+        "favored": [
+          [
+            "OCCCO"
+          ]
+        ],
+        "reagent": "NaOH",
+        "status": "ranked"
+      }
+    ]
+  },
+  "7l": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "7m": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "HBr",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "7n": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "KH"
+      }
+    ]
+  }
+}

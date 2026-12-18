@@ -438,6 +438,26 @@ def hybridization(name, *, return_details=False):
                      "excludes aromatic carbons and is not a formal oxidation number.")
 
 
+def _hetero_triene(mol, ring):
+    """One neutral heteroatom closing a six-carbon triene, no external π bonds."""
+    others = [a for a in ring if a.GetAtomicNum() != 6]
+    if (len(ring) != 7 or len(others) != 1 or len(Chem.GetMolFrags(mol)) != 1
+            or any(a.GetFormalCharge() or a.GetNumRadicalElectrons() for a in mol.GetAtoms())
+            or any(sum(b.IsInRing() and b.GetBondType() == Chem.BondType.DOUBLE
+                       for b in a.GetBonds()) != 1 for a in ring if a.GetAtomicNum() == 6)):
+        return None
+    center = others[0]
+    if any(b.GetBondType() != Chem.BondType.SINGLE for b in center.GetBonds()):
+        return None
+    if center.GetAtomicNum() == 5 and center.GetTotalDegree() == 3:
+        return ("aromatic", "Three C=C bonds contribute 6 π electrons. Trigonal boron supplies an "
+                "empty p orbital. This assumes planar overlap; RDKit highlighting can differ.")
+    if center.GetAtomicNum() in (8, 16) and center.GetTotalDegree() == 2:
+        return ("nonaromatic", "A planar circuit with one heteroatom lone pair would have 6 + 2 = 8 π "
+                "electrons. The flexible seven-membered ring is assumed to pucker, reducing overlap.")
+    return None
+
+
 def aromaticity(name, *, return_details=False):
     """Highlight RDKit aromatic atoms. Request details for simple monocyclic and fused systems."""
     mol = molecule(name)
@@ -464,6 +484,8 @@ def aromaticity(name, *, return_details=False):
         elif any(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
                and not a.GetFormalCharge() for a in ring):
             label, reason = "nonaromatic", "A saturated carbon interrupts cyclic conjugation."
+        elif hetero := _hetero_triene(mol, ring):
+            label, reason = hetero
         elif (len(ring) == mol.GetNumAtoms() and all(a.GetAtomicNum() == 6 and not a.GetNumRadicalElectrons()
               and a.GetHybridization() in (Chem.HybridizationType.SP2, Chem.HybridizationType.SP3)
               for a in ring) and sum(abs(a.GetFormalCharge()) for a in ring) <= 1):
@@ -488,9 +510,39 @@ def partial_charges(name):
     return Draw.MolToImage(mol, size=(500, 400))
 
 
+def _face_diagram(parent, nucleus):
+    """Use shared labels when distinct environments cannot be assigned to individual atoms."""
+    from .spectroscopy import _signals
+
+    hydrogen = nucleus == "H"
+    if hydrogen and any(a.GetAtomicNum() == 1 for a in parent.GetAtoms()):
+        return None  # The explicit isotope diagram retains its own hydrogen indices.
+    table = _signals(parent, hydrogen)
+    if not any(" · face " in label for label in table.environment):
+        return None
+    labels = {}
+    kind = "hydrogen" if hydrogen else "carbon"
+    print(f"Estimated {kind} environments:", len(table))
+    for number, row in enumerate(table.itertuples(), 1):
+        print(f"  Signal {number}: {getattr(row, nucleus)} {nucleus}")
+        for i in row.atoms:
+            labels.setdefault(i, []).append(str(number))
+    mol = Chem.AddHs(parent) if hydrogen else Chem.Mol(parent)
+    for atom in mol.GetAtoms():
+        if atom.GetSymbol() == nucleus:
+            index = atom.GetNeighbors()[0].GetIdx() if hydrogen else atom.GetIdx()
+            if index in labels:
+                atom.SetProp("atomNote", "/".join(labels[index]))
+    print("A slash lists possible assignments. The drawing does not specify which signal is downfield.")
+    return Draw.MolToImage(mol, size=(600, 450) if hydrogen else (500, 400))
+
+
 def carbon_nmr(name):
     """Estimate symmetry-distinct ¹³C NMR environments using canonical ranking."""
     mol = molecule(name)
+    diagram = _face_diagram(mol, "C")
+    if diagram is not None:
+        return diagram
     from .spectroscopy import _signal_ranks
     ranks = _signal_ranks(mol)
     environments = {}
@@ -662,6 +714,9 @@ def hydrogen_nmr(name):
     """Estimate symmetry-distinct ¹H NMR environments and proton counts."""
     from .spectroscopy import _signal_ranks
     parent = molecule(name)
+    diagram = _face_diagram(parent, "H")
+    if diagram is not None:
+        return diagram
     ranks = _signal_ranks(parent)
     mol = Chem.AddHs(parent)
     environments = {}

@@ -17,6 +17,21 @@ def _model(tmp_path, kind, terms, *, primary=None, pairs=None):
     return path
 
 
+def test_path_multiplicity_and_support(tmp_path):
+    from organic_chemistry_toolkit._shift_v2 import _path_features
+    mol = Chem.MolFromSmiles("CC(C)C")
+    contexts = _contexts(mol)
+    keys = dict(_path_features(mol, contexts))[0]
+    assert len(keys) == 2 and keys[0] == keys[1]
+    path = _model(tmp_path, "C", {}, primary={"1:" + contexts[0][0]: [20, 40]})
+    data = json.loads(path.read_text())
+    data["estimates"]["paths"] = {"C": {keys[0]: [.5, 18]}}
+    path.write_text(json.dumps(data))
+    frame = _refine_v2(mol, predict_c_nmr(mol), path)
+    row = frame[frame.method.str.endswith("+ paths")].iloc[0]
+    assert row.ppm == 21 and row.support == 18
+
+
 def test_pooled_shell_specificity_and_precedence(tmp_path):
     mol = Chem.MolFromSmiles("CCO")
     detailed, simple = _backoff_keys(mol.GetAtomWithIdx(1))

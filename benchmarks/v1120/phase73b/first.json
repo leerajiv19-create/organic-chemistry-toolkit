@@ -1,0 +1,1869 @@
+{
+  "66b": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          8
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1(C)C(=O)CCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CC1(C)C(=O)CCCC1O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1(C)C(=O)CCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)C1CCC(=O)C(C)(C)C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          7,
+          1
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            0,
+            1
+          ]
+        ],
+        "forward_product": "CC1(C)C(=O)CCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CC1C(=O)CCCC1=O",
+          "CBr"
+        ],
+        "reaction": "enolate alkylation",
+        "same_skeleton_only": [
+          "CBr"
+        ],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 30,
+    "found": 0,
+    "limited": false,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "CC1(C)C(=O)CCCC1=O"
+  },
+  "66d": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          5,
+          3
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            2,
+            3
+          ]
+        ],
+        "forward_product": "CCCC1CCCC1=O",
+        "in_stock": [
+          "CCCBr"
+        ],
+        "inputs": [
+          "O=C1CCCC1",
+          "CCCBr"
+        ],
+        "reaction": "enolate alkylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          8
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC1CCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCC1CCCC1O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC1CCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCC1CCC(C(=O)OC)C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 22,
+    "found": 0,
+    "limited": false,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "CCCC1CCCC1=O"
+  },
+  "69a": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          6,
+          4
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            3,
+            4
+          ]
+        ],
+        "forward_product": "CCCCC1CCCCC1=O",
+        "in_stock": [
+          "O=C1CCCCC1",
+          "CCCCBr"
+        ],
+        "inputs": [
+          "O=C1CCCCC1",
+          "CCCCBr"
+        ],
+        "reaction": "enolate alkylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCCC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCCC1CCCCC1O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          12
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCCC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCCC1CCCC(C(=O)OC)C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 19,
+    "found": 1,
+    "limited": false,
+    "status": "stock matched",
+    "steps": [
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[2] in input 1",
+            "C[3] in input 2"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            1,
+            0
+          ],
+          "1": [
+            1,
+            1
+          ],
+          "2": [
+            1,
+            2
+          ],
+          "3": [
+            1,
+            3
+          ],
+          "4": [
+            0,
+            2
+          ],
+          "5": [
+            0,
+            3
+          ],
+          "6": [
+            0,
+            4
+          ],
+          "7": [
+            0,
+            5
+          ],
+          "8": [
+            0,
+            6
+          ],
+          "9": [
+            0,
+            1
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "Enolate generation, alkyl halide",
+        "coproducts": [],
+        "depends_on": [],
+        "forward_product": "CCCCC1CCCCC1=O",
+        "inputs": [
+          "O=C1CCCCC1",
+          "CCCCBr"
+        ],
+        "new_cc_bonds": [
+          [
+            3,
+            4
+          ]
+        ],
+        "other_products": [],
+        "product": "CCCCC1CCCCC1=O",
+        "rationale": "Trace back through enolate alkylation. Make the linking bond after preparing both fragments independently.",
+        "reaction": "enolate alkylation",
+        "route": 1,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCCBr",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCCBr",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCCBr",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCCBr",
+            3
+          ],
+          "4": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 1,
+        "step": 1,
+        "stereo": "The reacting alpha carbon becomes planar. No preference between enolate faces is inferred.",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 0
+      }
+    ],
+    "target": "CCCCC1CCCCC1=O"
+  },
+  "69b": {
+    "disconnections": [
+      {
+        "alternatives": 2,
+        "carbons": [
+          8,
+          2
+        ],
+        "check": "exact_match",
+        "cuts": [
+          [
+            1,
+            2
+          ]
+        ],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [
+          "CCBr"
+        ],
+        "inputs": [
+          "CC(=O)C1CCCCC1=O",
+          "CCBr"
+        ],
+        "reaction": "enolate alkylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCC(=O)C1CCCCC1O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCC(O)C1CCCCC1=O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          9
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "C=CC(=O)C1CCCCC1=O"
+        ],
+        "reaction": "conjugate methyl addition",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          12
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCCC(=O)C1CCCC(C(=O)OC)C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 1,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CCC#CC1CCCCC1=O"
+        ],
+        "reaction": "internal alkyne hydration",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 50,
+    "found": 3,
+    "limited": true,
+    "status": "stock matched",
+    "steps": [
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "H2, poisoned Pd/BaSO4",
+        "coproducts": [],
+        "depends_on": [],
+        "forward_product": "CCCC=O",
+        "inputs": [
+          "CCCC(=O)Cl"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC=O",
+        "rationale": "Trace back through Rosenmund reduction. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "Rosenmund reduction",
+        "route": 1,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 1,
+        "step": 1,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[2] in input 1",
+            "C[3] in input 2"
+          ],
+          [
+            "C[3] in input 2",
+            "O[4] in input 2"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            1,
+            0
+          ],
+          "1": [
+            1,
+            1
+          ],
+          "10": [
+            0,
+            1
+          ],
+          "2": [
+            1,
+            2
+          ],
+          "3": [
+            1,
+            3
+          ],
+          "5": [
+            0,
+            2
+          ],
+          "6": [
+            0,
+            3
+          ],
+          "7": [
+            0,
+            4
+          ],
+          "8": [
+            0,
+            5
+          ],
+          "9": [
+            0,
+            6
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "NaOH or LDA, low temperature",
+        "coproducts": [],
+        "depends_on": [
+          1
+        ],
+        "forward_product": "CCCC(O)C1CCCCC1=O",
+        "inputs": [
+          "O=C1CCCCC1",
+          "CCCC=O"
+        ],
+        "new_cc_bonds": [
+          [
+            3,
+            5
+          ]
+        ],
+        "other_products": [],
+        "product": "CCCC(O)C1CCCCC1=O",
+        "rationale": "Beta-hydroxy carbonyl from aldol addition. Make the linking bond after preparing both fragments independently.",
+        "reaction": "aldol addition",
+        "route": 1,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 2,
+        "step": 2,
+        "stereo": "The reacting alpha carbon becomes planar. No preference between enolate faces is inferred. Syn/anti compares the alpha substituent with beta OH. A drawing without these tags represents unspecified configuration, not another stereoisomer.",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "O[4] in input 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "10": [
+            0,
+            10
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ],
+          "5": [
+            0,
+            5
+          ],
+          "6": [
+            0,
+            6
+          ],
+          "7": [
+            0,
+            7
+          ],
+          "8": [
+            0,
+            8
+          ],
+          "9": [
+            0,
+            9
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "PCC, CH2Cl2",
+        "coproducts": [],
+        "depends_on": [
+          2
+        ],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "inputs": [
+          "CCCC(O)C1CCCCC1=O"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC(=O)C1CCCCC1=O",
+        "rationale": "Ketone from secondary alcohol. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "PCC secondary alcohol oxidation",
+        "route": 1,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 3,
+        "step": 3,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 0
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "new N #4 in product 1"
+          ],
+          [
+            "new N #4 in product 1",
+            "new C #5 in product 1"
+          ],
+          [
+            "new N #4 in product 1",
+            "new O #6 in product 1"
+          ],
+          [
+            "new O #6 in product 1",
+            "new C #7 in product 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ],
+          "6": null,
+          "8": null
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "N,O-Dimethylhydroxylamine and base",
+        "coproducts": [],
+        "depends_on": [],
+        "forward_product": "CCCC(=O)N(C)OC",
+        "inputs": [
+          "CCCC(=O)Cl"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC(=O)N(C)OC",
+        "rationale": "Trace back through Weinreb amide formation. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "Weinreb amide formation",
+        "route": 2,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ],
+          "6": [
+            "template",
+            1,
+            6
+          ],
+          "8": [
+            "template",
+            1,
+            8
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 1,
+        "step": 1,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "Controlled hydride reduction of a Weinreb amide, then workup",
+        "coproducts": [],
+        "depends_on": [
+          1
+        ],
+        "forward_product": "CCCC=O",
+        "inputs": [
+          "CCCC(=O)N(C)OC"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC=O",
+        "rationale": "Trace back through Weinreb amide reduction. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "Weinreb amide reduction",
+        "route": 2,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 2,
+        "step": 2,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[2] in input 1",
+            "C[3] in input 2"
+          ],
+          [
+            "C[3] in input 2",
+            "O[4] in input 2"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            1,
+            0
+          ],
+          "1": [
+            1,
+            1
+          ],
+          "10": [
+            0,
+            1
+          ],
+          "2": [
+            1,
+            2
+          ],
+          "3": [
+            1,
+            3
+          ],
+          "5": [
+            0,
+            2
+          ],
+          "6": [
+            0,
+            3
+          ],
+          "7": [
+            0,
+            4
+          ],
+          "8": [
+            0,
+            5
+          ],
+          "9": [
+            0,
+            6
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "NaOH or LDA, low temperature",
+        "coproducts": [],
+        "depends_on": [
+          2
+        ],
+        "forward_product": "CCCC(O)C1CCCCC1=O",
+        "inputs": [
+          "O=C1CCCCC1",
+          "CCCC=O"
+        ],
+        "new_cc_bonds": [
+          [
+            3,
+            5
+          ]
+        ],
+        "other_products": [],
+        "product": "CCCC(O)C1CCCCC1=O",
+        "rationale": "Beta-hydroxy carbonyl from aldol addition. Make the linking bond after preparing both fragments independently.",
+        "reaction": "aldol addition",
+        "route": 2,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 3,
+        "step": 3,
+        "stereo": "The reacting alpha carbon becomes planar. No preference between enolate faces is inferred. Syn/anti compares the alpha substituent with beta OH. A drawing without these tags represents unspecified configuration, not another stereoisomer.",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "O[4] in input 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "10": [
+            0,
+            10
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ],
+          "5": [
+            0,
+            5
+          ],
+          "6": [
+            0,
+            6
+          ],
+          "7": [
+            0,
+            7
+          ],
+          "8": [
+            0,
+            8
+          ],
+          "9": [
+            0,
+            9
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "PCC, CH2Cl2",
+        "coproducts": [],
+        "depends_on": [
+          3
+        ],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "inputs": [
+          "CCCC(O)C1CCCCC1=O"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC(=O)C1CCCCC1=O",
+        "rationale": "Ketone from secondary alcohol. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "PCC secondary alcohol oxidation",
+        "route": 2,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCC(=O)Cl",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCC(=O)Cl",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCC(=O)Cl",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCC(=O)Cl",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 4,
+        "step": 4,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 0
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 1,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "new O #2 in product 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "NaOH \u00b7 aqueous model (20 \u00b0C)",
+        "coproducts": [],
+        "depends_on": [],
+        "forward_product": "CCCCO",
+        "inputs": [
+          "CCCCBr"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCCO",
+        "rationale": "Alcohol from alkyl halide. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "halide to alcohol",
+        "route": 3,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCCBr",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCCBr",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCCBr",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCCBr",
+            3
+          ]
+        },
+        "selectivity": "favored",
+        "site_reason": "",
+        "stage": 1,
+        "step": 1,
+        "stereo": "Inversion of configuration under SN2 conditions",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "O[4] in input 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "PCC, CH2Cl2",
+        "coproducts": [],
+        "depends_on": [
+          1
+        ],
+        "forward_product": "CCCC=O",
+        "inputs": [
+          "CCCCO"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC=O",
+        "rationale": "Aldehyde from primary alcohol. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "PCC primary alcohol oxidation",
+        "route": 3,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCCBr",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCCBr",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCCBr",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCCBr",
+            3
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 2,
+        "step": 2,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[2] in input 1",
+            "C[3] in input 2"
+          ],
+          [
+            "C[3] in input 2",
+            "O[4] in input 2"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            1,
+            0
+          ],
+          "1": [
+            1,
+            1
+          ],
+          "10": [
+            0,
+            1
+          ],
+          "2": [
+            1,
+            2
+          ],
+          "3": [
+            1,
+            3
+          ],
+          "5": [
+            0,
+            2
+          ],
+          "6": [
+            0,
+            3
+          ],
+          "7": [
+            0,
+            4
+          ],
+          "8": [
+            0,
+            5
+          ],
+          "9": [
+            0,
+            6
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "NaOH or LDA, low temperature",
+        "coproducts": [],
+        "depends_on": [
+          2
+        ],
+        "forward_product": "CCCC(O)C1CCCCC1=O",
+        "inputs": [
+          "O=C1CCCCC1",
+          "CCCC=O"
+        ],
+        "new_cc_bonds": [
+          [
+            3,
+            5
+          ]
+        ],
+        "other_products": [],
+        "product": "CCCC(O)C1CCCCC1=O",
+        "rationale": "Beta-hydroxy carbonyl from aldol addition. Make the linking bond after preparing both fragments independently.",
+        "reaction": "aldol addition",
+        "route": 3,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCCBr",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCCBr",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCCBr",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCCBr",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 3,
+        "step": 3,
+        "stereo": "The reacting alpha carbon becomes planar. No preference between enolate faces is inferred. Syn/anti compares the alpha substituent with beta OH. A drawing without these tags represents unspecified configuration, not another stereoisomer.",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 1
+      },
+      {
+        "ai_supported": false,
+        "alternatives": 0,
+        "bond_sites": [
+          [
+            "C[3] in input 1",
+            "O[4] in input 1"
+          ]
+        ],
+        "carbon_origins": {
+          "0": [
+            0,
+            0
+          ],
+          "1": [
+            0,
+            1
+          ],
+          "10": [
+            0,
+            10
+          ],
+          "2": [
+            0,
+            2
+          ],
+          "3": [
+            0,
+            3
+          ],
+          "5": [
+            0,
+            5
+          ],
+          "6": [
+            0,
+            6
+          ],
+          "7": [
+            0,
+            7
+          ],
+          "8": [
+            0,
+            8
+          ],
+          "9": [
+            0,
+            9
+          ]
+        },
+        "cautions": [],
+        "check": "exact_match",
+        "conditions": "PCC, CH2Cl2",
+        "coproducts": [],
+        "depends_on": [
+          3
+        ],
+        "forward_product": "CCCC(=O)C1CCCCC1=O",
+        "inputs": [
+          "CCCC(O)C1CCCCC1=O"
+        ],
+        "new_cc_bonds": [],
+        "other_products": [],
+        "product": "CCCC(=O)C1CCCCC1=O",
+        "rationale": "Ketone from secondary alcohol. Trace the changed site back to its precursor and check which groups also react.",
+        "reaction": "PCC secondary alcohol oxidation",
+        "route": 3,
+        "route_origins": {
+          "0": [
+            "starting material",
+            "CCCCBr",
+            0
+          ],
+          "1": [
+            "starting material",
+            "CCCCBr",
+            1
+          ],
+          "10": [
+            "starting material",
+            "O=C1CCCCC1",
+            1
+          ],
+          "2": [
+            "starting material",
+            "CCCCBr",
+            2
+          ],
+          "3": [
+            "starting material",
+            "CCCCBr",
+            3
+          ],
+          "5": [
+            "starting material",
+            "O=C1CCCCC1",
+            2
+          ],
+          "6": [
+            "starting material",
+            "O=C1CCCCC1",
+            3
+          ],
+          "7": [
+            "starting material",
+            "O=C1CCCCC1",
+            4
+          ],
+          "8": [
+            "starting material",
+            "O=C1CCCCC1",
+            5
+          ],
+          "9": [
+            "starting material",
+            "O=C1CCCCC1",
+            6
+          ]
+        },
+        "selectivity": "unranked",
+        "site_reason": "",
+        "stage": 4,
+        "step": 4,
+        "stereo": "",
+        "stereo_scope": "exact",
+        "target_stereoisomers": [],
+        "uses": 0
+      }
+    ],
+    "target": "CCCC(=O)C1CCCCC1=O"
+  },
+  "69d": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "O=CC1CCCCC1O"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "O=C1CCCCC1CO"
+        ],
+        "reaction": "PCC primary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "N#CC1CCCCC1=O"
+        ],
+        "reaction": "DIBAL-H nitrile reduction",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          7
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "O=C(Cl)C1CCCCC1=O"
+        ],
+        "reaction": "Rosenmund reduction",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          9
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "CON(C)C(=O)C1CCCCC1=O"
+        ],
+        "reaction": "Weinreb amide reduction",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          9
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "O=CC1CCCCC1=O",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)C1CCCC(C=O)C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 50,
+    "found": 0,
+    "limited": true,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "O=CC1CCCCC1=O"
+  },
+  "69e": {
+    "disconnections": [
+      {
+        "alternatives": 0,
+        "carbons": [
+          11
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "CC1CC(=O)CC2CCCC(O)C12"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          11
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "CC1CC(O)CC2CCCC(=O)C12"
+        ],
+        "reaction": "PCC secondary alcohol oxidation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "O=C1C=CC2C(=O)CCCC2C1"
+        ],
+        "reaction": "conjugate methyl addition",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          10
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "O=C1CC=C2C(=O)CCCC2C1"
+        ],
+        "reaction": "conjugate methyl addition",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          13
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)C1C(=O)CC(C)C2C(=O)CCCC12"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          13
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)C1C(=O)CC2CCCC(=O)C2C1C"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      },
+      {
+        "alternatives": 0,
+        "carbons": [
+          13
+        ],
+        "check": "exact_match",
+        "cuts": [],
+        "forward_product": "CC1CC(=O)CC2CCCC(=O)C12",
+        "in_stock": [],
+        "inputs": [
+          "COC(=O)C1CCC2CC(=O)CC(C)C2C1=O"
+        ],
+        "reaction": "cyclic beta-keto ester hydrolysis and decarboxylation",
+        "same_skeleton_only": [],
+        "selectivity": "unranked"
+      }
+    ],
+    "expanded": 50,
+    "found": 0,
+    "limited": true,
+    "status": "no route within limits",
+    "steps": [],
+    "target": "CC1CC(=O)CC2CCCC(=O)C12"
+  }
+}

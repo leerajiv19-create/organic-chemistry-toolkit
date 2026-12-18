@@ -42,13 +42,14 @@ def test_pair_screen(smiles, sites):
     assert list(_pair_sites(Chem.MolFromSmiles(smiles))) == sites
 
 
-def test_pair_preserves_integral_and_center_without_assigning_couplings(tmp_path):
+@pytest.mark.parametrize("site", [3, 4])
+def test_pair_preserves_integral_and_center_without_assigning_couplings(tmp_path, site):
     mol = Chem.MolFromSmiles("C[C@H](O)CCO")
     table = predict_h_nmr(mol)
-    first = _contexts(mol)[4][0]
+    first = _contexts(mol)[site][0]
     path = _write(tmp_path, H={"1:" + first: [3.7, 30]}, P={"chain:" + first: [.2, 9]})
     result = _refine_v2(mol, table, path)
-    pair = result[result.atoms.map(lambda ids: 4 in ids)]
+    pair = result[result.atoms.map(lambda ids: site in ids)]
     assert pair.ppm.tolist() == pytest.approx([3.8, 3.6])
     assert pair.H.tolist() == [1, 1]
     assert pair.splitting.tolist() == ["m", "m"]

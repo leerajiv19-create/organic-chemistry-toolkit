@@ -26,6 +26,9 @@ def _proton_answer(smiles):
         lines.append(f"Atoms {sites}: {row.H} H, {row.environment}, {lo:g}–{hi:g} ppm, {row.splitting}.")
         peaks.append((row.ppm, row.H, row.splitting))
     report = dict(task="proton nmr", limited=not peaks or len(peaks) != len(table))
+    if any(" · face " in label for label in table.environment):
+        lines.append("Face A/B denote different environments with shared possible atom indices. "
+                     "The estimates do not assign their downfield order.")
     if any(a.GetAtomicNum() in (9, 15) for a in mol.GetAtoms()):
         report["limited"] = True
         lines.append("Coupling to fluorine or phosphorus is not included; the splitting may be incomplete.")
@@ -67,7 +70,8 @@ def _spectra_answer(data):
                 for peak in assignments[assignments.smiles == row.smiles].itertuples():
                     if peak.spectrum in ("1H", "13C") and peak.atoms and peak.issue != "missing peak":
                         atoms = ", ".join(map(str, peak.atoms))
-                        lines.append(f"{peak.spectrum} peak {int(peak.peak)}: atom indices {atoms}.")
+                        label = "possible atom indices" if " · face " in str(peak.environment) else "atom indices"
+                        lines.append(f"{peak.spectrum} peak {int(peak.peak)}: {label} {atoms}.")
         lines.extend("Next check: " + s for s in suggestions)
     else:
         lines.append("Check the formula and supply candidate structures if outside the search scope.")

@@ -6,9 +6,14 @@ from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from .electron_flow import _donors, generate_mechanism
+from ._path_assessment import _product_label
+from ._plots import _inline_plots
 from ._practice_reactions import _reaction_library, _comparison
 from .prediction import predict_reaction, reagent_reference
 from ._reaction_sites import _site_guide
+from ._reagent_interpreter import _LDA
+
+_FACE_PROFILES = ("NaBH4", "NaBH4 (excess)", "LiAlH4", _LDA)
 
 
 def _parse(text, label):
@@ -79,6 +84,7 @@ def _reaction_view(w, shared, use_structure, send_to):
 
     profiles.loc["KCN"] = profiles.loc["NaCN"]
     reagent = w.Dropdown(description="Reagent", options=sorted(profiles.index), value="NaOEt")
+    typed = w.Text(description="Typed reagent", placeholder="Optional name, formula or free anion SMILES", **wide)
     practice = w.Dropdown(description="Practice question", **wide,
                           options=[("Custom reaction", -1)] + [
                               (f"{q.source} · {q.prompt}", i) for i, q in enumerate(questions)])
@@ -114,12 +120,18 @@ def _reaction_view(w, shared, use_structure, send_to):
 
     def configure(*_):
         profile = profiles.loc[reagent.value]
+        if typed.value.strip():
+            partner_box.layout.display = faces.layout.display = ""
+            hint.value = "Typed reagent overrides the list. Clear Partner if the reagent already specifies it."
+            reset()
+            return
         partner_box.layout.display = "" if profile.second else "none"
-        faces.layout.display = "" if reagent.value in ("NaBH4", "LiAlH4") else "none"
+        faces.layout.display = "" if reagent.value in _FACE_PROFILES else "none"
         hint.value = f"<b>{escape(profile.role)}</b> · {escape(profile.limits)}"
         reset()
 
     def example(_):
+        typed.value = ""
         practice.value = -1
         profile = profiles.loc[reagent.value]
         substrate.value = profile.substrate
@@ -136,12 +148,13 @@ def _reaction_view(w, shared, use_structure, send_to):
             raise ValueError("Use a number for temperature in °C, or leave it blank.") from None
         return dict(
             substrate=_parse(substrate.value, "substrate"),
-            second=_parse(partner.value, "partner") if profiles.loc[reagent.value].second else None,
-            reagent=reagent.value,
+            second=_parse(partner.value, "partner") if (partner.value.strip() if typed.value.strip()
+                                                       else profiles.loc[reagent.value].second) else None,
+            reagent=typed.value.strip() or reagent.value,
             solvent=solvent.value.strip(),
             temperature=degrees,
             product_formula=formula.value,
-            enumerate_faces=faces.value and reagent.value in ("NaBH4", "LiAlH4"),
+            enumerate_faces=faces.value and (bool(typed.value.strip()) or reagent.value in _FACE_PROFILES),
         )
 
     def inspect(change):
@@ -154,7 +167,8 @@ def _reaction_view(w, shared, use_structure, send_to):
         candidate = report["candidates"].iloc[path - 1]
         mol = _parse(smiles, "product")
         centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True, useLegacyImplementation=False)
-        product.value = _drawing(mol, f"Path {path} · {candidate['rank']}", numbered=bool(centers))
+        label = _product_label(candidate, report["minor_groups"])
+        product.value = _drawing(mol, f"Path {path} · {label}", numbered=bool(centers))
         detail.value = (
             f"<b>Path {path} · {escape(candidate.template)}</b><br>"
             f"<b>Path assessment: {escape(candidate.assessment)}.</b> {escape(candidate.assessment_reason)}<br>"
@@ -164,9 +178,40 @@ def _reaction_view(w, shared, use_structure, send_to):
         )
         if guide := _site_guide(candidate):
             detail.value += "<br><b>Reactive sites (input indices):</b> " + escape(guide)
+        if audit := report.get("audit"):
+            check = audit["paths"][path - 1]
+            delta = ", ".join(f"{atom} {n:+}" for atom, n in check["delta"].items())
+            detail.value += ("<br><b>Product group minus drawn inputs:</b> "
+                             + escape(delta or "no net change")
+                             + ". Reagents, workup and omitted by-products can account for differences."
+                              + f" Unspecified stereo sites: {check['unspecified']}.")
+            if evidence := audit.get("independent"):
+                record = evidence[path - 1]
+                fields = ("atoms", "charge", "isotopes", "skeleton", "mechanism", "stereo", "compatibility")
+                detail.value += ("<br><b>Independent endpoint review: " + escape(record["status"]) + "</b><br>"
+                                 + escape("; ".join(f"{k}: {record[k]}" for k in fields))
+                                 + "<br>" + escape(" ".join(record["notes"]))
+                                 + " Electron movement is checked separately during arrow replay.")
+        if geometry := report.get("audit", {}).get("geometry", {}).get(path):
+            detail.value += "<br><b>3D approach:</b> " + escape(geometry["note"])
+        if history := report.get("discovered_paths", {}).get(path):
+            detail.value += ("<br><b>Checked polar path</b> · " + escape(history["moves"])
+                             + "<details><summary>Full mixture and pair transfers</summary>"
+                             + "Index 0 is the first atom of the H-expanded mixture. Map labels start at 1."
+                             + "".join("<p>" + escape(step["indexed_before"] + " → " + step["indexed_after"])
+                                       + "<br>" + escape("; ".join(f"{t['source']} → {t['target']}"
+                                                                   for t in step["transfers"])) + "</p>"
+                                       for step in history["steps"]) + "</details>")
         if stages := report["surface_paths"].get(path):
             detail.value += ("<br><b>Surface model · net H2 balance and product stereochemistry checked</b>"
-                             "<ol>" + "".join(f"<li>{escape(stage)}</li>" for stage in stages) + "</ol>")
+                              "<ol>" + "".join(f"<li>{escape(stage)}</li>" for stage in stages) + "</ol>")
+        if "net_inputs" in candidate.changes:
+            balance = report["audit"]["independent"][path-1]["net_balance"]
+            detail.value += (f"<br><b>Net reaction balance: {escape(balance)}</b>"
+                             f"<br>Added: <code>{escape(candidate.changes['net_inputs'])}</code>"
+                             "<br>Other fragments: <code>" +
+                             escape(" + ".join(candidate.changes["coproducts"]) or "none") +
+                             "</code><br>Net balance alone does not establish a mechanism.")
         if centers:
             labels = ", ".join(f"{mol.GetAtomWithIdx(i).GetSymbol()}[{i}]: {label if label != '?' else 'unspecified'}"
                                for i, label in centers)
@@ -190,6 +235,10 @@ def _reaction_view(w, shared, use_structure, send_to):
             args = inputs()
             second = args["second"]
             report = predict_reaction(**args)
+            if second is None and report["resolved_partner"]:
+                second = Chem.MolFromSmiles(report["resolved_partner"])
+            if typed.value.strip():
+                hint.value = f"Interpreted as <b>{escape(report['reagent'])}</b>."
             answer = _answer_summary(report) if major.value else ""
             if practice.value >= 0:
                 question = questions[practice.value]
@@ -207,6 +256,38 @@ def _reaction_view(w, shared, use_structure, send_to):
                 f"{escape(report['reasoning'])}{_notes(report)}"
             )
             summary.value = answer + summary.value
+            if minors := report["minor_groups"]:
+                summary.value += ("<b>Predicted minor:</b> "
+                                  + " or ".join("<code>" + escape(" + ".join(g)) + "</code>" for g in minors)
+                                  + ". No product ratio predicted.<br>")
+            if comparisons := report.get("thermal_comparisons"):
+                summary.value += "<br><b>Separate thermal possibilities · heating not specified</b>"
+                for comparison in comparisons:
+                    targets = " or ".join(" + ".join(group) for group in comparison["products"])
+                    summary.value += (f"<br>{escape(comparison['template'])}: "
+                                      f"<code>{escape(comparison['substrate'])} → {escape(targets)}</code>. "
+                                      + escape(comparison["reason"]))
+            for group in report.get("preferred_closure", []):
+                summary.value += ("<br><b>Preferred within ring closure only:</b> <code>"
+                                  + escape(" + ".join(group)) + "</code>")
+            if plan := report.get("carbonyl_selectivity"):
+                labels = [("Aldehydes", "aldehydes"), ("Ketones", "ketones"),
+                          ("Esters", "esters"), ("Ester sites retained", "retained_esters"),
+                          ("Reduction sites" if plan["extent"] == "complete" else "Preferred initial sites",
+                           "preferred_sites")]
+                summary.value += "<br><b>Carbonyl comparison · input indices</b><br>" + "<br>".join(
+                    title + ": " + ", ".join(f"C[{i}]" for i in plan[field])
+                    for title, field in labels if plan[field])
+            orbital = [f"Input {j}, atom {s['atom']} · {s['role']}: {s['reason']}"
+                       for j, sites in enumerate(report["reactivity"]["orbitals"], 1) for s in sites]
+            if orbital:
+                summary.value += ("<details><summary>Orbital interactions to consider</summary>"
+                                  + "<br>".join(map(escape, orbital)) + "</details>")
+            if sites := report.get("audit", {}).get("sites"):
+                summary.value += ("<details><summary>Inspect reactive sites before reaction</summary>"
+                                  + "<br>".join(map(escape, sites)) + "</details>")
+            if relationships := report.get("audit", {}).get("stereo"):
+                summary.value += "<br>" + "<br>".join(map(escape, relationships))
             if not unfavorable.empty:
                 summary.value += ("<b>Mechanistically unfavorable paths:</b> "
                                   + ", ".join(str(i+1) for i in unfavorable.index)
@@ -228,7 +309,8 @@ def _reaction_view(w, shared, use_structure, send_to):
                 if report.get("major_answer") and candidate.rank != "favored":
                     continue
                 for smiles, composition in zip(candidate.products, candidate.formula):
-                    label = f"{path} · {candidate.rank} · {candidate.mechanism} · {composition} · {smiles}"
+                    role = _product_label(candidate, report["minor_groups"])
+                    label = f"{path} · {role} · {candidate.mechanism} · {composition} · {smiles}"
                     if candidate.assessment == "mechanistically unfavorable":
                         label = "Unfavorable · " + label
                     options.append((label, (path, smiles)))
@@ -236,7 +318,7 @@ def _reaction_view(w, shared, use_structure, send_to):
             selection.index = 0
             if len(candidates) > 1 or any(len(group) > 1 for group in candidates.products):
                 paths = "<ol>" + "".join(
-                    f"<li>{escape(c.mechanism)} · {escape(c.rank)} · "
+                    f"<li>{escape(c.mechanism)} · {escape(_product_label(c, report['minor_groups']))} · "
                     f"<code>{escape(' + '.join(c.products))}</code>"
                     f"<br><b>{escape(c.assessment)}</b> · {escape(c.assessment_reason)}</li>"
                     for c in candidates.itertuples()
@@ -244,6 +326,8 @@ def _reaction_view(w, shared, use_structure, send_to):
                 summary.value += ("<details><summary>Compare all paths</summary>" + paths + "</details>"
                                   if report.get("major_answer") else paths)
             mechanism.disabled = (report["reagent"] not in _donors
+                                  or (report["reagent"] == "RLi"
+                                      and "epoxide opening then ether closure" not in candidates.template.values)
                                   or "complete ester saponification" in candidates.template.values)
             selected_steps.disabled = mechanism.disabled
             if mechanism.disabled:
@@ -255,7 +339,7 @@ def _reaction_view(w, shared, use_structure, send_to):
     def show_steps(action):
         arrows.clear_output()
         number = selection.value[0] if action is selected_steps else None
-        with arrows:
+        with arrows, _inline_plots():
             try:
                 flow = generate_mechanism(**inputs(), show=True, path_number=number)
             except Exception as exc:
@@ -266,7 +350,8 @@ def _reaction_view(w, shared, use_structure, send_to):
         if not flow["steps"].empty:
             replay.value += "<ol>" + "".join(
                 f"<li>Path {step.path}, step {step.step}: {escape(step.action)}"
-                f"<br><small>{escape(step.arrow_guide)}</small></li>"
+                f"<br><small>{escape(step.arrow_guide)} · Independent electron count: "
+                f"{escape(step.independent_electrons)}</small></li>"
                 for step in flow["steps"].itertuples()
             ) + "</ol>"
 
@@ -290,6 +375,7 @@ def _reaction_view(w, shared, use_structure, send_to):
             message.value = escape(str(exc))
 
     def open_reaction(data):
+        typed.value = ""
         if not loading:
             practice.value = -1
         reagent.value = data["reagent"]
@@ -357,7 +443,8 @@ def _reaction_view(w, shared, use_structure, send_to):
     selection.observe(inspect, "value")
     practice.observe(load_question, "value")
     reagent.observe(configure, "value")
-    for field in (reagent, substrate, partner, solvent, temperature, faces, formula, major):
+    typed.observe(configure, "value")
+    for field in (reagent, typed, substrate, partner, solvent, temperature, faces, formula, major):
         field.observe(edited, "value")
     configure()
     example(None)
@@ -365,6 +452,7 @@ def _reaction_view(w, shared, use_structure, send_to):
         w.HTML("<h3>Reactions &amp; mechanisms</h3>Enter SMILES or load the selected reagent’s example."),
         practice, prompt,
         row(reagent, button("Load example", example)),
+        typed,
         hint,
         substrate,
         substrate_picker,

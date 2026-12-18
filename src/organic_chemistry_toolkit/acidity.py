@@ -2,7 +2,7 @@ from rdkit import Chem
 from collections import Counter
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 from itertools import product
 from .core import _mol_label, molecule
 from .stereochemistry import _positive
@@ -167,8 +167,10 @@ def titration_curve(pKa, acid_M=0.1, acid_mL=25, base_M=0.1, *, show=True):
         rows.append((v, brentq(balance, -4, 18)))
     t = pd.DataFrame(rows, columns=["base_mL", "pH"])
     if show:
-        t.plot(x="base_mL", y="pH", color="#007d76")
-        plt.show()
+        fig, ax = _subplots()
+        ax.plot(t.base_mL, t.pH, color="#007d76")
+        ax.set(xlabel="Base (mL)", ylabel="pH")
+        _show(fig)
     return t
 
 

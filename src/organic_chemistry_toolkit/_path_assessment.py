@@ -7,6 +7,25 @@ _POLAR = {"HCl", "HBr", "H2O/H+"}
 _SMALL_ALKOXIDES = {"NaOMe", "NaOEt"}
 
 
+def _minor_groups(rows):
+    """A lower-ranked route alone cannot classify a product reached another way."""
+    if not any(row["rank"] == "favored" for row in rows):
+        return []
+    assessments = {}
+    for row in rows:
+        assessments.setdefault(row["products"], set()).add((row["rank"], row["assessment"]))
+    return [group for group, evidence in assessments.items()
+            if evidence == {("alternative", "minor candidate")}]
+
+
+def _product_label(row, minor_groups):
+    if row.products in minor_groups:
+        return "Predicted minor"
+    if row.assessment == "plausible, uncertain" and row.rank == "unranked":
+        return "Plausible, unranked"
+    return row.rank
+
+
 def _polar(mol, row, shifts):
     rx = row["template"]
     if rx in shifts:
@@ -80,6 +99,22 @@ def _assess(mol, key, rows, simple, incomplete):
             result = "not assessed", "Enumeration or structural review was incomplete."
         elif rank == "favored":
             result = "favored candidate", "Preferred by the model, not a measured major product or yield."
+        elif "allylic_path" in row["changes"]:
+            if key == "HBr":
+                diene = Chem.MolFromSmiles(row["products"][0])
+                conjugated = diene.HasSubstructMatch(Chem.MolFromSmarts("C=C-C=C"))
+                detail = ("Conjugation can stabilize this diene." if conjugated else
+                          "The double bonds are isolated, without the stabilization of a conjugated diene.")
+                if "shift" in kind:
+                    detail += " Migration sacrifices allylic stabilization of the cation."
+                result = "plausible, uncertain", detail + " Product stability alone does not set the reaction rate."
+            elif key == "AgNO3":
+                result = "plausible, uncertain", "Halide trapping can aid ionization, but solvent capture can compete."
+            else:
+                result = "plausible, uncertain", (
+                    "The new diene is conjugated with the ketone. A stepwise enolate route is also possible."
+                    if kind == "1,4 elimination" else
+                    "Amide can act as a base or a nucleophile. The structure alone does not decide between them.")
         elif key in _POLAR and simple:
             result = _polar(mol, row, shifts)
         elif key == "HBr/ROOR" and rx == "alternative radical HBr addition" and simple:

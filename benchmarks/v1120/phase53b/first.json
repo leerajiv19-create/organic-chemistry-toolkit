@@ -1,0 +1,97 @@
+{
+  "11a": {
+    "candidates": [
+      [
+        "CC(C)[C@@H](C)Br"
+      ],
+      [
+        "CC(C)[C@H](C)Br"
+      ],
+      [
+        "CCC(C)(C)Br"
+      ],
+      [
+        "CC(C)CCBr"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  },
+  "11b": {
+    "candidates": [
+      [
+        "BrCC1CCCC1"
+      ],
+      [
+        "CC1(Br)CCCC1"
+      ]
+    ],
+    "favored": [
+      [
+        "BrCC1CCCC1"
+      ]
+    ],
+    "status": "ranked"
+  },
+  "5a": {
+    "candidates": [
+      [
+        "C=O",
+        "O=C1CCCC1",
+        "O=CCC(=O)C(=O)CC=O"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  },
+  "5b": {
+    "candidates": [
+      [
+        "CC(=O)Cc1ccccc1"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  },
+  "6a": {
+    "candidates": [],
+    "favored": [],
+    "status": "no prediction"
+  },
+  "6b": {
+    "candidates": [
+      [
+        "CC[C@H](C)C[C@@]1(C)O[C@@H]1CC"
+      ],
+      [
+        "CC[C@H](C)C[C@]1(C)O[C@H]1CC"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  },
+  "7b": {
+    "candidates": [
+      [
+        "C[C@@H]1CCC[C@@H]1C"
+      ],
+      [
+        "C[C@@H]1CCC[C@H]1C"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  },
+  "7c": {
+    "candidates": [
+      [
+        "C[C@@H]1CC[C@@H](C(C)(C)C)C[C@H]1O"
+      ],
+      [
+        "C[C@H]1CC[C@@H](C(C)(C)C)C[C@@H]1O"
+      ]
+    ],
+    "favored": [],
+    "status": "unranked"
+  }
+}

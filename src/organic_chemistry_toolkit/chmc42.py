@@ -3,7 +3,7 @@ from rdkit.Chem import Draw
 from IPython.display import display
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 from .laboratory import _lab_number, _nonneg
 from .planning import (
     _parse_multistep_item,
@@ -63,7 +63,7 @@ def frontier_phases(centers=4, excited=False):
     if n % 2 or n > 20:
         raise ValueError("Choose an even chain length from 2 to 20.")
     j = np.arange(1, n + 1)
-    fig, axes = plt.subplots(2, 1, figsize=(max(6, n * 0.56), 3.6), layout="constrained")
+    fig, axes = _subplots(2, 1, figsize=(max(6, n * 0.56), 3.6), layout="constrained")
     rows = []
     for ax, k in zip(axes, (n // 2 + 1, n // 2)):
         co = np.sqrt(2 / (n + 1)) * np.sin(np.pi * k * j / (n + 1))
@@ -87,7 +87,7 @@ def frontier_phases(centers=4, excited=False):
                 ends="same" if co[0] * co[-1] > 0 else "opposite",
             )
         )
-    plt.show()
+    _show(fig)
     return pd.DataFrame(rows)
 
 
@@ -684,12 +684,11 @@ def gc_analysis(peaks, show=True):
     if (df.resolution_previous < 1.5).any():
         print("Check unresolved peaks and integration boundaries.")
     if show:
-        plt.figure(figsize=(8, 3))
-        plt.bar(df.minutes, df.normalized_pct, width=df.width * 0.65, color="#00746c")
-        plt.xlabel("Retention time / min")
-        plt.ylabel("Corrected area / %")
-        plt.title("Peak summary · not a raw chromatogram")
-        plt.show()
+        fig, ax = _subplots(figsize=(8, 3))
+        ax.bar(df.minutes, df.normalized_pct, width=df.width * 0.65, color="#00746c")
+        ax.set(xlabel="Retention time / min", ylabel="Corrected area / %",
+               title="Peak summary · not a raw chromatogram")
+        _show(fig)
     print(
         "Only detected, integrated peaks are represented. Equal response factors give area %, not absolute purity."
     )
@@ -1002,8 +1001,8 @@ _course_pairs = {
     "Claisen rearrangement": ("C=COCC=C", None),
     "thermal 4pi closure": ("C/C=C/C=C/C", None),
     "photochemical 4pi closure": ("C/C=C/C=C/C", None),
-    "thermal 6pi closure": ("C/C=C/C=C/C=C/C", None),
-    "photochemical 6pi closure": ("C/C=C/C=C/C=C/C", None),
+    "thermal 6pi closure": (r"C/C=C/C=C\C=C\C", None),
+    "photochemical 6pi closure": (r"C/C=C/C=C\C=C\C", None),
     "4pi ring opening": ("C1C=CC1", None),
     "6pi ring opening": ("C1C=CC=CC1", None),
     "photochemical 2+2": ("C=C", "C=C"),
@@ -1188,8 +1187,11 @@ _course_references = [
     ("35", "Cope rearrangement", "C=CC(C)CC=C", None, "CC=CCCC=C"),
     ("35", "thermal 4pi closure", "C/C=C/C=C/C", None, "C[C@H]1C=C[C@@H]1C"),
     ("35", "photochemical 4pi closure", "C/C=C/C=C/C", None, "C[C@H]1C=C[C@H]1C"),
-    ("35", "thermal 6pi closure", "C/C=C/C=C/C=C/C", None, "C[C@H]1C=CC=C[C@H]1C"),
-    ("35", "photochemical 6pi closure", "C/C=C/C=C/C=C/C", None, "C[C@H]1C=CC=C[C@@H]1C"),
+    # E,Z,E permits terminal overlap. All-E needs isomerization before closure.
+    ("35", "thermal 6pi closure", r"C/C=C/C=C\C=C\C", None, "C[C@H]1C=CC=C[C@H]1C"),
+    ("35", "photochemical 6pi closure", r"C/C=C/C=C\C=C\C", None, "C[C@H]1C=CC=C[C@@H]1C"),
+    ("35", "thermal 6pi closure", "C/C=C/C=C/C=C/C", None, None),
+    ("35", "photochemical 6pi closure", "C/C=C/C=C/C=C/C", None, None),
     ("35", "6pi ring opening", "C1C=CC=CC1", None, "C=CC=CC=C"),
     ("35", "4pi ring opening", "C1C=CC1", None, "C=CC=C"),
     ("40", "Heck coupling", "Brc1ccccc1", "C=CC(=O)OC", "COC(=O)/C=C/c1ccccc1"),

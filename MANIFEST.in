@@ -1,4 +1,7 @@
 include CHANGELOG.md
+include APPROACH.md DISCOVERY.md REASONING.md ROUTE_BRIDGES.md
+include COURSE_STUDIO.md DASHBOARD_FIELDS.md ELUCIDATION.md INDEPENDENT_REVIEW.md SEQUENCES.md STEREO_ANALYSIS.md
+include tools/build_field_guide.py
 include RELEASING.md
 include tools/build_guide.py
 include tools/bundle_editor.py

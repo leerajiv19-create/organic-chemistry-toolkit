@@ -55,7 +55,12 @@ _bridges = (
     "halide to primary amine", "azide reduction", "NaBH4 ketone reduction",
     "Cbz alcohol deprotection", "Fmoc alcohol deprotection",
     "aryl alkyl urea formation", "aryl alkyl thiourea formation", "diaryl sulfide coupling",
-    "acetylide alkylation",
+    "acetylide alkylation", "internal alkene hydroboration", "sulfonate elimination",
+    "Lindlar reduction", "dissolving metal reduction", "terminal alkyne hydration",
+    "terminal alkyne hydroboration", "alkyne dibromination", "halohydrin closure",
+    "terminal epoxide methoxide opening", "terminal epoxide cyanation",
+    "halide to azide", "primary alcohol to azide", "azide alkyne cycloaddition",
+    "Miyaura borylation", "aryl pinacol boronate Suzuki coupling",
 )
 
 
@@ -131,6 +136,17 @@ def _priority_function(search, stock, incoming):
     nearby = {_skeleton(s)[0] for s in incoming} - {""}
     counts = {_skeleton(s)[1] for s in stock}
 
+    def environments(s):
+        # Count local bonding patterns rather than treating every carbon
+        # skeleton of the same size as equally close to the inventory.
+        mol = Chem.MolFromSmiles(s)
+        for atom in mol.GetAtoms():
+            yield atom.GetAtomicNum(), tuple(sorted(
+                (b.GetOtherAtom(atom).GetAtomicNum(), b.GetBondTypeAsDouble())
+                for b in atom.GetBonds()))
+
+    known = {env for s in stock for env in environments(s)} if search == "guided" else set()
+
     @lru_cache(None)
     def distance(s):
         if s in incoming:
@@ -142,6 +158,8 @@ def _priority_function(search, stock, incoming):
             return 3
         # A guide, not a lower bound: large fragments and rings are often
         # cheaper to obtain by coupling than by changing one group at a time.
+        if known:
+            return 4 + sum(env not in known for env in environments(s))
         gap = min((abs(size - n) for n in counts), default=0)
         return 4 + min(gap, 8) + min(rings, 3)
 

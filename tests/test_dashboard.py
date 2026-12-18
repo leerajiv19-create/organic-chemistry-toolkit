@@ -34,7 +34,13 @@ assert set(selector.options) == set(octk.tool_index().function)
 for name in selector.options:
     selector.value = name
     labels = {getattr(w, 'description', None) for w in controls(tabs.children[8])}
-    assert set(inspect.signature(getattr(octk, name)).parameters) <= labels, name
+    params = inspect.signature(getattr(octk, name)).parameters
+    assert set(params) <= labels, name
+    for key in params:
+        assert field(key).tooltip.startswith(key + " · "), (name, key)
+    if params:
+        assert any("What do these parameters mean?" in str(getattr(w, "value", ""))
+                   for w in controls(tabs.children[8])), name
 
 selector.value = "generate_mechanism"
 field("reagent").value = "NaCN"
@@ -117,6 +123,7 @@ assert selector.value == "solve_spectra"
 field("Run tool").click()
 assert ui.last_result["leaders"] == ["CCOC(C)=O"]
 shortcut("Solve puzzle")
+assert "each arrow" in field("reagents").tooltip
 field("Run tool").click()
 assert ui.last_result["steps"]["product"].tolist() == ["CCC#N", "CCC(=O)O"]
 field("structures").value = "['CC=O', 'CCO']"
@@ -126,6 +133,7 @@ field("Run tool").click()
 assert ui.last_result["status"] == "multiple matches"
 assert ui.last_result["inferences"].iloc[0].kind == "reagent"
 shortcut("Plan routes")
+assert "allowed reagent profile" in field("reagents").tooltip
 assert selector.value == "plan_retrosynthesis"
 field("inventory").value = "['CCO', 'CC(=O)O']"
 field("stock_only").value = True
@@ -173,6 +181,10 @@ for example in field("Example").options:
     field("Compare routes").click()
     assert not field("Export HTML").disabled, example
     assert ui.last_result["status"] == "stock matched", example
+# Exercise the ester export independently of preset ordering.
+field("Example").value = "Compare ester routes"
+field("Load route example").click()
+field("Compare routes").click()
 from pathlib import Path
 field("Export HTML").click()
 exported, = Path().glob("toolkit-*.html")
@@ -290,5 +302,24 @@ quiz_report, = set(Path().glob("toolkit-*.html")) - {exported, report, aromatic,
 text = quiz_report.read_text("utf8")
 assert 'alt="Quiz structure"' in text and "(selected)" in text and "Score:" in text
 assert "VBox(" not in text
+
+# A dashboard run must not borrow the notebook's current axes or show other plots.
+import matplotlib.pyplot as plt
+from unittest.mock import patch
+user_plot, user_axes = plt.subplots()
+user_axes.plot([0, 1])
+before = plt.get_fignums()
+tabs.selected_index = tabs.titles.index("Quantum")
+previous = set(Path().glob("toolkit-*.html"))
+with patch.object(plt, "show", side_effect=AssertionError("unexpected window")):
+    field("Run").click()
+    assert not field("Export HTML").disabled
+    field("Export HTML").click()
+assert plt.get_fignums() == before and plt.gcf() is user_plot
+assert len(user_axes.lines) == 1 and not user_axes.collections
+plt.close(user_plot)
+diagram, = set(Path().glob("toolkit-*.html")) - previous
+html = diagram.read_text("utf8")
+assert "Hückel diagram" in html and html.count("data:image/png;base64,iVBOR") == 1
 """))
     NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))

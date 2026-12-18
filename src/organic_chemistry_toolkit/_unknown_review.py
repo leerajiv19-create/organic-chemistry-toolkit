@@ -26,6 +26,8 @@ def _describe(row):
         return f"{kind} #{int(row.peak)} {label}{site}"
     if kind == "MS":
         return f"MS {obs:.6f} Da vs calculated {row.expected:.6f} Da ({row.environment})"
+    if kind == "EI":
+        return f"EI m/z {obs:g}: {row.environment}"
     if kind == "IR":
         return f"IR {obs:g} cm⁻¹" + (f" → possible {row.environment}" if row.environment else "")
     if kind == "IR absent":
@@ -142,7 +144,8 @@ def _next(result):
 def _review(result):
     """Return one row per displayed candidate and pairwise follow-up observations."""
     candidates = result["candidates"]
-    ranks = candidates.penalty.rank(method="min").astype(int)
+    scores = [(r.penalty, -getattr(r, "ei_matches", 0)) for r in candidates.itertuples()]
+    ranks = [scores.index(score)+1 for score in scores]
     leaders = len(result["leaders"])
     summary = f"{len(candidates)} shown of {result['searched']} searched. {result['scope']}"
     if leaders > 1:

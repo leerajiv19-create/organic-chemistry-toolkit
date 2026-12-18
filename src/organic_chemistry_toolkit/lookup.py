@@ -1,3 +1,5 @@
+from functools import lru_cache
+
 from rdkit import Chem
 from rdkit.Chem import Descriptors
 from numbers import Integral
@@ -97,6 +99,11 @@ def reaction_info(reaction):
         print("Retrosynthesis:", "; ".join(dict.fromkeys(retro_hits)))
 
 
+@lru_cache(maxsize=256)
+def _restriction_query(smarts):
+    return Chem.MolFromSmarts(smarts)
+
+
 def reaction_allowed(mol, reaction, verbose=False):
     """Check whether a molecule passes documented functional-group compatibility rules."""
     if isinstance(mol, str):
@@ -105,7 +112,7 @@ def reaction_allowed(mol, reaction, verbose=False):
     canonical = _SYNTHESIS_ALIASES.get(reaction, reaction)
     restrictions = reaction_restrictions.get(canonical, {})
     for group, smarts in restrictions.items():
-        pattern = Chem.MolFromSmarts(smarts)
+        pattern = _restriction_query(smarts)
         if mol.HasSubstructMatch(pattern):
             if verbose:
                 print(f"{canonical} blocked: contains {group}")

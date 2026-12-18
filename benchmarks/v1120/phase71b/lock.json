@@ -1,0 +1,12 @@
+{
+  "book": "cb8d478b39d25d7ba2ea020fad9d1373cab2674aad8a67b078240d760b12be46",
+  "frozen": {
+    "../phase62b/freeze.py": "9ed7d3f69b4130e1e43c884c08047674d6412b2ad702ee17589567461e6e57c6",
+    "../phase67b/freeze.py": "5021c726b273d3d3b67dc92e235c383f829ae4e69e5d3af0cea03915f93ca5af",
+    "first.json": "d6281f8de09f2e25d19a4550ba6a9171fb5a94c94b85c069ebb5e0e108898b19",
+    "replay.py": "6925d6c97b373bada67edea805a14e404ea139cf71645f9ce031e0f388794005",
+    "screen.json": "101813e7bb2be25cf212ef31bff0efb15ca5d030a066505e74b5c7e84dcfefe2"
+  },
+  "rdkit": "2026.09.2",
+  "wheel": "0f83ec38367198f62625a90715c1bceecd10d97ccc24684c211c9fc9770e0fca"
+}

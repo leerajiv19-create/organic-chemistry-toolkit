@@ -143,6 +143,9 @@ def _details(step):
             fields.append(("Formed alongside the product", " + ".join(review["coproducts"])))
         groups = [f"{label}: {' + '.join(group)}" for label, group in
                   zip(review["alternative_labels"], review["alternative_sets"])]
+    if "profile_alternatives" in step:
+        fields.append(("Reagent alternatives", "; ".join(" + ".join(group)
+                       for group in step["profile_alternatives"]) or "None returned"))
     fields.append(("Competing products", f"{step['alternatives']} modeled alternative set(s). "
                    + ("Other template sets: " + "; ".join(groups) if groups else "")))
     return (
@@ -151,7 +154,35 @@ def _details(step):
     )
 
 
-def _route_view(w, result, use_structure, *, exact_target=None):
+def _replay(step):
+    from base64 import b64encode
+    from ._answer_key import _arrow_panel
+    from ._route_reagents import _inputs, _matches, _profiles
+    from .electron_flow import _donors, generate_mechanism
+
+    profile = step.get("reagent_profile") or step["conditions"].split(" · ")[0]
+    keys = [profile] if profile in _profiles else _profiles
+    for key, path, row, others in _matches(step, [k for k in keys if k in _donors]):
+        flow = generate_mechanism(**_inputs(step, key), path_number=path, show=False)
+        frames = flow["steps"]
+        if frames.empty or not frames.verified.all():
+            continue
+        match = flow["candidates"].iloc[path - 1]
+        if match.template != row.template or match.products != row.products:
+            continue
+        html = [f"<b>Matching model: {escape(key)} · {escape(row.mechanism)}</b>",
+                f"<p>{escape(flow['reasoning'])}</p>", f"<p>{escape(row.assessment_reason)}</p>"]
+        for frame in frames.itertuples():
+            png = b64encode(_arrow_panel(frame)).decode("ascii")
+            html.append(f"<p>{escape(frame.action)}<br>{escape(frame.arrow_guide)}</p>"
+                        f'<img alt="Electron flow" style="max-width:100%" src="data:image/png;base64,{png}">')
+        html.append("<p>Other predicted sets: " + escape("; ".join(" + ".join(g) for g in others)
+                                                        or "none returned") + "</p>")
+        return "".join(html) + escape(" ".join(flow["notes"]))
+    return "No arrow replay matched this exact template and forward product. See the mechanism guide."
+
+
+def _route_view(w, result, use_structure, *, exact_target=None, replan=None, open_board=None):
     """Build an independent widget for this result; pass raw SMILES to the editor."""
     routes = {r["route"]: r for r in result["routes"].to_dict("records")}
     chains = {i: {} for i in routes}
@@ -204,6 +235,34 @@ def _route_view(w, result, use_structure, *, exact_target=None):
         button = w.Button(description="Use structure")
         button.on_click(lambda _: use_structure(structure.value))
         actions = [button]
+        replay = w.Button(description="Replay arrows")
+        explanation = html("")
+
+        def inspect(_):
+            try:
+                explanation.value = wrap(_replay(chains[selector.value][pick.value]))
+            except (ValueError, RuntimeError) as exc:
+                explanation.value = "Replay unavailable: " + escape(str(exc))
+
+        replay.on_click(inspect)
+        transfer = []
+        if open_board:
+            send = w.Button(description="Open in Studio")
+            def to_board(_):
+                from ._scheme_graph import _from_route
+                try:
+                    open_board(_from_route(chains[selector.value].values()))
+                except ValueError as exc:
+                    explanation.value = escape(str(exc))
+            send.on_click(to_board)
+            transfer.append(send)
+        if replan:
+            edit = w.Button(description="Edit & replan")
+            edit.on_click(lambda _: replan(structure.value))
+            edit.tooltip = "Select an intermediate or alternative to require it in the next search."
+            def enable_edit(_):
+                edit.disabled = structure.value in (None, result["target"])
+            structure.observe(enable_edit, "value")
         if exact_target and any(r["target_variants"] for r in routes.values()):
             specify = w.Button(description="Set exact target", disabled=True)
             specify.tooltip = "Load this stereoisomer with exact stereo enabled, then click Compare routes."
@@ -217,6 +276,7 @@ def _route_view(w, result, use_structure, *, exact_target=None):
             actions.append(specify)
 
         def show_step(_=None):
+            explanation.value = ""
             steps = chains[selector.value]
             step = steps[pick.value]
             molecules = [("Forward product", step["forward_product"])]
@@ -229,6 +289,9 @@ def _route_view(w, result, use_structure, *, exact_target=None):
                 for s in group:
                     label = "Compatible final stereoisomer" if s in step.get("target_stereoisomers", ()) else "Alternative"
                     molecules.append((f"{label} {i}", s))
+            for group in step.get("profile_alternatives", ()):
+                if group not in step["other_products"]:
+                    molecules.extend(("Reagent alternative", s) for s in group)
             structure.options = [(f"{label}: {s}", s) for label, s in molecules]
             structure.index = 0
             if len(actions) > 1:
@@ -249,6 +312,10 @@ def _route_view(w, result, use_structure, *, exact_target=None):
                 f"<b>Route {selector.value}</b> · {escape(route['comparison'])} "
                 f"Longest branch: {route['longest_branch']} · Penalty: {route['penalty']} "
                 f"· Minor steps: {route['minor_steps']} · Cautions: {route['caution_count']}"
+                + (f"<br>Target carbons traced to stock: {route['stock_carbons']} · "
+                   f"Protection/removal steps: {route['mask_steps']}" if "stock_carbons" in route else "")
+                + "".join(f"<br>Target C[{a}]–C[{b}] formed at step {n}: {escape(rx)}"
+                          for (a, b), n, rx in route.get("target_cuts", ()))
                 + "".join(f"<br>{escape(note)}" for note in review)
             )
             pick.unobserve(show_step, names="value")
@@ -260,9 +327,10 @@ def _route_view(w, result, use_structure, *, exact_target=None):
         pick.observe(show_step, names="value")
         selector.observe(show_route, names="value")
         show_route()
-        column = w.VBox([selector, summary, tree, pick, structure, *actions, detail],
+        column = w.VBox([selector, summary, tree, pick, structure, *actions,
+                         *([edit] if replan else []), *transfer, detail, replay, explanation],
                         layout=w.Layout(flex="1 1 390px", min_width="0"))
-        column._report_html = lambda: summary.value + tree.value + detail.value
+        column._report_html = lambda: summary.value + tree.value + detail.value + explanation.value
         return column
 
     primary = panel("Route", options)

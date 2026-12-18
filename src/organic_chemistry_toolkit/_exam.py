@@ -154,7 +154,8 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
     course = select("Course", courses)
     topic = select("Chapter", [])
     level = select("Difficulty", ["All", *_levels])
-    mode = select("Mode", ["Practice", "Timed exam"])
+    from ._tutor import _diagnosis, _lesson_guess, _priority
+    mode = select("Mode", ["Practice", "Timed exam", "Adaptive tutor"])
     size = field(w.BoundedIntText, "Questions", min=1, max=len(_bank), value=5)
     minutes = field(w.BoundedIntText, "Minutes", min=1, max=180, value=10)
     start = button("Start session", "play", True)
@@ -184,6 +185,8 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
     current = 0
     updating = False
     deadline = timer = answer = None
+    coached = False
+    first_tries, hints = {}, Counter()
 
     def summarize():
         attempts.clear()
@@ -231,6 +234,14 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
         progress.value = ("<b>Topic breakdown · correct / attempted (all sessions)</b><br>"
                           + "<br>".join(f"{escape(k[1])}: {correct[k]}/{attempts[k]}" for k in rows)
                           + (f"<p><b>Recommended:</b> {recommendation}</p>" if recommendation else ""))
+        if mode.value == "Adaptive tutor":
+            errors = Counter(history.get(keys[c], {}).get("mistake") for c in cards)
+            errors.pop(None, None)
+            progress.value += ("<p>Missed questions first, then unseen material. Use Hint twice for "
+                               "progressive help. A retry teaches the correction; the first answer counts.</p>")
+            if errors:
+                progress.value += "<b>Last unresolved errors</b> · " + escape(
+                    " · ".join(f"{kind}: {n}" for kind, n in errors.most_common()))
         if not deck:
             review.value = ""
 
@@ -243,6 +254,7 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
         return (f"<b>{'Correct' if ok else 'Missed'}</b> · {escape(card.question)}<br>"
                 f"Your answer: {escape(response or 'Unanswered')} · Answer: <b>{escape(card.answer)}</b>"
                 + ("" if ok else _partial_feedback(card, response))
+                + (f"<p>{escape(_diagnosis(card, response)[1])}</p>" if coached and not ok else "")
                 + f"<br>{escape(card.solution)}")
 
     def review_missed(_):
@@ -264,12 +276,18 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
         deadline = timer = None
         details = []
         counts, scores = Counter(), Counter()
+        if coached:
+            results.update(first_tries)
         for i, (response, ok) in sorted(results.items()):
             card = deck[i]
             record = history.setdefault(keys[card], dict(attempted=0, correct=0))
             record["attempted"] += 1
             record["correct"] += int(ok)
             record["latest"] = ok
+            if ok:
+                record.pop("mistake", None)
+            elif coached:
+                record["mistake"] = _diagnosis(card, response)[0]
             counts[card.topic] += 1
             scores[card.topic] += ok
             details.append((f"Q{i+1} · Flagged · " if i in flags else f"Q{i+1} · ")
@@ -384,14 +402,20 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
             display_question()
 
     def begin(retry_only=False):
-        nonlocal deadline
+        nonlocal deadline, coached
         if deck:
             return
         cards = [c for c in pool() if not retry_only or c in missed]
         if not cards:
             return
         results.clear()
-        deck.extend(random.sample(cards, min(size.value, len(cards))))
+        first_tries.clear()
+        hints.clear()
+        coached = mode.value == "Adaptive tutor"
+        if coached:
+            deck.extend(sorted(cards, key=lambda c: _priority(history.get(keys[c])))[:size.value])
+        else:
+            deck.extend(random.sample(cards, min(size.value, len(cards))))
         review.value = clock.value = ""
         visible(menu, False)
         course.disabled = True
@@ -414,6 +438,12 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
         except ValueError as exc:
             feedback.value = escape(str(exc))
             return
+        if coached and not skipped and not ok and current not in first_tries:
+            first_tries[current] = response, False
+            category, clue = _diagnosis(card, response)
+            feedback.value = (f"<b>{category} · try again</b><br>{escape(clue)} "
+                              "Edit and submit once more, or skip to see the solution.")
+            return
         results[current] = (response, ok)
         if deadline is not None:
             # Move forward, wrapping to any untouched questions skipped by a jump.
@@ -430,12 +460,18 @@ def _study(w, line, select, text, button, field, visible, *, profile=None, save=
             submit.disabled = skip.disabled = hint.disabled = True
             inputs.children = ()
             feedback.value = explain(card, response, ok)
+            if coached and current in first_tries:
+                feedback.value += "<p>The first attempt remains marked for review.</p>"
             advance.description = "View results" if len(results) == len(deck) else "Next question"
             visible(advance, True)
 
     def reveal(_):
         if deck and deadline is None and not hint.disabled:
-            feedback.value = "Hint: " + escape(deck[current].hint)
+            card = deck[current]
+            hints[current] += 1
+            feedback.value = "Hint: " + escape(card.hint)
+            if coached and hints[current] >= 2:
+                feedback.value += "<br>Next step: " + escape(_lesson_guess(card, _bank))
 
     def next_practice(_):
         if deadline is None and current in results:

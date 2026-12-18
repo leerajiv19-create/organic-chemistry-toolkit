@@ -46,6 +46,10 @@ _STYLE = """<style>
 .octk-shell .widget-text input,.octk-shell textarea,.octk-shell select {
  color:var(--ink);background:var(--card);border:1px solid var(--edge);border-radius:5px}
 .octk-shell .octk-guidance {padding:10px 14px;border-radius:8px;background:var(--paper)}
+.octk-shell .octk-modes {width:100%;max-width:100%;height:auto;flex-wrap:wrap}
+.octk-shell .octk-modes .widget-toggle-buttons {flex-wrap:wrap;max-width:100%}
+.octk-shell .octk-modes button {min-height:34px;height:auto;white-space:normal}
+.octk-shell .octk-modes button.mod-active {background:#006b63;color:white}
 .octk-advanced .octk-guidance {display:none}
 .octk-shell .octk-section {font-size:1.24em;font-weight:650;margin:12px 0 5px}
 @container (max-width:670px) {
@@ -144,7 +148,14 @@ class _Shell:
         settings = button("Settings", "sliders")
         settings.on_click(lambda _: self._toggle(self.settings))
         search, results = self._search()
-        bar = w.VBox([self.header, line(menu, search, self.star, settings), results,
+        from ._dashboard_fields import _fields
+        from ._parameter_help import _help_html
+
+        guide = w.HTML("".join(_help_html(section, rows.items()) for section, rows in _fields.items()),
+                       layout=w.Layout(display="none", max_height="360px", overflow="auto"))
+        help_button = button("Field guide", "question-circle")
+        help_button.on_click(lambda _: self._toggle(guide))
+        bar = w.VBox([self.header, line(menu, search, self.star, settings, help_button), results, guide,
                       self.settings, self.notice], layout=w.Layout(width="100%"))
         tabs.add_class("octk-pages")
         tabs.layout.width = "auto"
@@ -228,8 +239,14 @@ class _Shell:
         return box
 
     def go(self, name):
-        if name in self.names:
+        if name == "Reaction sequences":
+            self.go("Synthesis")
+            self.shared["synthesis_mode"].value = "Synthesis Studio"
+            self.shared["studio_view"].value = "Sequences"
+        elif name in self.names:
             self.tabs.selected_index = self.names.index(name)
+            if name == "Reactions":
+                self.shared["reaction_mode"].value = "Predict"
         elif name in self.tools:
             self.tabs.selected_index = self.names.index("Tool index")
             self.shared["choose_function"](name)
@@ -247,17 +264,21 @@ class _Shell:
         items = []
         for label, group in (
             ("", [("Home", "Home", "home")]),
-            ("Study", [(c, c, "book") for c in ("CHMB41", "CHMB42", "CHMC42", "Exams", "Practice")]),
+            ("Study", [(c, c, "book") for c in ("CHMB41", "CHMB42", "CHMC42", "Exams", "Practice",
+                                                 "Blind Test Studio")]),
             ("Workspace", [
                 ("Open problem", "Problems", "folder-open"),
                 ("Draw & name", "Workspace", "pencil"), ("Molecules", "Molecules", "flask"),
                 ("Reactions", "Reactions", "exchange"), ("Synthesis", "Synthesis", "share-alt"),
                 ("Retro", "Retrosynthesis", "sitemap"), ("Spectra", "Spectroscopy", "line-chart"),
+                ("Elucidation", "Structure elucidation", "search"),
+                ("Reasoning", "Reaction reasoning", "lightbulb-o"), ("Approach", "3D approach", "cubes"),
                 ("Stereo", "Stereochemistry", "cubes"), ("3D viewer", "view3D", "cube"),
                 ("Quantum", "Quantum chemistry", "circle-o")]),
             ("Reference", [("Reagents", "reagent_reference", "list"),
                            ("Lab calculators", "Laboratory", "calculator"),
                            ("Favorites", "Favorites", "star"), ("Index", "Tool index", "th")]),
+            ("Advanced", [("Validation", "Validation", "check-square-o")]),
             ("Shortcuts", [("Plan routes", "plan_retrosynthesis", "sitemap"),
                            ("Solve puzzle", "solve_synthesis_puzzle", "puzzle-piece"),
                            ("Predict reaction", "predict_reaction", "flask"),
@@ -283,6 +304,7 @@ class _Shell:
         results = self.line(hits, launch)
         results.layout.display = "none"
         catalog = {name: name for name in self.names}
+        catalog["Reaction sequences"] = "Reaction sequences Synthesis Studio"
         for key, b in self.nav.items():
             catalog[key] = key + " " + b.description
         for row in self.tools.values():
@@ -341,7 +363,8 @@ class _Shell:
             return w.HTML(f'<div class="octk-section">{label}</div>')
 
         def links(key, empty):
-            return self.line(*[self._link(n, n) for n in self.data[key] if n in self.names or n in self.tools]
+            return self.line(*[self._link(n, n) for n in self.data[key]
+                               if n in self.names or n in self.tools or n == "Reaction sequences"]
                              ) if self.data[key] else w.HTML(empty)
 
         favorites = [heading("Favorite tools"), links("favorites", "Open a tool and choose Favorite to pin it here.")]

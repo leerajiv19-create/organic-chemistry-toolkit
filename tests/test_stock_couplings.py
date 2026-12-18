@@ -48,3 +48,11 @@ def test_selectivity_sort_changes_order_without_claiming_preference():
     assert shortest["routes"].iloc[0].steps == 1
     assert fewer["routes"].iloc[0].competing_steps == 0
     assert fewer["competition"].query("route == 1").preference.tolist() == ["unranked", "unranked"]
+
+
+def test_trace_surviving_target_bonds_through_oxidation():
+    result = plan_retrosynthesis("CCC(=O)CC", ["CCC=O", "CC[Mg]Br"], stock_only=True,
+                                 max_steps=2, route_priority="stock carbon", show=False)
+    assert set(result["routes"].stock_carbons) == {5}
+    assert (((2, 4), 1, "Grignard addition"),) in result["routes"].target_cuts.tolist()
+    assert set(result["routes"].outside_stock) == {0}

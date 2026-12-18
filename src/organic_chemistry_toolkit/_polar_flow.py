@@ -120,14 +120,15 @@ def _polar_path(m, key, row, partner):
     elif key == "alkylamine/SNAr":
         Chem.Kekulize(path.state, clearAromaticFlags=True)
         adjacent = pi_neighbor(carbon)
-        fluorine, = (a.GetIdx() for a in m.GetAtomWithIdx(carbon).GetNeighbors() if a.GetAtomicNum() == 9)
-        step("The amine lone pair attacks the carbon bearing F. The ortho or para nitro group "
+        halogen, = (a for a in m.GetAtomWithIdx(carbon).GetNeighbors() if a.GetAtomicNum() in (9, 17, 35))
+        leaving = halogen.GetIdx()
+        step(f"The amine lone pair attacks the carbon bearing {halogen.GetSymbol()}. The ortho or para nitro group "
              "stabilizes the anionic ring by resonance; one sigma-adduct contributor is shown",
              (nitrogen, (nitrogen, carbon), .35), ((carbon, adjacent), adjacent, -.35))
         proton("A second equivalent of amine removes a proton from the positively charged nitrogen",
                nitrogen, base)
-        step("The ring electron pair restores aromaticity as fluoride leaves",
-             (adjacent, (adjacent, carbon), .35), ((carbon, fluorine), fluorine, -.35))
+        step("The ring electron pair restores aromaticity as halide leaves",
+             (adjacent, (adjacent, carbon), .35), ((carbon, leaving), leaving, -.35))
     elif key == "H2SO4/benzene":
         h = path.hydrogen(acid)
         step("Alkene pi electrons take H from sulfuric acid at the less substituted end, "

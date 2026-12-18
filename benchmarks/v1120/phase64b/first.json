@@ -1,0 +1,240 @@
+{
+  "E1_3a": {
+    "candidates": [
+      [
+        "OC1CCCCC1",
+        "OCc1ccccc1"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "OC1CCCCC1",
+            "OCc1ccccc1"
+          ]
+        ],
+        "favored": [],
+        "reagent": "LiAlH4",
+        "status": "unranked"
+      }
+    ]
+  },
+  "E1_3c": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "primary amine"
+      }
+    ]
+  },
+  "E2_3a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [],
+        "favored": [],
+        "reagent": "NaOH",
+        "status": "no prediction"
+      }
+    ]
+  },
+  "E2_3b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "Tollens"
+      }
+    ]
+  },
+  "E2_3d": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "HNO3"
+      }
+    ]
+  },
+  "E2_4a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "HNO2/HCl"
+      }
+    ]
+  },
+  "FE2_2a": {
+    "candidates": [
+      [
+        "Br[C@@H]1CCC[C@H]1Br"
+      ],
+      [
+        "Br[C@H]1CCC[C@@H]1Br"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "Br[C@@H]1CCC[C@H]1Br"
+          ],
+          [
+            "Br[C@H]1CCC[C@@H]1Br"
+          ]
+        ],
+        "favored": [],
+        "reagent": "Br2",
+        "status": "unranked"
+      }
+    ]
+  },
+  "FE2_2c": {
+    "candidates": [
+      [
+        "CC1(O)CCC1"
+      ],
+      [
+        "CC1CCC1O"
+      ]
+    ],
+    "favored": [
+      [
+        "CC1(O)CCC1"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CC1(O)CCC1"
+          ],
+          [
+            "CC1CCC1O"
+          ]
+        ],
+        "favored": [
+          [
+            "CC1(O)CCC1"
+          ]
+        ],
+        "reagent": "H2O/H+",
+        "status": "ranked"
+      }
+    ]
+  },
+  "FE3_3a": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "K2Cr2O7/H2SO4"
+      }
+    ]
+  },
+  "FE3_3b": {
+    "candidates": [],
+    "favored": [],
+    "trace": [
+      {
+        "error": "Unsupported reagent. See reagent_reference() for names and aliases.",
+        "reagent": "CH3Br"
+      }
+    ]
+  },
+  "FE3_3d": {
+    "candidates": [
+      [
+        "COc1ccc(-c2ccc(Br)cc2)cc1"
+      ],
+      [
+        "COc1ccc(-c2ccccc2Br)cc1"
+      ],
+      [
+        "COc1ccc(-c2ccccc2)cc1Br"
+      ],
+      [
+        "COc1ccc(-c2ccccc2)c(Br)c1"
+      ],
+      [
+        "COc1ccc(-c2cccc(Br)c2)cc1"
+      ]
+    ],
+    "favored": [
+      [
+        "COc1ccc(-c2ccc(Br)cc2)cc1"
+      ]
+    ],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "COc1ccc(-c2ccc(Br)cc2)cc1"
+          ],
+          [
+            "COc1ccc(-c2ccccc2Br)cc1"
+          ],
+          [
+            "COc1ccc(-c2ccccc2)cc1Br"
+          ],
+          [
+            "COc1ccc(-c2ccccc2)c(Br)c1"
+          ],
+          [
+            "COc1ccc(-c2cccc(Br)c2)cc1"
+          ]
+        ],
+        "favored": [
+          [
+            "COc1ccc(-c2ccc(Br)cc2)cc1"
+          ]
+        ],
+        "reagent": "Br2/FeBr3",
+        "status": "ranked"
+      }
+    ]
+  },
+  "FE3_3e": {
+    "candidates": [
+      [
+        "CCOC(C)(CC)CC"
+      ],
+      [
+        "CC=C(C)CC"
+      ],
+      [
+        "C=C(CC)CC"
+      ]
+    ],
+    "favored": [],
+    "trace": [
+      {
+        "candidates": [
+          [
+            "CCOC(C)(CC)CC"
+          ],
+          [
+            "CC=C(C)CC"
+          ],
+          [
+            "C=C(CC)CC"
+          ]
+        ],
+        "favored": [],
+        "reagent": "EtOH",
+        "status": "unranked"
+      }
+    ]
+  }
+}

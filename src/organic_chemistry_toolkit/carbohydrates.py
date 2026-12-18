@@ -1,5 +1,5 @@
 import numpy as np
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 
 sugar_library = {
     # Aldohexoses
@@ -45,11 +45,30 @@ def sugar_configuration(name):
     return name, series, config
 
 
-def fischer_projection(name, numbering=True):
-    """Draw the open-chain Fischer projection for a supported aldose."""
+def fischer_projection(name, numbering=True, *, backbone=None):
+    """Draw a named aldose or project an open chain in a molecule.
+
+    SMILES and RDKit molecules work offline; other names and CIDs use
+    ``molecule``. Supply at least three bonded zero-based atom indices in
+    top-to-bottom order, e.g. ``fischer_projection("N[C@@H](C)C(=O)O",
+    backbone=[3, 1, 2])``. Otherwise a carbon-rich chain is selected.
+    Horizontal bonds point forward; vertical bonds point away. Unspecified
+    groups are shown as unordered pairs. General inputs return a report
+    with the backbone and rows, or a reason for a structure-only view.
+    Named aldoses retain conventional numbering and return None.
+    """
+    key = name.strip().lower() if isinstance(name, str) else ""
+    if key.startswith(("d-", "l-")):
+        key = key[2:]
+    if key not in sugar_library:
+        from ._fischer import _project
+
+        return _project(name, numbering, backbone)
+    if backbone is not None:
+        raise ValueError("For a custom backbone, pass the open-chain SMILES instead of an aldose name.")
     sugar, series, config = sugar_configuration(name)
     n = len(config)
-    fig, ax = plt.subplots(figsize=(4, n + 2))
+    fig, ax = _subplots(figsize=(4, n + 2))
 
     ax.text(0, n + 1, "CHO", ha="center", va="center", fontsize=16)
     ax.plot([0, 0], [0.2, n + 0.8], color="black", linewidth=2)
@@ -69,7 +88,7 @@ def fischer_projection(name, numbering=True):
     ax.set_aspect("equal")
     ax.axis("off")
     ax.set_title(f"{series}-{sugar.capitalize()}\nFischer projection", fontsize=15)
-    plt.show()
+    _show(fig)
 
 
 def haworth_projection(name, anomer="alpha", numbering=True):
@@ -94,7 +113,7 @@ def haworth_projection(name, anomer="alpha", numbering=True):
         ]
     )
 
-    fig, ax = plt.subplots(figsize=(7, 6))
+    fig, ax = _subplots(figsize=(7, 6))
     for i in range(6):
         j = (i + 1) % 6
         start = ring[i].copy()
@@ -136,7 +155,7 @@ def haworth_projection(name, anomer="alpha", numbering=True):
         f"{symbol}-{series}-{sugar[:-1]}opyranose\nHaworth projection",
         fontsize=16,
     )
-    plt.show()
+    _show(fig)
 
 
 def compare_anomers(name):

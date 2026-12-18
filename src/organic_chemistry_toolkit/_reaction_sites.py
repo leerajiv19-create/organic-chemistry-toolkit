@@ -4,6 +4,77 @@
 def _site_guide(row):
     sites = {n: index for n, (_, index) in row.sites.items()}
     kind = row.mechanism
+    if "allylic_path" in row.changes:
+        x, a, b, c = (sites[i] for i in range(1, 5))
+        if kind == "SN2":
+            return f"Attack C[{a}] opposite atom [{x}]. The C[{b}]=C[{c}] bond stays in place."
+        if kind == "SN2′":
+            return f"Attack C[{c}]. Shift the pi pair to C[{b}]–C[{a}] as atom [{x}] leaves."
+        if kind == "1,4 elimination":
+            return f"Remove H from C[{sites[5]}]. Form double bonds to C[{c}] and between C[{b}] and C[{a}]."
+        if row.template.startswith("allylic dehydration"):
+            return f"Water leaves C[{a}]. The charge is shared by C[{a}] and C[{c}]."
+        return f"Atom [{x}] leaves C[{a}]. Remove H from C[{sites[5]}] to form a double bond to C[{a}]."
+    if row.template == "oxidative lactonization":
+        return (f"O[{sites[4]}] donates a lone pair to aldehyde C[{sites[1]}]. "
+                f"The pi pair moves to O[{sites[2]}]. Proton transfer gives the lactol. "
+                f"Oxidation restores C[{sites[1]}]=O[{sites[2]}] while retaining the ring bond.")
+    if row.template == "conjugated diene DCl addition":
+        return (f"C[{sites[1]}] receives D. The positive charge is shared between "
+                f"C[{sites[2]}] and C[{sites[4]}], so compare both chloride traps.")
+    if row.template in {"acetic acid capture", "acetic acid elimination"}:
+        return (f"The bond from C[{sites[1]}] to atom [{sites[2]}] breaks first. "
+                "The solvent can attack the cation or remove a neighboring proton.")
+    if kind.startswith("intramolecular aldol"):
+        return (f"Remove H from C[{sites[1]}] next to C[{sites[2]}]=O[{sites[3]}]. "
+                f"Attack C[{sites[4]}] and move its pi pair to O[{sites[5]}]. "
+                f"After protonation: {row.changes['aldol']}.")
+    if kind == "SN2′":
+        return (f"Fluoride attacks C[{sites[1]}]. Shift the pi pair toward C[{sites[3]}] "
+                f"and move the leaving bond pair to O[{sites[4]}].")
+    if kind == "activated methylene deprotonation":
+        return (f"Hydride takes a proton from C[{sites[1]}]. Its C–H pair stays on carbon; "
+                f"groups at [{sites[2]}] and [{sites[3]}] stabilize the negative charge.")
+    if row.template in {"hydroxide alkoxide closure", "epoxide opening then ether closure"}:
+        start = (f"Partner C[{sites[4]}] attacks epoxide C[{sites[2]}], breaking its bond to oxygen."
+                 if 4 in sites else f"Hydroxide removes the proton on O[{sites[1]}].")
+        return (f"{start} Alkoxide O[{sites[1]}] attacks C[{sites[5]}] as atom [{sites[6]}] leaves. "
+                f"The new ring contains {row.changes['ring_size']} atoms.")
+    if row.template == "benzylic alcohol bromination":
+        return f"Protonate O[{sites[2]}]. Bromide replaces water at benzylic C[{sites[1]}]."
+    if row.template == "polycarbonyl reduction":
+        return " ".join(f"Hydride adds at C[{c}]; O[{o}] is protonated at workup."
+                        for c, o, _, _ in row.changes["bond_order_changes"])
+    if kind == "self-Claisen condensation":
+        return (f"Enolate C[{sites[1]}] of the first ester bonds to carbonyl C[{sites[2]}] "
+                "of the second copy. The second ester loses alkoxide.")
+    if kind == "exhaustive N-alkylation":
+        return (f"N[{sites[1]}] uses its lone pair to displace halide. After the final attack "
+                "it has four carbon bonds, a positive charge and no lone pair.")
+    if kind == "enolate bromination":
+        return (f"Next to carbonyl C[{sites[2]}], C[{sites[1]}] has two hydrogens. "
+                "Each round of deprotonation and bromine capture replaces one with Br.")
+    if row.template == "hot permanganate cleavage":
+        return "After cleavage: " + "; ".join(
+            f"C[{i}] becomes part of a {label} group" if label != "carbon dioxide"
+            else f"C[{i}] becomes CO2"
+            for i, label in row.changes["oxidation_products"].items())
+    if row.template == "LiAlH4 lactone reduction":
+        return (f"Hydride attacks C[{sites[1]}]. Acyl–oxygen cleavage opens the ring. "
+                f"Another hydride reduces the aldehyde; O[{sites[2]}] and O[{sites[3]}] "
+                "both become alcohol oxygens after workup.")
+    if row.template in {"gamma lactonization", "delta lactonization"}:
+        carbon = sites[5 if row.template.startswith("gamma") else 6]
+        return (f"Alcohol O[{sites[1]}] closes onto acid C[{carbon}]. The bond from that "
+                "oxygen to the original alcohol carbon stays intact.")
+    if kind == "enolate C-alkylation":
+        return (f"The alpha carbon C[{sites[1]}] next to carbonyl C[{sites[2]}] loses H. "
+                f"It forms a C–C bond to partner C[{sites[4]}] as the halide leaves.")
+    if kind == "double hydrohalogenation":
+        return (f"Both halogens attach to C[{sites[1]}]; both hydrogens attach to C[{sites[2]}]. "
+                "This is a geminal dihalide, not one halogen on each carbon.")
+    if row.template == "carboxylic acid Grignard quench":
+        return f"Acid O[{sites[1]}] loses H to the carbon attached to Mg, partner C[{sites[2]}]."
     if kind == "deuteroboration–oxidation":
         a, b, _, _ = row.changes["bond_order_changes"][0]
         return (f"B adds to C[{a}] and D to C[{b}] from the same face. Migration replaces B "
@@ -39,8 +110,8 @@ def _site_guide(row):
                      "attacks the resulting ketone before workup." if lactone else
                      "There is no alkoxide leaving group on the starting carbonyl, so addition "
                      "followed by protonation gives an alcohol."))
-    if row.template == "nitroaryl fluoride alkylamination":
-        return (f"Partner N[{sites[2]}] attacks substrate C[{sites[1]}] bearing F. The aryl "
+    if row.template.startswith("nitroaryl ") and row.template.endswith(" alkylamination"):
+        return (f"Partner N[{sites[2]}] attacks substrate C[{sites[1]}] bearing halogen. The aryl "
                 "carbon is sp², so this is addition–elimination rather than backside SN2.")
     if row.template == "benzene alkylation by alkene":
         return (f"Proton delivery to C[{sites[1]}] places positive charge on C[{sites[2]}]. "

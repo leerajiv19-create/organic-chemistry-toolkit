@@ -6,6 +6,78 @@ from rdkit import Chem
 from organic_chemistry_toolkit._carbonyl_flow import _carbonyl_path
 from organic_chemistry_toolkit.electron_flow import _inventory, _transfer
 from organic_chemistry_toolkit.prediction import predict_reaction
+from organic_chemistry_toolkit.electron_flow import generate_mechanism
+
+
+@pytest.mark.parametrize("start,paths,events", [
+    ("CC(=O)CC(C)=O", 3, 2),  # meso and an enantiomer pair
+    ("O=C1CCC(=O)CC1", 2, 2),
+    ("O=C1CCC(CC=O)CC1", 2, 2),
+    ("COC(=O)CCC(=O)CCC=O", 2, 2),
+    ("O=CC[C@H](C)CC(C)=O", 2, 2),
+    ("O=CCC(=O)CC(=O)CCC=O", 4, 4),
+])
+def test_excess_hydride_replay_preserves_every_fragment_and_configuration(start, paths, events):
+    result = generate_mechanism(start, "NaBH4 (excess)", show=False, enumerate_faces=True)
+    assert len(result["candidates"]) == paths
+    assert result["steps"].groupby("path").size().tolist() == [2*events] * paths
+    for number, steps in result["steps"].groupby("path"):
+        assert steps.independent_electrons.eq("pass").all()
+        assert steps.charge.eq(-events).all() and steps.electrons.nunique() == 1
+        assert steps.after.tolist()[:-1] == steps.before.tolist()[1:]
+        expected, = result["candidates"].iloc[number-1].products
+        assert sorted(Chem.CanonSmiles(steps.after.iloc[-1]).split(".")) == sorted(
+            [expected] + ["B", "[OH-]"] * events)
+
+
+def test_single_site_and_complete_reduction_do_not_select_a_face():
+    start = "COC(=O)CCC(=O)CCC=O"
+    first = predict_reaction(start, "NaBH4", enumerate_faces=True)
+    plan = first["carbonyl_selectivity"]
+    assert plan["preferred_sites"] == [10] and plan["retained_esters"] == [2]
+    assert first["favored"] == ("COC(=O)CCC(=O)CCCO",)
+    full = predict_reaction(start, "NaBH4 (excess)", enumerate_faces=True)
+    assert full["carbonyl_selectivity"]["preferred_sites"] == [6, 10]
+    assert not full["favored_groups"]
+    assert {p for p, in full["candidates"].products} == {
+        Chem.CanonSmiles(f"COC(=O)CC[C{tag}H](O)CCCO") for tag in ("@", "@@")}
+    assert all(check["expected_atom_delta"] == {"H": 4} for check in full["audit"]["independent"])
+
+
+def test_crowded_aldehyde_or_nonstandard_conditions_do_not_force_a_winner():
+    for substrate, options in [("CC(=O)C(C)(C)C=O", {}), ("CC(=O)CCC=O", {"temperature": 70}),
+                               ("CC(=O)CCC=O", {"solvent": "DMF"})]:
+        r = predict_reaction(substrate, "NaBH4", **options)
+        assert len(r["candidates"]) == 2 and not r["favored_groups"]
+        assert not r["carbonyl_selectivity"]["preferred_sites"]
+    for substrate in ("O=C1OCCC1C(C)=O", "COC(=O)C(=O)C", "CC(=O)CCC(=O)O"):
+        assert predict_reaction(substrate, "NaBH4 (excess)")["candidates"].empty
+
+
+def test_oxygen_identity_and_dicarbonyl_activation_matter():
+    anhydride = "O=CCCC(=O)OC(=O)CC(O)C(C)=O"
+    assert not predict_reaction(anhydride, "NaBH4")["favored_groups"]
+    assert predict_reaction(anhydride, "NaBH4 (excess)")["candidates"].empty
+    vicinal = predict_reaction("CC(=O)C(=O)CCC=O", "NaBH4")
+    assert len(vicinal["candidates"]) == 3 and not vicinal["favored_groups"]
+    assert "Adjacent carbonyls" in vicinal["carbonyl_selectivity"]["reason"]
+
+
+def test_relative_ring_pair_is_invariant_to_atom_order():
+    expected = {Chem.CanonSmiles(f"OCC[C@H]1CC[C{tag}H](O)CC1") for tag in ("@", "@@")}
+    for s in ("O=C1CCC(CC=O)CC1", "O=CCC1CCC(=O)CC1"):
+        r = generate_mechanism(s, "NaBH4 (excess)", show=False, enumerate_faces=True)
+        assert {product for product, in r["candidates"].products} == expected
+        assert len(r["steps"]) == 8
+
+
+@pytest.mark.parametrize("key", ["NaBH4", "NaBH4 (excess)"])
+def test_opposite_ester_is_a_ring_reference_not_a_second_hydride_target(key):
+    flow = generate_mechanism("COC(=O)C1CCC(=O)CC1", key, show=False, enumerate_faces=True)
+    assert flow["steps"].groupby("path").size().tolist() == [2, 2]
+    assert {p for p, in flow["candidates"].products} == {
+        Chem.CanonSmiles(f"COC(=O)[C@H]1CC[C{tag}H](O)CC1") for tag in ("@", "@@")}
+    assert flow["status"] == "unranked"
 
 
 def _rows(s, key, second=None):

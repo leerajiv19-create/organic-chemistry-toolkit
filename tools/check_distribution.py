@@ -57,12 +57,28 @@ def check(args):
             "assert Path(kit.__file__).is_relative_to(sys.prefix), kit.__file__; "
             f"assert kit.__version__ == {version!r}; print(kit.__version__, kit.__file__)")
         run("-m", "pip", "install", "--quiet", "pytest")
+        run("-c", "from organic_chemistry_toolkit.chmc42 import course_checks; "
+            "checks = course_checks(); assert checks.passed.all(), checks[~checks.passed]; "
+            "print('CHMC42 checks:', len(checks))")
         tests = ["dashboard_install", "editor", "dashboard_shell", "practice_library",
                  "reaction_view", "answer_key", "problem_intake", "spectra_lab",
                  "worked_reaction", "polar_replay", "dihalide_flow", "carbonyl_flow",
                  "mercury_flow", "surface_flow", "workup_replay", "chair_reasoning",
                  "resonance_reasoning", "exam_structures", "exam_questions", "paper_scan", "choice_rows",
-                 "tosylate_geometry", "bromide_geometry", "worked_evidence"]
+                 "tosylate_geometry", "bromide_geometry", "worked_evidence",
+                 "general_fischer", "protection_replay", "v112_chemistry", "v112_workspace",
+                 "phase89", "phase1011", "shift_refinement", "shift_v2", "overlay", "phase14", "whiteboard",
+                 "ei_tutor", "exam_redesign", "arrow_editor", "stereo_studio",
+                 "reaction_audit", "blind_chemistry", "blind_studio", "exam_stereo_variants",
+                  "sequence_engine", "reactivity_engine", "reagent_interpreter", "followup_reactions", "cyclic_aldol",
+                   "selective_reduction", "fetizon", "allylic_competition", "carbonyl_routes", "enolate_routes",
+                   "reagent_scope", "acyl_exchange", "enone_addition",
+                   "cleavage_workups", "alkyne_addition",
+                   "conjugated_capture", "diene_extent", "tertiary_capture", "textbook_extensions",
+                   "alcohol_shift", "stereo_spectra", "spin_lab",
+                 "stereo_analysis", "elucidation", "independent_review", "stock_couplings",
+                  "stereotopic_signals", "electronic_lab", "discovery", "approach", "reasoning_integration",
+                  "polar_prediction", "route_bridges", "experimental_rank", "reaction_extent"]
         if args.browser:
             tests.append("dashboard")
         run("-m", "pytest", "-q", "--tb=short", "--basetemp", home / "pytest",

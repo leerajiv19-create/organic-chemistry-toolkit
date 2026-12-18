@@ -1,5 +1,127 @@
 # Changes
 
+## 1.11.5
+
+- Distinguish terminal alkene hydrogens, CH₂ next to a specified
+  stereocenter and selected ring methylene
+  environments in NMR. Compare direct and rearranged halide capture
+  after ionic addition to internal alkenes.
+
+- Compare diene addition and complete oxidation, tertiary halide solvolysis
+  and exocyclic elimination. Replay alcohol hydride shifts, methanol acetal
+  formation and methyl ester formation with atom and charge checks.
+- Trace ring alcohols back to alkenes and hydrogenate prepared alkenes in
+  Retro. Flag carbon supplied by named ketone addition reagents.
+
+- Group prediction, named templates and arrow editing under Reactions.
+  Synthesis Studio now opens Scheme or Sequences. Move Validation to Advanced.
+- Add acid cleavage of simple ethers, amide and carbonate Grignard workups,
+  single alkyne halogen addition and internal alkyne hydroboration. Expand
+  stereochemistry for ring epoxides, vinyl bromides and ethylidenation.
+
+- Add Android setup through Termux and Ubuntu, with a reusable JupyterLab
+  command and optional Termux:Widget home-screen shortcut.
+- Show predicted minor products separately. Add enone conjugate addition
+  with amine and cuprate donors, enolate replay and a reversible
+  beta-amino ketone disconnection.
+
+- Distinguish syn and anti vinyl halide elimination, one equivalent of
+  sodium amide, and a second equivalent followed by acid workup.
+
+- Replay aqueous acid hydrolysis, acetate attack on acid chlorides and
+  ester aminolysis. Track proton transfers, acid scavengers and the
+  detached fragments separately from the main acyl product.
+
+- Extend Lindlar reduction to terminal alkynes, Wolff–Kishner reduction
+  to aldehydes and Williamson ether synthesis to phenols and alkyl
+  sulfonates. Accept explicit acetylide donors in either input order.
+
+- Trace surviving carbon during route search and prioritize familiar
+  local bonds. Add editable Retro examples for cyclic keto ester
+  alkylation and fused Michael closure. Compare enolate sites and
+  support cyclic ketone acylation, formylation and Saegusa-Ito oxidation.
+
+- Distinguish nitroalkane donors from nitroalkene acceptors in Michael
+  additions. Track separate ester removal when tracing a diketone.
+
+- Plan carbonyl routes through Dieckmann closures, Reformatsky addition,
+  lactonization and copper-assisted conjugate addition. Show coproducts
+  separately from competing outcomes and flag ketal-sensitive workups.
+
+- Compare allylic amination, elimination, hydride and methyl migration
+  with electron replay. Separate silver-assisted loss from thermal
+  reactions and check the middle alkene before triene closure.
+- Extend retrosynthesis to spiro aldol closures, matching diesters and
+  seven-membered acetonides with explicit acetone stock.
+
+- Compare Fétizon oxidation sites and follow hydroxy aldehyde, cyclic
+  hemiacetal and lactone structures in Reactions and worked answers.
+
+- Compare selective Wilkinson hydrogenation, palladium Cbz removal,
+  zinc debromination and CBS catalyst faces with checked net balances.
+- Plan Robinson annulations through checked Michael adducts, including
+  selected fused rings and competing ester-retaining closures.
+- Compare cyclic aldol addition and condensation, including reverse cuts,
+  alpha-hydrogen checks and balanced electron replay. Trace DCl across
+  conjugated dienes, compare solvent capture with elimination in acetic
+  acid and derive anti elimination geometry in simple beta-halo ketones.
+- Follow alkoxides through ether formation, compare equivalent halide
+  arms separately from overall preference, and replay benzylic alcohol
+  substitution, activated methylene deprotonation and allylic fluoride attack.
+- Compare aldehyde, ketone and ester sites under mild borohydride conditions.
+  Inspect multi-site hydride transfers and protonation with independent
+  electron counts and exact product checks.
+- Compare the charged and worked-up products of self-Claisen condensation,
+  follow repeated amine alkylation, and inspect open-chain ester and amide
+  hydrolysis fragments. Recognize nitrous acid in cold diazotization.
+- Follow hot permanganate cleavage by carbon, including ring opening and
+  repeated fragments. Compare simple Jones endpoints and inspect both
+  alpha brominations of a ketone with one enolizable methylene.
+- Map charge and resonance evidence, explore bounded polar mechanisms, check
+  electron transfers, compare 3D approaches and calculate energy ratios.
+- Compare convergent plans, generate small structures from spectra and use
+  optional local analogue votes to sort independently checked paths.
+
+- Lock and grade grouped reaction predictions in Blind Test Studio, with
+  separate connectivity, stereo and favored-set comparisons and PDF export.
+- Inspect reactive sites, isotope and charge changes, mapped inversion and
+  stereoisomer relationships. Add explicit excess profiles and ring closures.
+- Expand stock-side search through epoxides and retain route conditions in Studio.
+
+- Combine linear schemes and draggable branches in Synthesis Studio. Switch
+  layouts on one project, run 21 editable examples, set reaction conditions,
+  solve for a missing start and transfer drawings to individual nodes.
+- Save and reopen projects, undo/redo edits and suggest alternative routes.
+- Add exact intermediate and final-template constraints, diverse disconnections
+  and transfer from Retro to Studio.
+- Add interactive projection and conformer exercises, guided curved-arrow
+  checks, nominal EI fragment tie-breaking and adaptive exam practice.
+- Freeze and score 34 additional textbook and examination subparts.
+
+- Edit linear synthesis schemes with molecular drawings, partners, missing
+  reagents, alternative paths, arrow replay and illustrated PDF or HTML export.
+- Trace explicit diol stock, plan sulfonate elimination, and check for
+  competing carbonyls before nitrile additions.
+- Replay Beckmann, Curtius and Baeyer–Villiger migrations and compare
+  hydride approaches in supported cyclohexanone chairs.
+- Add optional experimental NMR path corrections and scoped predictions
+  for terminal epoxides, acetals, nitriles and dichlorocarbene addition.
+
+- Add general Fischer projections with selectable backbones, explicit
+  unspecified sites and a structure-only view for unsupported geometries.
+- Require a starting material and allowed reagent profiles in route search.
+  Inspect matched arrow replays, edit an intermediate and search again.
+- Expand halide capture, cyanocuprate epoxide opening, cyclic acetal
+  protection/hydrolysis and ortho-dialkylbenzene Birch predictions.
+- Distinguish the two proton faces of monosubstituted cyclopropanes and
+  nonequivalent geminal methyl environments on selected alkenes in NMR.
+
+- Show Hückel diagrams and other dashboard plots inline, including in HTML
+  exports, without opening desktop windows or reusing unrelated figures.
+
+- Remove whole-exam PDF scanning from Worked exam answers. Enter questions
+  individually, review structures and export the worked answers as a PDF.
+
 ## 1.11.0
 
 - Clear old synthesis products and route exports after edits or a new

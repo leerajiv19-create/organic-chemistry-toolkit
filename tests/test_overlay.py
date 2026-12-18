@@ -72,9 +72,10 @@ def test_synthesis_to_overlay_and_stale_results():
         for child in getattr(widget, "children", ()):
             yield from walk(child)
 
-    ui = kit.dashboard("Synthesis")
+    ui = kit.dashboard("Reactions")
+    next(x for x in walk(ui) if getattr(x, "description", "") == "Use").value = "Named template"
     controls = {x.description: x for x in walk(ui) if hasattr(x, "description")}
-    controls["Run synthesis"].click()
+    controls["Run template"].click()
     selected = controls["Product or intermediate"].value
     assert selected
     controls["Predict spectra"].click()

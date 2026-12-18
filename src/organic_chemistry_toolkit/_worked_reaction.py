@@ -4,6 +4,7 @@ import pandas as pd
 from rdkit import Chem
 
 from .electron_flow import _donors, generate_mechanism
+from ._path_assessment import _product_label
 from .prediction import predict_reaction
 from ._reaction_sites import _site_guide
 
@@ -82,11 +83,18 @@ def _worked_reaction(data):
         lines.append("No supported product group matches the inputs.")
     elif favored:
         lines.append("Favored by the model: " + " or ".join(" + ".join(g) for g in favored))
+        if minors := report["minor_groups"]:
+            lines.append("Predicted minor: " + " or ".join(" + ".join(g) for g in minors)
+                         + ". No product ratio predicted.")
         if len(favored) > 1:
             lines.append("No preference is established among these groups.")
     else:
         lines.append("Major product unresolved. Candidate inclusion alone does not establish preference.")
     lines.extend(["\nWhy: " + report["reasoning"], *report["notes"]])
+    for comparison in report.get("thermal_comparisons", []):
+        targets = " or ".join(" + ".join(group) for group in comparison["products"])
+        lines.append(f"Separate thermal possibility · {comparison['template']}: "
+                     f"{comparison['substrate']} → {targets}. {comparison['reason']}")
     selected = [r for r in report["candidates"].itertuples() if r.products in report["displayed_groups"]]
     if selected and all(r.mechanism in {"SN1", "SN2", "E1", "E2"} for r in selected):
         kinds = list(dict.fromkeys(r.mechanism for r in selected))
@@ -108,7 +116,8 @@ def _worked_reaction(data):
     intermediates = []
     for path, row in enumerate(report["candidates"].itertuples(), 1):
         label = f"Path {path}"
-        lines.append(f"\n{label} · {row.rank} · {row.mechanism} ({row.template})")
+        role = _product_label(row, report["minor_groups"])
+        lines.append(f"\n{label} · {role} · {row.mechanism} ({row.template})")
         if guide := _site_guide(row):
             lines.append("Reactive sites (input indices): " + guide)
         if stages := report["surface_paths"].get(path):
@@ -119,9 +128,14 @@ def _worked_reaction(data):
             stereo = _configurations(smiles)
             lines.append(f"{smiles} ({formula})" + (f" · {stereo}" if stereo else ""))
             if row.products in report["displayed_groups"]:
-                drawings.append((smiles, f"{label} · {row.rank}"))
+                drawings.append((smiles, f"{label} · {role}"))
         if row.selectivity:
             lines.append(row.selectivity)
+        if "net_inputs" in row.changes:
+            balance = report["audit"]["independent"][path-1]["net_balance"]
+            lines.append(f"Net reaction balance: {balance}. Added: {row.changes['net_inputs']}. "
+                         f"Other fragments: {' + '.join(row.changes['coproducts']) or 'none'}. "
+                         "Formal atom and charge bookkeeping only.")
         edits = list(_edits(row.changes))
         if edits:
             lines.append("Net bond changes: " + "; ".join(edits))

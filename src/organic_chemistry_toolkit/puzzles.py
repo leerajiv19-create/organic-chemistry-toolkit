@@ -3,8 +3,9 @@
 from rdkit import Chem
 
 from ._puzzle_inference import _infer
+from ._reaction_audit import _resolve_reagent
 from .planning import _syn_key, _syn_size, reaction_outcomes
-from .prediction import _normalize, _partners, _profiles, predict_reaction
+from .prediction import _alias_index, _normalize, _partners, _profiles, predict_reaction
 from .reactions import coupling_library
 from .registry import reaction_registry
 
@@ -19,21 +20,26 @@ def _structure(value):
 
 def _operation(value):
     if isinstance(value, str) and _normalize(value):
-        for name, profile in _profiles.items():
-            if _normalize(value) in map(
-                _normalize, [name, *profile.aliases.split("|")]
-            ):
-                return name
+        if name := _alias_index.get(_normalize(value)):
+            return name
         if value in reaction_registry:
             return value
+        raw, partner, medium, _ = _resolve_reagent(value, None, "")
+        if name := _alias_index.get(_normalize(raw)):
+            # Preserve the exact formula/graph if it supplies part of the operation.
+            return value if partner is not None or medium else name
     raise ValueError(
         f"Unknown reagent or reaction template: {value!r}. See reagent_reference()."
     )
 
 
-def _predict(substrate, operation, partner):
-    if operation in _profiles:
-        report = predict_reaction(substrate, operation, second=partner)
+def _is_profile(operation):
+    return operation in _profiles or operation not in reaction_registry
+
+
+def _predict(substrate, operation, partner, *, solvent="", temperature=None):
+    if _is_profile(operation):
+        report = predict_reaction(substrate, operation, second=partner, solvent=solvent, temperature=temperature)
         rows = [
             (r.products, r.template, r.rank, report["reasoning"])
             for r in report["candidates"].itertuples()

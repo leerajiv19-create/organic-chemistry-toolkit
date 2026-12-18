@@ -68,8 +68,8 @@ synthesis_library.update(
         "Grignard acetaldehyde addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]C(O)C",
         "Grignard acetone addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]C(O)(C)C",
         "terminal acetylide formation": "[CH;D1:1]#[C:2]>>[C-:1]#[C:2]",
-        "acetylide methylation": "[C-:1]#[C:2]>>C[C+0:1]#[C:2]",
-        "acetylide ethylation": "[C-:1]#[C:2]>>CC[C+0:1]#[C:2]",
+        "acetylide methylation": "[C-,$([CH;D1;+0]);D1:1]#[C;+0:2]>>C[CH0+0:1]#[C:2]",
+        "acetylide ethylation": "[C-,$([CH;D1;+0]);D1:1]#[C;+0:2]>>CC[CH0+0:1]#[C:2]",
         "Friedel-Crafts methylation": "[cH:1]>>[c:1]C",
         "Friedel-Crafts ethylation": "[cH:1]>>[c:1]CC",
         "Friedel-Crafts acetylation": "[cH:1]>>[c:1]C(=O)C",
@@ -123,8 +123,11 @@ synthesis_library.update(protection_library)
 
 coupling_library.update(
     {
-        "acetylide alkylation": "[CH;D1:1]#[C:2].[CX4;H2,H3:3][Br,Cl,I]>>[C:1]([C:3])#[C:2]",
-        "acetylide carbonyl addition": "[CH;D1:1]#[C:2].[CX3;!$(C(=O)[!#6;!#1]):3]=[O:4]>>[C:1]([C:3][OH:4])#[C:2]",
+        "acetylide alkylation": (
+            "[CH;D1;+0:1]#[C;+0:2].[CX4;H2,H3;!$(C[!#6;!Cl;!Br;!I]);!$(C([Cl,Br,I])[Cl,Br,I]);"
+            "!$([CH2][CX4;H0]):3][Br,Cl,I]>>[C:1]([C:3])#[C:2]"
+        ),
+        "acetylide carbonyl addition": "[CH;D1;+0:1]#[C;+0:2].[CX3;!$(C(=O)[!#6;!#1]):3]=[O:4]>>[C:1]([C:3][OH:4])#[C:2]",
         "enolate alkylation": "[CX4;!H0:1][C:2]=[O:3].[CX4;H2,H3:4]!@[Br,Cl,I,$(OS(=O)(=O)[#6])]>>[C:1]([C:4])[C:2]=[O:3]",
         "malonic ester alkylation": (
             "[C:1](=[O:5])([O:6][#6:7])[CX4;!H0:2][C:3](=[O:8])[O:9][#6:10]."
@@ -278,7 +281,7 @@ reaction_conditions = {
     "amide formation": "EDC/DCC or SOCl2 activation, amine",
     "reductive amination": "RNH2, catalytic acid, NaBH3CN or NaBH(OAc)3",
     "imine formation": "RNH2, catalytic acid (remove H2O)",
-    "Williamson ether synthesis": "NaH or K2CO3, R-X (SN2)",
+    "Williamson ether synthesis": "Form alkoxide or phenoxide, then displace a methyl or primary halide or alkyl sulfonate (SN2)",
     "Grignard addition": "1. RMgX, dry ether/THF; 2. H3O+ workup",
     "Grignard epoxide opening": "1. RMgX, dry ether/THF; 2. H3O+ workup",
     "Grignard carboxylation": "1. CO2 (dry ice); 2. H3O+",
@@ -288,7 +291,8 @@ reaction_conditions = {
     "Claisen condensation": "1. NaOEt, EtOH; 2. H3O+ workup",
     "Diels-Alder": "Heat (thermal [4+2] cycloaddition)",
     "Wittig reaction": "Ph3P=CHR, THF",
-    "acetylide alkylation": "1. NaNH2 or n-BuLi; 2. R-X (1°)",
+    "acetylide alkylation": "Deprotonate a neutral terminal alkyne first or supply the acetylide; then a methyl or unhindered primary halide",
+    "acetylide carbonyl addition": "Prepare or supply the acetylide. Add an aldehyde or ketone, then protonate the alkoxide.",
     "halide to alcohol": "NaOH or H2O (SN2)",
     "halide to nitrile": "NaCN or KCN, DMSO/DMF (SN2)",
     "alcohol to bromide": "PBr3 or HBr",
@@ -379,7 +383,8 @@ reaction_restrictions = {
         "thiol": "[SX2H]",
     },
     "acetylide alkylation": {"carboxylic acid": "C(=O)[OH]"},
-    "acetylide carbonyl addition": {"carboxylic acid": "C(=O)[OH]"},
+    "acetylide carbonyl addition": {**_PROTIC_GROUPS, "amide N-H": "[NX3;!H0]C=O"},
+    "Williamson ether synthesis": {"competing carboxylic acid": "C(=O)[OH]"},
     "enolate alkylation": {"carboxylic acid": "C(=O)[OH]"},
     "malonic ester alkylation": {"carboxylic acid": "C(=O)[OH]"},
     "acetoacetic ester alkylation": {"carboxylic acid": "C(=O)[OH]"},
@@ -394,7 +399,7 @@ reaction_restrictions = {
 
 reaction_stereochemistry = {
     "alkene hydrogenation": "Syn addition (cis from the same face)",
-    "Lindlar reduction": "Syn addition giving (Z)-alkene",
+        "Lindlar reduction": "Syn addition giving a Z alkene for internal alkynes. A terminal CH2 has no E/Z label.",
     "dissolving metal reduction": "Anti addition giving (E)-alkene",
     "epoxidation": "Syn stereospecific oxygen transfer. Defined alkene geometry gives stereochemical products; unspecified two-center geometry is not guessed.",
     "dihydroxylation": "Syn dihydroxylation (OsO4). Defined alkene geometry gives stereochemical products; unspecified two-center geometry is not guessed.",
@@ -479,6 +484,18 @@ def _extend_transformations():
         "1,3-Propanediol, catalytic acid",
     )
     add("six-membered acetal deprotection", "[CH:1]1O[CH2][CH2][CH2]O1>>[CH:1]=O", "Aqueous acid")
+    # The single-input masks supply glycol implicitly. Keep explicit partners
+    # separate so both oxygens and every methylene can be traced to stock.
+    for glycol, chain in (("ethylene glycol", "[CH2:3][CH2:4]"),
+                          ("1,3-propanediol", "[CH2:3][CH2:4][CH2:5]")):
+        name = f"aldehyde protection with {glycol}"
+        materials = f"[CH;$(C([#6])=O):1]=O.[OH:2]{chain}[OH:6]"
+        ring = f"[CH:1]1[O:2]{chain}[O:6]1"
+        add(name, materials + ">>" + ring, "Catalytic acid, remove water; check acid-sensitive groups")
+        _RETRO_TEMPLATES.append((
+            f"Disconnect acetal to aldehyde and {glycol}",
+            ring + f">>[CH:1]=O.[OH:2]{chain}[OH:6]", name, "Protection",
+        ))
     add(
         "six-membered ketal deprotection",
         "[CX4;$(C([#6])[#6]):1]1O[CH2][CH2][CH2]O1>>[C:1]=O",
@@ -505,7 +522,7 @@ def _extend_transformations():
     add(
         "secondary alcohol bromination",
         "[C@;X4;H1;$(C([#6])([#6])O):1][OH]>>[C:1]Br",
-        "HBr; direct substitution only. Check elimination and possible rearrangement.",
+        "This HBr substitution path is direct. Check competing elimination and rearrangement.",
     )
     reaction_stereochemistry["secondary alcohol bromination"] = (
         "SN1 and SN2 can compete; configuration at the reacting center is unspecified."
@@ -710,8 +727,8 @@ def _extend_transformations():
                 f"Allylic ionization, remote {solvent} capture")
     for halogen in ("Cl", "Br"):
         add(f"H{halogen} addition with hydride shift",
-            f"[CH;!R:1](=[CH2:2])[C@H;X4;!R:3]([#6:4])[#6:5]>>"
-            f"[CH2:1]([CH3:2])[C;H0:3]({halogen})([#6:4])[#6:5]",
+            f"[CH;!R:1](=[CH2,$([CH]-[CX4]);!R:2])[C@H;X4;!R:3]([#6:4])[#6:5]>>"
+            f"[CH2:1]([C:2])[C;H0:3]({halogen})([#6:4])[#6:5]",
             f"Polar H{halogen} addition; 1,2 hydride migration before capture. Direct capture can compete.")
         add(f"H{halogen} addition with methyl shift",
             f"[CH;!R:1](=[CH2:2])[C@;H0;X4;!R:3]([CH3:4])([#6:5])[#6:6]>>"
@@ -765,6 +782,14 @@ def _extend_transformations():
         ">>[C:1]1-[C:2]=[C:3]-[C:4]-[C:5]=[C:6]-1",
         "Birch model with a proton donor: alkoxy stays on a double bond. "
         "Formal diene candidates only; competing carbonyl reduction and workup are unresolved.")
+    # Both adjacent donor-bearing sites stay sp2. Include saturated ring
+    # annulation; exclude other ring substituents and benzylic heteroatoms.
+    alkyl_site = "$(c-[CX4;!$(C-[!#6;!#1])])"
+    add("ortho-dialkylbenzene Birch reduction",
+        f"[cH:1]1:[{alkyl_site}:2]:[{alkyl_site}:3]:[cH:4]:[cH:5]:[cH:6]:1"
+        ">>[C:1]1-[C:2]=[C:3]-[C:4]-[C:5]=[C:6]-1",
+        "Na in liquid NH3 with an alcohol proton donor. Formal 1,4-diene; "
+        "both alkyl-bearing sites remain unsaturated. Other reductions are not assessed.")
     for size in (5, 6):
         chain = "".join(f"[CX4;!R:{i}]" for i in range(3, size))
         product_chain = "".join(f"[C:{i}]" for i in range(3, size))
@@ -1133,6 +1158,21 @@ def _course_templates():
     _register(add)
     from ._exam_transformations import _register as register_exam
     register_exam(add)
+    # Parenthesized disconnected patterns match two sites of ONE reactant.
+    for stage, rule, conditions in (
+        ("addition", "([CX4;!H0:1]-[C:2]=[O:3].[C:4]=[O:5])>>[C:1]([C:2]=[O:3])[C:4][OH:5]",
+         "Base (matching alkoxide in alcohol for ester adducts); stop at the reversible aldol adduct."),
+        ("condensation", "([CH2,CH3:1]-[C:2]=[O:3].[C:4]=O)>>[C:1]([C:2]=[O:3])=[C:4]",
+         "Base (matching alkoxide in alcohol for ester adducts); includes conjugative dehydration."),
+    ):
+        name = "intramolecular aldol " + stage
+        synthesis_library[name] = rule
+        reaction_conditions[name] = conditions
+        reaction_selectivity_notes[name] = (
+            "Open-chain aldehydes and ketones or selected activated Michael adducts. "
+            "Compare five- or six-membered closures; no major isomer assigned. "
+            "For ester-bearing adducts assume nonhydrolytic conditions instead of aqueous base.")
+        reaction_stereochemistry[name] = "Enolization erases donor configuration; no face assigned."
     add(
         "Sonogashira coupling",
         "[c:1][Br,I].[CH;D1:2]#[C:3]>>[c:1]-[C:2]#[C:3]",
@@ -1160,6 +1200,12 @@ def _course_templates():
         "organolithium addition",
         "[CX3;!$(C(=O)[!#6;!#1]):1]=[O:2].[#6:3][Li]>>[C:1]([OH:2])[#6:3]",
         "Covalent R–Li input; carbonyl addition and protonation",
+    )
+    add(
+        "aza-Michael addition",
+        "[CX3:1]=[CX3:2]-[CX3:3](=[O:4])[#6:5].[NX3;H1,H2;+0:6]>>[N:6][C:1][C:2][C:3](=[O:4])[#6:5]",
+        "Free primary or secondary alkylamine with one enone; proton transfer",
+        "One beta addition. No facial ranking, repeated addition or imine equilibrium.",
     )
     add(
         "Gilman conjugate addition",
@@ -1364,6 +1410,13 @@ def _paired_rules():
         ("six-membered ketal protection", "[#6:1][C:2](=O)[#6:3]>>[#6:1][C:2]1([#6:3])OCCCO1",
          "[#6:1][C:2]1([#6:3])O[CH2][CH2][CH2]O1>>[#6:1][C:2](=O)[#6:3]",
          "1,3-Propanediol, catalytic acid; equilibrium", "Protection"),
+        ("1,4-diol acetonide formation",
+         "[OH:1][CH2:2][CX4:3][CX4:4][CH2:5][OH:6].[CH3:7][C:8](=O)[CH3:9]"
+         ">>[O:1]1[C:2][C:3][C:4][C:5][O:6][C:8]1([C:7])[C:9]",
+         "[O:1]1[CH2:2][CX4:3][CX4:4][CH2:5][O:6][C:8]1([CH3:7])[CH3:9]"
+         ">>[OH:1][C:2][C:3][C:4][C:5][OH:6].[C:7][C:8](=O)[C:9]",
+         "Acetone, catalytic acid, water removal; formal seven-membered ketal, check competing carbonyls",
+         "Protection"),
         ("Weinreb amide formation", "[#6:1][C:2](=[O:3])Cl>>[#6:1][C:2](=[O:3])N(C)OC",
          "[#6:1][C:2](=[O:3])N([CH3])O[CH3]>>[#6:1][C:2](=[O:3])Cl",
          "N,O-Dimethylhydroxylamine and base", "Acyl substitution"),
@@ -1436,11 +1489,65 @@ def _family_rules():
             _RETRO_TEMPLATES.append((f"Trace back through {name}", inverse, name, category))
     reaction_restrictions["Weinreb organolithium addition"] = reaction_restrictions["Weinreb Grignard addition"]
     reaction_restrictions["aryl boronic acid preparation"] = reaction_restrictions["Grignard formation"]
+    reaction_restrictions["arene succinylation"] = {
+        **_FRIEDEL_CRAFTS_BLOCKS, **_PROTIC_GROUPS, "heteroarene": "[n,o,s]",
+        "Lewis-basic amine": "[NX3;!$(NC=O)]",
+    }
+    for name in ("Reformatsky addition", "HWE enone formation", "Grignard copper-catalyzed vinyl addition",
+                 "Dieckmann 5-membered closure", "Dieckmann 6-membered closure"):
+        reaction_restrictions[name] = {**_PROTIC_GROUPS, "acyl halide": "C(=O)[Cl,Br]"}
+    for size in (5, 6):
+        reaction_restrictions[f"Dieckmann {size}-membered closure"].update({
+            "competing aldehyde or ketone": "[$([CH]=O),$([#6]C(=O)[#6])]",
+            "additional ester": "C(=O)O[#6].C(=O)O[#6].C(=O)O[#6]",
+        })
+        reaction_restrictions[f"diethyl Dieckmann {size}-membered closure"] = (
+            reaction_restrictions[f"Dieckmann {size}-membered closure"].copy())
+        reaction_restrictions[f"keto ester Claisen {size}-membered closure"] = {
+            **_PROTIC_GROUPS, "additional carbonyl": "C=O.C=O.C=O",
+        }
+    for name in ("cyclic ketone alpha acylation", "cyclic ketone alpha formylation",
+                 "cyclic silyl enol ether formation", "Saegusa-Ito oxidation"):
+        reaction_restrictions[name] = {
+            **_PROTIC_GROUPS, "multiple carbonyls on one partner": "C=O.C=O",
+            "acyl halide": "C(=O)[Cl,Br]",
+        }
+    reaction_restrictions["fused intramolecular Michael addition"] = {
+        **_PROTIC_GROUPS, "additional carbonyl": "C=O.C=O.C=O",
+    }
+    reaction_selectivity_notes["enolate alkylation"] = (
+        "For simple saturated 1,3-diketones and beta-keto esters, compare C-alkylation sites "
+        "after single deprotonation. Dianions, O-alkylation and product ratios are not modeled."
+    )
+    for name in ("HWE enone formation", "Grignard copper-catalyzed vinyl addition"):
+        reaction_restrictions[name]["multiple carbonyls on one partner"] = "C=O.C=O"
+    reaction_restrictions["terminal alkene to keto aldehyde"] = {
+        "competing alkene": "C=C.C=C", "vicinal diol": "[OH][CX4][CX4][OH]",
+    }
+    for name in ("cyclic beta-keto ester hydrolysis and decarboxylation",
+                 "cyclic ethyl beta-keto ester hydrolysis and decarboxylation",
+                 "acetoacetic ester hydrolysis and decarboxylation"):
+        reaction_restrictions[name] = {"multiple esters": "C(=O)O[#6].C(=O)O[#6]"}
+    for name in ("nitroalkane Michael addition", "malonate Michael addition to nitroalkene",
+                 "malonate Michael addition to unsaturated nitrile"):
+        reaction_restrictions[name] = {
+            "free acid": "C(=O)[OH]", "acyl halide": "C(=O)[Cl,Br]",
+            "competing thiol": "[SH]", "competing free amine": "[NX3;!H0;!$(NC=O)]",
+        }
     for name in ("dithiane alkylation", "nitrile alpha alkylation"):
         reaction_restrictions[name] = _PROTIC_GROUPS
 
 
 _family_rules()
+
+# A six-carbon diacid can come from opening a cyclohexene. Only propose
+# this finite inverse when both acid ends belong to the same carbon chain.
+_RETRO_TEMPLATES.append((
+    "Six-carbon diacid from oxidative ring opening",
+    "[OH][C:1](=O)[CX4:2][CX4:3][CX4:4][CX4:5][C:6](=O)[OH]"
+    ">>[CH:1]1[C:2][C:3][C:4][C:5][CH:6]=1",
+    "oxidative alkene cleavage", "FGI",
+))
 
 
 def _compatibility_rules():
@@ -1463,6 +1570,19 @@ def _compatibility_rules():
             }
     for name in ("Grignard formation", "organolithium formation"):
         reaction_restrictions[name].update(quench)
+    for name in ("Grignard nitrile addition", "organolithium nitrile addition"):
+        reaction_restrictions[name]["competing carbonyl"] = "[CX3]=O"
+    reaction_restrictions["acetylide alkylation"] = {
+        "free O-H or S-H": "[OH,SH]",
+        "free N-H": "[#7;!H0]",
+        "competing carbonyl": "[CX3]=O",
+    }
+    for name, donor in (("acetylide methylation", "methyl"), ("acetylide ethylation", "ethyl")):
+        reaction_restrictions[name] = reaction_restrictions["acetylide alkylation"].copy()
+        reaction_conditions[name] = (
+            f"Deprotonate a neutral terminal alkyne first, or start with the acetylide. "
+            f"Then use a {donor} halide. The added carbon comes from reagent."
+        )
 
     # A single-site answer must not imply the second group survives excess LAH.
     for name in ("LiAlH4 ketone reduction", "LiAlH4 aldehyde reduction"):
@@ -1523,6 +1643,14 @@ def _cycle_variants(name, mols, product):
 
     plans = []
     end = 4 if da else size
+    if not da and size == 6:
+        # The two continuing arms, not necessarily the CIP-priority
+        # substituents, must lie on the same side of the central alkene.
+        central = _pi_faces(mols[0], (source(3), source(4)), source(5))
+        if central:
+            refs, sign = central
+            if (sign if refs[0] == source(2) else -sign) < 0:
+                return
     first = _pi_faces(mols[0], (source(1), source(2)), source(3))
     last = _pi_faces(mols[0], (source(end), source(end - 1)), source(end - 2))
     if first and last:

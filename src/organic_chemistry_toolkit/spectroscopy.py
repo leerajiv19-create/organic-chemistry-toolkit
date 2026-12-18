@@ -1,13 +1,16 @@
-from rdkit import Chem
 from collections import Counter
-from rdkit.Chem import Descriptors
+from itertools import product
+
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-from itertools import product
-from .planning import _syn_size
-from .laboratory import ir_compare
+from rdkit import Chem
+from rdkit.Chem import Descriptors
+
+from ._plots import _show, _subplots
+from ._spin_lab import _diastereotopic_sites, _distinct_methylene_h
 from .core import _group_patterns, molecule
+from .laboratory import ir_compare
+from .planning import _syn_size
 
 _shift_rules = [
     ("ester formyl", "[CH](=O)O[#6]", (7.8, 8.6), (155, 164)),
@@ -71,10 +74,15 @@ def _acetal_ranks(m):
     center = probe.GetAtomWithIdx(hits[0][0])
     if not center.GetChiralTag():
         center.SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CW)
+    return _achiral_ranks(probe)
+
+
+def _achiral_ranks(probe):
+    """Only a whole-molecule reflection, never a single-center inversion."""
     mirror = Chem.Mol(probe)
     for atom in mirror.GetAtoms():
         atom.InvertChirality()
-    ranks = list(range(m.GetNumAtoms()))
+    ranks = list(range(probe.GetNumAtoms()))
     for query in (probe, mirror):
         maps = probe.GetSubstructMatches(query, uniquify=False, useChirality=True, maxMatches=513)
         if len(maps) > 512:
@@ -85,9 +93,27 @@ def _acetal_ranks(m):
     return ranks
 
 
+def _simple_ring(m):
+    """One saturated carbocycle, monosubstituted or two defined ring methines."""
+    rings = m.GetRingInfo().AtomRings()
+    if len(rings) != 1 or not 4 <= len(rings[0]) <= 7 or len(Chem.GetMolFrags(m)) != 1:
+        return ()
+    atoms = [m.GetAtomWithIdx(i) for i in rings[0]]
+    if any(a.GetAtomicNum() != 6 or a.GetHybridization() != Chem.HybridizationType.SP3
+           or a.GetTotalNumHs() not in (1, 2) or a.GetIsotope() or a.GetFormalCharge()
+           or a.GetNumRadicalElectrons() for a in atoms):
+        return ()
+    substituted = [a for a in atoms if a.GetTotalNumHs() == 1]
+    if len(substituted) == 1 or (len(substituted) == 2 and all(a.GetChiralTag() for a in substituted)):
+        return rings[0]
+    return ()
+
+
 def _signal_ranks(m):
     """Merge equivalent sites exchanged by symmetry-related enolate resonance contributors."""
-    ranks = _acetal_ranks(m) or list(Chem.CanonicalRankAtoms(m, breakTies=False))
+    ring = _simple_ring(m)
+    spatial = _achiral_ranks(m) if ring and any(m.GetAtomWithIdx(i).GetChiralTag() for i in ring) else None
+    ranks = spatial or _acetal_ranks(m) or list(Chem.CanonicalRankAtoms(m, breakTies=False))
     if not m.HasSubstructMatch(Chem.MolFromSmarts("[O-]C=CC=O")):
         return ranks
     # Only graph-isomorphic contributors induce permutations of equivalent
@@ -104,12 +130,103 @@ def _signal_ranks(m):
     return [classes[r] for r in ranks]
 
 
+def _fixed_faces(m, ranks):
+    """Groups related by a graph swap but on distinct faces in a rigid unit."""
+    arms, paired_h = set(), set()
+    ring = set()
+    # A graph swap across an exocyclic pair need not exchange the groups
+    # in space. Follow each entire arm, preserving symmetry *within* it.
+    chiral = None
+    for atom in m.GetAtoms():
+        if (atom.GetAtomicNum() != 6 or atom.IsInRing() or atom.GetDegree() < 3
+                or atom.GetFormalCharge() or atom.GetNumRadicalElectrons()):
+            continue
+        center = atom.GetIdx()
+        neighbors = [n.GetIdx() for n in atom.GetNeighbors()]
+        classes = Counter(ranks[i] for i in neighbors)
+        twins = [i for i in neighbors if classes[ranks[i]] == 2]
+        if len(twins) != 2 or m.GetAtomWithIdx(twins[0]).GetAtomicNum() != 6:
+            continue
+        rest = [i for i in neighbors if i not in twins]
+        other = m.GetAtomWithIdx(rest[0])
+        if atom.GetHybridization() == Chem.HybridizationType.SP2:
+            if (other.GetAtomicNum() != 6 or
+                    m.GetBondBetweenAtoms(center, rest[0]).GetBondType() != Chem.BondType.DOUBLE):
+                continue
+            ends = [ranks[n.GetIdx()] for n in other.GetNeighbors() if n.GetIdx() != center]
+            ends.extend([-1] * other.GetTotalNumHs())
+            if len(ends) != 2 or ends[0] == ends[1]:
+                continue
+        elif atom.GetHybridization() == Chem.HybridizationType.SP3:
+            # Labeling one of two identical CH2 arms can create *two*
+            # stereocenters, even when the parent is achiral.
+            if all(m.GetAtomWithIdx(i).GetTotalNumHs() == 2 and not m.GetAtomWithIdx(i).IsInRing()
+                   and m.GetAtomWithIdx(i).GetHybridization() == Chem.HybridizationType.SP3 for i in twins):
+                paired_h.update(twins)
+            if chiral is None:
+                mirror = Chem.Mol(m)
+                for site in mirror.GetAtoms():
+                    site.InvertChirality()
+                chiral = len(Chem.GetMolFrags(m)) == 1 and Chem.MolToSmiles(mirror) != Chem.MolToSmiles(m)
+            if not chiral:
+                continue
+        else:
+            continue
+        pieces = []
+        for start in twins:
+            part, queue = set(), [start]
+            while queue:
+                i = queue.pop()
+                if i == center or i in part:
+                    continue
+                part.add(i)
+                queue.extend(n.GetIdx() for n in m.GetAtomWithIdx(i).GetNeighbors())
+            pieces.append(part)
+        left, right = pieces
+        if Counter(ranks[i] for i in left) == Counter(ranks[i] for i in right):
+            arms.update(left | right)
+    # Symmetry may repeat the same pair at both ends of a diene. Check
+    # class coverage after visiting every center, not one end at a time.
+    outside = {rank for i, rank in enumerate(ranks) if i not in arms}
+    arms = {i for i in arms if ranks[i] not in outside}
+    for triad in m.GetRingInfo().AtomRings():
+        if len(triad) != 3:
+            continue
+        atoms = [m.GetAtomWithIdx(j) for j in triad]
+        if (all(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
+                and a.GetFormalCharge() == 0 and not a.GetNumRadicalElectrons() for a in atoms)
+                and sorted(a.GetTotalNumHs() for a in atoms) == [1, 2, 2]):
+            ring.update(triad)
+    return arms, ring, paired_h
+
+
+def _proton_faces(m, ranks):
+    split = set(_diastereotopic_sites(m))
+    for i, other in m.GetSubstructMatches(Chem.MolFromSmarts("[CH2]=[CX3]")):
+        end = m.GetAtomWithIdx(other)
+        groups = [ranks[n.GetIdx()] for n in end.GetNeighbors() if n.GetIdx() != i]
+        groups.extend([-1] * end.GetTotalNumHs())
+        if len(set(groups)) == 2:
+            split.add(i)
+    ring = _simple_ring(m)
+    methylenes = [i for i in ring if m.GetAtomWithIdx(i).GetTotalNumHs() == 2]
+    if len(methylenes) == len(ring) - 1:
+        # A single substituent fixes cis/trans even if its carbon is not stereogenic.
+        split.update(methylenes)
+    else:
+        split.update(i for i in methylenes if _distinct_methylene_h(m, i))
+    return split
+
+
 def _signals(name, protons, equal_j=False):
     from ._aromatic_nmr import _aryl_shifts
 
     m = molecule(name)
     aryl = _aryl_shifts(m) if protons and any(a.GetIsAromatic() for a in m.GetAtoms()) else {}
     ranks = _signal_ranks(m)
+    arms, ring, paired_h = _fixed_faces(m, ranks)
+    if protons:
+        ring.update(_proton_faces(m, ranks))
     env = {}
     for label, p, h, c in _shift_rules:
         for match in m.GetSubstructMatches(Chem.MolFromSmarts(p), uniquify=False):
@@ -160,6 +277,12 @@ def _signals(name, protons, equal_j=False):
             elif (label == "vinyl" and nh == n == 1
                     and m.GetBondBetweenAtoms(i, neighbors[0].GetIdx()).GetBondType() == Chem.BondType.DOUBLE):
                 multiplicity = "d"
+            elif (label == "vinyl" and nh == 1 and len(neighbors) == 1 and n == 3
+                  and any(b.GetBondType() == Chem.BondType.DOUBLE
+                          and ranks[b.GetOtherAtomIdx(i)] == rank for b in a.GetBonds())):
+                # Symmetry-related vinyl protons do not split each other in this
+                # first-order estimate. Ignore unresolved long-range coupling.
+                multiplicity = "q"
             elif label == "vinyl" and nh == 1 and len(neighbors) == 2 and not a.IsInRing():
                 # First-order approximation: one distinct H across C=C and a
                 # separate vicinal coupling to an sp3 methine or methyl.
@@ -175,6 +298,16 @@ def _signals(name, protons, equal_j=False):
         if label == "aromatic" and i in aryl:
             ppm = aryl[i]
             window = min(window[0], ppm), max(window[1], ppm)
+        # Neither arbitrary SMILES atom order nor a midpoint assigns a face.
+        # Keep the possible atoms on both rows; partition integrals, not shifts.
+        if protons and (i in ring or i in paired_h or any(n.GetIdx() in paired_h for n in a.GetNeighbors())):
+            multiplicity = "m"
+        if i in arms or (protons and (i in ring or i in paired_h) and nh == 2):
+            count = (nh if protons else 1) * len(ids) // 2
+            for face in ("A", "B"):
+                rows.append([ids, f"{label} · face {face}", window, ppm, count,
+                             multiplicity if protons else nh])
+            continue
         rows.append(
             [
                 ids,
@@ -204,6 +337,7 @@ def predict_h_nmr(name, *, equal_j=False, couplings=None):
     triples for adjacent H-bearing sites, indexed from zero. These replace
     splitting at the listed sites only; include every resolved partner.
     Use equal_j instead for matching saturated vicinal J values.
+    Face A/B rows share possible atom indices, not resolved shift assignments.
     """
     mol = molecule(name)
     table = _signals(mol, True, equal_j)
@@ -212,12 +346,15 @@ def predict_h_nmr(name, *, equal_j=False, couplings=None):
     if equal_j or not isinstance(couplings, (list, tuple)) or not couplings:
         raise ValueError("Supply a nonempty list of coupling triples without equal_j.")
     sites = {i: row.Index for row in table.itertuples() for i in row.atoms}
+    ambiguous = {i for row in table.itertuples() if " · face " in row.environment for i in row.atoms}
     resolved = {i: Counter() for i in sites}
     seen = set()
     for triple in couplings:
         if not isinstance(triple, (tuple, list)) or len(triple) != 3:
             raise ValueError("Use (atom, atom, J Hz) triples.")
         a, b, j = triple
+        if any(type(i) == int and i in ambiguous for i in (a, b)):
+            raise ValueError("Atom indices alone cannot assign face-specific couplings.")
         if (any(type(i) != int or i not in sites for i in (a, b)) or sites[a] == sites[b]
                 or not mol.GetBondBetweenAtoms(a, b) or frozenset((a, b)) in seen):
             raise ValueError("Use distinct adjacent proton-bearing environments once per atom pair.")
@@ -253,11 +390,11 @@ def dept_spectrum(name, angle=135, *, show=True):
         {45: [0, 1, 1, 1, 0], 90: [0, 1, 0, 0, 0], 135: [0, 1, -1, 1, 0]}[angle][n] for n in t.attached_H
     ]
     if show:
-        fig, ax = plt.subplots(figsize=(8, 2.6))
+        fig, ax = _subplots(figsize=(8, 2.6))
         ax.axhline(0, color="grey", lw=0.7)
         ax.vlines(t.ppm, 0, t.phase, color="#007d76", lw=2)
         ax.set(xlim=(225, 0), ylim=(-1.2, 1.2), xlabel="13C / ppm", title=f"DEPT-{angle} · ideal phases")
-        plt.show()
+        _show(fig)
     return t
 
 
@@ -284,7 +421,7 @@ def _correlations(name, mode, show):
                 )
     t = pd.DataFrame(rows, columns=["H_sites", "partner_sites", "x", "y", "bonds"])
     if show:
-        fig, ax = plt.subplots(figsize=(6, 4))
+        fig, ax = _subplots(figsize=(6, 4))
         ax.scatter(t.x, t.y, marker="x", color="#007d76")
         ax.set(
             xlim=(13, 0),
@@ -293,7 +430,7 @@ def _correlations(name, mode, show):
             ylabel=("1H" if mode == "COSY" else "13C") + " / ppm",
             title=mode + " · possible correlations",
         )
-        plt.show()
+        _show(fig)
     return t
 
 
@@ -339,11 +476,10 @@ def isotope_pattern(name, max_shift=8, *, show=True):
         {"nominal_mass": base + np.arange(len(p)), "probability": p, "relative": 100 * p / p.max()}
     )
     if show:
-        plt.figure(figsize=(7, 2.5))
-        plt.vlines(t.nominal_mass, 0, t.relative, color="#007d76", lw=3)
-        plt.xlabel("Nominal mass / Da")
-        plt.ylabel("Relative intensity")
-        plt.show()
+        fig, ax = _subplots(figsize=(7, 2.5))
+        ax.vlines(t.nominal_mass, 0, t.relative, color="#007d76", lw=3)
+        ax.set(xlabel="Nominal mass / Da", ylabel="Relative intensity")
+        _show(fig)
     return t
 
 

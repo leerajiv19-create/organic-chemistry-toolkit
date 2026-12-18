@@ -1,0 +1,113 @@
+"""Cross-check ionic species, local parity and grouped elemental inventories."""
+
+from copy import deepcopy
+
+import pytest
+from rdkit import Chem
+
+import organic_chemistry_toolkit as kit
+from organic_chemistry_toolkit._ionic_reagent import _ionic_profile
+from organic_chemistry_toolkit._product_review import _review
+from organic_chemistry_toolkit._reaction_audit import _ledger, _relationships, _sites
+
+
+def test_explicit_ions_keep_identity_and_template():
+    assert _ionic_profile("[Na+].[O-]CC") == "NaOEt"
+    assert _ionic_profile("[K+].[O-]C(C)(C)C") == "KOtBu"
+    for invalid in ("[Li+].[OH-]", "[K+].[Na+].[O-]C", "[13CH3][O-]", "CCO", "[O-]C solvent"):
+        assert _ionic_profile(invalid) is None
+    result = kit.predict_reaction("CCBr", "[K+].[O-]C")
+    assert result["favored"] == ("CCOC",)
+    assert any("counterion" in note for note in result["notes"])
+    assert kit.solve_synthesis_puzzle(["CCBr", "CCOC"], ["C[O-]"])["status"] == "one match"
+
+
+def test_local_sites_and_charge_isotope_ledger():
+    sites = " ".join(_sites(Chem.MolFromSmiles("CC(C)(C)Br")))
+    assert "tertiary crowding" in sites and "beta H" in sites
+    parse = Chem.MolFromSmiles
+    assert _ledger([parse("CCBr"), parse("[OH-]")], [parse("CCO"), parse("[Br-]")]) == {}
+    assert _ledger([parse("CCBr"), parse("[OH-]")], [parse("CCO")]) == {"charge": 1, "Br": -1}
+    assert _ledger([parse("[2H]O")], [parse("O")]) == {"2H": -1, "H": 1}
+
+
+@pytest.mark.parametrize("reagent", ["NaOH", "NaCN", "NaOMe", "NaSH", "NaOAc", "NaSMe"])
+def test_displacement_independently_checks_inversion(reagent):
+    report = kit.predict_reaction("C[C@H](Br)CC", reagent)
+    row = report["candidates"].query("mechanism == 'SN2'").iloc[0]
+    assert "backside inversion confirmed" in row.verification
+    assert "net atom and charge changes match" in row.verification
+
+
+def test_wrong_parity_is_excluded_even_with_correct_formula():
+    mol = Chem.MolFromSmiles("C[C@H](Br)CC")
+    row = {"template": "halide to alcohol", "mechanism": "SN2", "sites": {1: (0, 1)},
+               "products": ("C[C@@H](O)CC",), "_origins": [[(0, 0), (0, 1), None, (0, 3), (0, 4)]]}
+    assert _review(mol, [deepcopy(row)], "")[0]
+    row["products"] = ("C[C@H](O)CC",)
+    accepted, rejected = _review(mol, [row], "")
+    assert not accepted and "inversion" in rejected[0]["reason"]
+
+
+def test_relationships_preserve_unknown_stereo_isotopes_and_ez():
+    structures = ["C[C@H](O)[C@H](O)C", "C[C@H](O)[C@@H](O)C", "C[C@@H](O)[C@H](O)C",
+                  "CC(O)C(O)C", "C/C=C/C", "C/C=C\\C", "[13CH3]/C=C/C"]
+    notes = list(_relationships(list(map(Chem.MolFromSmiles, structures))))
+    assert any("meso" in n for n in notes)
+    assert any("2 and 3: enantiomers" in n for n in notes)
+    assert any("5 and 6: diastereomers" in n for n in notes)
+    assert all("4" not in n and "7" not in n for n in notes)
+
+
+def test_explicit_excess_scope_and_stereo():
+    def products(smiles, reagent):
+        result = kit.predict_reaction(smiles, reagent + " (excess)", enumerate_faces=True)
+        assert all("net atom and charge changes match" in r.verification
+                   for r in result["candidates"].itertuples())
+        return set(result["candidates"].products)
+
+    assert products("C=CCC=C", "H2/Pd-C") == {("CCCCC",)}
+    assert not products("C=C=C", "H2/Pd-C")
+    # Mild excess reduces the aldehyde while retaining the ordinary ester.
+    assert products("CC(=O)OCC=O", "NaBH4") == {("CC(=O)OCCO",)}
+    assert not products("CC(=O)OC", "NaBH4")
+    assert products("CC(O)CCCO", "PCC") == {("CC(=O)CCC=O",)}
+    assert len(products("CC(=O)CC(C)=O", "NaBH4")) == 3  # meso and an enantiomer pair
+    e = products("C=CC/C(C)=C(/CC)C", "H2/Pd-C")
+    z = products("C=CC/C(C)=C(\\CC)C", "H2/Pd-C")
+    assert len(e) == len(z) == 2 and e.isdisjoint(z)
+
+
+@pytest.mark.parametrize("s,key,solvent,steps", [
+    ("C[C@H](Br)CC", "NaOPr", "DMF", [1, 1, 1]),
+    ("OCCCCBr", "NaNH2", "", [2]),
+    ("CC1C(Br)CCCC1", "NaCl", "MeOH", [2, 2, 3, 4]),
+])
+def test_balanced_replay_for_new_paths(s, key, solvent, steps):
+    report = kit.generate_mechanism(s, key, solvent, show=False)
+    frames = report["steps"]
+    assert sorted(frames.groupby("path").size()) == steps
+    assert frames.verified.all()
+    for path, rows in frames.groupby("path"):
+        actual = Chem.MolToSmiles(Chem.MolFromSmiles(rows.after.iloc[-1])).split(".")
+        assert set(report["candidates"].iloc[path-1].products) <= set(actual)
+
+
+def test_epoxide_bridge_and_exact_studio_transfer():
+    from organic_chemistry_toolkit._scheme_graph import _from_route, _solve
+
+    def plan(stock, target, **options):
+        return kit.plan_retrosynthesis(target, [stock], stock_only=True, max_steps=2, max_nodes=100,
+                                       show=False, forward_depth=2, **options)
+
+    result = plan("OCCBr", "COCCO")
+    route = result["steps"].query("route == 1")
+    assert route.reaction.tolist() == ["halohydrin closure", "terminal epoxide methoxide opening"]
+    assert _solve(_from_route(route.to_dict("records")))["answers"][0][0][-1] == "COCCO"
+    assert not plan("OCCBr", "COCCO", exclude=["halohydrin closure"])["found"]
+    assert plan("C[C@H]1CO1", "COC[C@H](C)O")["found"]
+    assert not plan("C[C@H]1CO1", "COC[C@@H](C)O")["found"]
+    restricted = plan("CC(Br)CC", "CC=CC", reagents=["NaOEt"])
+    board = _from_route(restricted["steps"].query("route == 1").to_dict("records"))
+    assert board["arrows"][0][3:] == ["NaOEt", "", "80"]
+    assert _solve(board)["answers"][0][1][0].rank == "favored"

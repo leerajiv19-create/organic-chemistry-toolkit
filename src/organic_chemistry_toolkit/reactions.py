@@ -6,7 +6,7 @@ from rdkit.Chem import Draw
 from scipy.interpolate import PchipInterpolator
 from IPython.display import display
 import numpy as np
-import matplotlib.pyplot as plt
+from ._plots import _show, _subplots
 from rdkit.Chem import rdChemReactions
 from .core import _mol_label, _safe_gasteiger, molecule
 
@@ -23,15 +23,15 @@ def reaction_profile(energies, labels=None):
     curve = PchipInterpolator(x, energies)
     xx = np.linspace(0, len(energies) - 1, 500)
 
-    plt.figure(figsize=(9, 5))
-    plt.plot(xx, curve(xx))
-    plt.scatter(x, energies)
+    fig, ax = _subplots(figsize=(9, 5))
+    ax.plot(xx, curve(xx))
+    ax.scatter(x, energies)
 
     if labels is None:
         labels = [f"State {i + 1}" for i in range(len(energies))]
 
     for i, energy in enumerate(energies):
-        plt.annotate(
+        ax.annotate(
             labels[i],
             (x[i], energy),
             xytext=(0, 12),
@@ -39,11 +39,9 @@ def reaction_profile(energies, labels=None):
             ha="center",
         )
 
-    plt.xlabel("Reaction coordinate")
-    plt.ylabel("Relative energy (kJ/mol)")
-    plt.xticks([])
-    plt.margins(y=0.2)
-    plt.show()
+    ax.set(xlabel="Reaction coordinate", ylabel="Relative energy (kJ/mol)", xticks=[])
+    ax.margins(y=0.2)
+    _show(fig)
 
     print("Overall energy change:", energies[-1] - energies[0], "kJ/mol")
 
@@ -264,6 +262,18 @@ _RETRO_TEMPLATES = [
         "C-C disconnection",
     ),
     (
+        "Open a cyclic aldol at its alpha–beta bond",
+        "[CX4;r5,r6:1]([C:2]=[O:3])@[CX4:4][OH:5]>>([C:1][C:2]=[O:3].[C:4]=[O:5])",
+        "intramolecular aldol addition",
+        "C-C disconnection",
+    ),
+    (
+        "Open a conjugated ring and restore the second carbonyl",
+        "[C;r5,r6:1]([C:2]=[O:3])=&@[C:4]>>([C:1][C:2]=[O:3].[C:4]=O)",
+        "intramolecular aldol condensation",
+        "C-C disconnection",
+    ),
+    (
         "Beta-hydroxy carbonyl from aldol addition",
         "[CX4;!H0:1]([C:2]=[O:3])[CX4;H1:4][OH:5]>>[C:1][C:2]=[O:3].[CH:4]=[O:5]",
         "aldol addition",
@@ -294,6 +304,12 @@ _RETRO_TEMPLATES = [
         "C-C disconnection",
     ),
     # Ethers & amines
+    (
+        "Beta-amino ketone from enone and amine",
+        "[#6:5][C:3](=[O:4])[CX4;!H0:2][CX4:1]!@[NX3;+0;H0,H1:6]>>[#6:5][C:3](=[O:4])[C:2]=[C:1].[N:6]",
+        "aza-Michael addition",
+        "C-N disconnection",
+    ),
     (
         "Ether from Williamson synthesis",
         "[CX4:1][O:2][CX4;H2,H3:3]>>[C:1][OH:2].[C:3]Br",
