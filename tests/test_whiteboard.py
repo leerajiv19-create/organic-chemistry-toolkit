@@ -7,6 +7,7 @@ import json
 import ipywidgets as w
 from IPython.utils.capture import capture_output
 import pytest
+from rdkit import Chem
 
 import organic_chemistry_toolkit as kit
 from organic_chemistry_toolkit._scheme_graph import (
@@ -147,7 +148,8 @@ def test_lecture_projects(studio):
             {"CC=O"}, {"C#CCC"}, {"CCCC"}, {"CC[C@@H](C)N=[N+]=[N-]"}, {"C/C=C/C"},
             {"CC(C)Br", "CCCBr"}, {"C/C=C\\CC"}, {"O=C1OC(=O)[C@@H]2CC=CC[C@H]12"},
             {"CC=CCBr", "C=CC(C)Br"}, {"CCOC(C)C", "C=CC"}, {"CCC(C)=O", "CC(C)C=O"},
-            {"C(=C\\c1ccccc1)/CC1CCCCC1"},
+            # RDKit releases can reverse both direction markers for the same E alkene.
+            {Chem.CanonSmiles("c1ccccc1/C=C/CC1CCCCC1")},
         ],
         "CHMB42": [
             {"O=[N+]([O-])c1ccccc1"},
