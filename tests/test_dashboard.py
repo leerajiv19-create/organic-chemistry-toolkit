@@ -4,6 +4,15 @@ import nbformat
 from nbclient import NotebookClient
 
 
+class _DashboardClient(NotebookClient):
+    def remove_output_hook(self, msg_id, hook):
+        # An idle Output widget can re-send msg_id="" during state sync.
+        # nbclient only registers nonempty IDs, but pops even on idle → idle.
+        if msg_id == "" and not self.output_hook_stack.get(msg_id):
+            return
+        return super().remove_output_hook(msg_id, hook)
+
+
 def test_starter_and_dashboard(tmp_path):
     starter = Path(__file__).parents[1] / "examples" / "Toolkit_Starter.ipynb"
     book = nbformat.read(starter, as_version=4)
@@ -353,4 +362,4 @@ diagram, = set(Path().glob("toolkit-*.html")) - previous
 html = diagram.read_text("utf8")
 assert "Hückel diagram" in html and html.count("data:image/png;base64,iVBOR") == 1
 """))
-    NotebookClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))
+    _DashboardClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))
