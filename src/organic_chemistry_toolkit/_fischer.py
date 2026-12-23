@@ -13,7 +13,7 @@ _CW = Chem.ChiralType.CHI_TETRAHEDRAL_CW
 _CCW = Chem.ChiralType.CHI_TETRAHEDRAL_CCW
 _GROUPS = {
     "*C": "CH3", "*CC": "CH2CH3", "*CO": "CH2OH", "*CS": "CH2SH", "*C=O": "CHO",
-    "*C(=O)O": "COOH", "*C(=O)[O-]": "COO−", "*C#N": "CN",
+    "*C(=O)O": "COOH", "*C(=O)CO": "C(=O)CH₂OH", "*C(=O)[O-]": "COO−", "*C#N": "CN",
     "*O": "OH", "*[O-]": "O−", "*OC": "OCH3", "*N": "NH2",
     "*[NH3+]": "NH3+", "*S": "SH", "*c1ccccc1": "Ph",
     "*F": "F", "*Cl": "Cl", "*Br": "Br", "*I": "I",
@@ -119,6 +119,14 @@ def _row(atom, top, bottom, labels, potential):
                 left_atom=left, right_atom=right)
 
 
+def _chain_rows(mol, path, potential):
+    """Resolve local parity along an ordered chain without relying on CIP labels."""
+    labels = _labels(mol, set(path[1:-1]))
+    rows = [_row(mol.GetAtomWithIdx(i), a, b, labels, potential)
+            for a, i, b in zip(path, path[1:], path[2:])]
+    return labels, rows
+
+
 def _draw(mol, report, numbering):
     rows = report["rows"]
     path = report["backbone"]
@@ -195,9 +203,7 @@ def _project(name, numbering, backbone):
                 reason = "No open chain with a non-ring tetrahedral interior and two heavy-atom ends."
     report = dict(backbone=path or [], rows=[], reason=reason)
     if not reason:
-        labels = _labels(mol, set(path[1:-1]))
-        rows = [_row(mol.GetAtomWithIdx(i), a, b, labels, potential)
-                for a, i, b in zip(path, path[1:], path[2:])]
+        labels, rows = _chain_rows(mol, path, potential)
         report.update(top=labels[path[0]], bottom=labels[path[-1]], rows=rows,
                       outside_centers=sorted(potential.difference(path[1:-1])),
                       indexed_groups=any("[" in label for label in labels.values()))

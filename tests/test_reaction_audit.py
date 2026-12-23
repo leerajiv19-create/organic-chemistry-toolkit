@@ -81,12 +81,18 @@ def test_explicit_excess_scope_and_stereo():
 @pytest.mark.parametrize("s,key,solvent,steps", [
     ("C[C@H](Br)CC", "NaOPr", "DMF", [1, 1, 1]),
     ("OCCCCBr", "NaNH2", "", [2]),
-    ("CC1C(Br)CCCC1", "NaCl", "MeOH", [2, 2, 3, 4]),
+    ("CC1C(Br)CCCC1", "NaCl", "MeOH", [2, 2, 2, 3, 3, 4]),
 ])
 def test_balanced_replay_for_new_paths(s, key, solvent, steps):
     report = kit.generate_mechanism(s, key, solvent, show=False)
     frames = report["steps"]
     assert sorted(frames.groupby("path").size()) == steps
+    if key == "NaCl":
+        # Two E1 sites and both chloride and solvent capture before and after migration.
+        assert set(report["candidates"].products) == {
+            ("CC1=CCCCC1",), ("CC1C=CCCC1",), ("CC1CCCCC1Cl",),
+            ("CC1(Cl)CCCCC1",), ("COC1CCCCC1C",), ("COC1(C)CCCCC1",),
+        }
     assert frames.verified.all()
     for path, rows in frames.groupby("path"):
         actual = Chem.MolToSmiles(Chem.MolFromSmiles(rows.after.iloc[-1])).split(".")

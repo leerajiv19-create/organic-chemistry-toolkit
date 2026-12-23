@@ -20,7 +20,9 @@ _inverses = {
         ("Wittig methylenation", "[C:1]=[CH2]>>[C:1]=O", "C=C(C)C"),
         ("Wittig ethylidenation", "[C:1]=[CH][CH3]>>[C:1]=O", "CC=CC"),
         ("Wittig isopropylidenation", "[C:1]=C([CH3])[CH3]>>[C:1]=O", "CC=C(C)C"),
-        ("conjugate methyl addition", "[CH3][CX4:1][CX4;!H0:2][C:3](=[O:4])[#6:5]>>[C:1]=[C:2][C:3](=[O:4])[#6:5]", "CCCC(C)=O"),
+        # Remove the alpha H explicitly even when it is written as [C@H].
+        ("conjugate methyl addition", "[CH3][CX4:1][CH2;X4:2][C:3](=[O:4])[#6:5]>>[C:1]=[CH:2][C:3](=[O:4])[#6:5]", "CCCC(C)=O"),
+        ("conjugate methyl addition", "[CH3][CX4:1][CH;X4:2][C:3](=[O:4])[#6:5]>>[C:1]=[CH0:2][C:3](=[O:4])[#6:5]", "CCC(C)C(C)=O"),
         ("alkene cyclopropanation", "[C:1]1[C:2][CH2]1>>[C:1]=[C:2]", "CC1CC1"),
         ("photochemical 2+2", "[C:1]1[C:2][C:3][C:4]1>>[C:1]=[C:2].[C:3]=[C:4]", "CC1CCC1"),
     ],
@@ -38,14 +40,14 @@ _inverses = {
         ("acid chloride aminolysis", "[#6:1][C:2](=[O:3])!@[NX3;H0,H1;+0:4]>>[#6:1][C:2](=[O:3])Cl.[N:4]", "CC(=O)NCC"),
         ("carboxylic acid to amide", "[#6:1][C:2](=[O:3])[NH2]>>[#6:1][C:2](=[O:3])O", "CCC(N)=O"),
         ("anhydride condensation", "[#6:1][C:2](=[O:3])!@[O:4][C:5](=[O:6])[#6:7]>>[#6:1][C:2](=[O:3])O.[OH:4][C:5](=[O:6])[#6:7]", "CC(=O)OC(C)=O"),
-        ("nitrile partial hydrolysis", "[#6:1][C:2](=O)[NH2]>>[#6:1][C:2]#N", "CCC(N)=O"),
+        ("nitrile partial hydrolysis", "[#6:1][C:2](=O)[NH2:3]>>[#6:1][C:2]#[NH0:3]", "CCC(N)=O"),
         ("amide dehydration", "[#6:1][C:2]#[N:3]>>[#6:1][C:2](=O)[NH2:3]", "CCC#N"),
         ("delta lactonization", "[O:1]1[CX4:2][CX4:3][CX4:4][CX4:5][C:6]1=[O:7]>>[OH:1][C:2][C:3][C:4][C:5][C:6](=[O:7])O", "O=C1OCCCC1"),
         ("cyanohydrin hydrolysis", "[CX4:1]([OH:2])[C:3](=O)[OH]>>[C:1]([OH:2])[C:3]#N", "CC(O)C(=O)O"),
     ],
     "Reduction": [
         ("carboxylic acid reduction", "[#6:1][CH2:2][OH]>>[#6:1][C:2](=O)O", "CCCO"),
-        ("DIBAL-H nitrile reduction", "[#6:1][CH:2]=O>>[#6:1][C:2]#N", "CCC=O"),
+        ("DIBAL-H nitrile reduction", "[#6:1][CH:2]=O>>[#6:1][CH0:2]#N", "CCC=O"),
         ("Rosenmund reduction", "[#6:1][CH:2]=[O:3]>>[#6:1][C:2](=[O:3])Cl", "CCC=O"),
         ("Clemmensen reduction", "[c:1][CH2:2][#6:3]>>[c:1][C:2](=O)[#6:3]", "CCCc1ccccc1"),
         ("Wolff-Kishner reduction", "[c:1][CH2:2][#6:3]>>[c:1][C:2](=O)[#6:3]", "CCCc1ccccc1"),
@@ -72,6 +74,12 @@ _inverses = {
         ("double dehydrohalogenation", "[C:1]#[C:2]>>[C:1](Br)[C:2]Br", "CC#CC"),
     ],
     "FGI": [
+        # Only an exocyclic methyl or primary C–N bond can be formed by
+        # this substitution. Restore H explicitly for isotope-labelled N.
+        ("amine alkylation", "[NX3;H1;+0;!$(N[C,S,P]=[O,S]):1]-!@[CX4;H2,H3;+0:2]>>[NH2:1].[C:2]Br", "CCNC"),
+        ("amine alkylation", "[NX3;H0;+0;!$(N[C,S,P]=[O,S]):1]-!@[CX4;H2,H3;+0:2]>>[NH:1].[C:2]Br", "CCN1CCCC1"),
+        ("reductive amination", "[CH3:1]-[NH;D2;+0:3]-[CX4:4]>>[CH2:1]=O.[NH2:3][C:4]", "CCNC"),
+        ("aryl methyl ether cleavage", "[c:1][OH;D1;+0:2]>>[c:1][OH0:2]C", "Oc1ccccc1"),
         ("beta methoxy elimination", "[C:4](=[O:5])[C:1]=[C:2]>>[C:4](=[O:5])[C:1][C:2]OC", "C=CC(C)=O"),
         ("halide to azide", "[C@;X4;H2,H3:1]N=[N+]=[N-]>>[C@@:1]Br", "CCN=[N+]=[N-]"),
         ("halide to thiol", "[CX4;H2,H3:1][SH]>>[C:1]Br", "CCS"),

@@ -1,4 +1,4 @@
-"""Linear projection and reports for the shared Studio project."""
+"""Reaction reviews and PDF reports for Synthesis Studio."""
 
 from io import BytesIO
 from textwrap import wrap
@@ -7,87 +7,8 @@ from rdkit import Chem
 from rdkit.Chem import Draw
 
 from ._route_view import _guidance
-from ._scheme_graph import _validate
-from ._dashboard_fields import _fields
 from .puzzles import _predict, _profiles, reaction_registry
 from .route_planner import _cautions
-
-
-def _linear(w, project, picture, edit, draw):
-    """Render every edge once. Repeated nodes share the very same field."""
-    edges = project["arrows"]
-    molecules = project["nodes"]
-    operations = sorted(set(_profiles) | set(reaction_registry), key=str.casefold)
-    cards = {}
-    rows = []
-    current = []
-    last = None
-    referenced = set()
-
-    def field(label, value, update, *, options=None, placeholder=""):
-        cls = w.Text if options is None else w.Combobox
-        args = {} if options is None else dict(options=options, ensure_option=False)
-        item = cls(description=label, value=value, continuous_update=False, placeholder=placeholder,
-                   style={"description_width": "initial"}, layout=w.Layout(width="205px"), **args)
-        item.observe(lambda change: update(change.new.strip()), "value")
-        return item
-
-    def card(j):
-        if j not in cards:
-            preview = w.HTML()
-            def change(s):
-                edit("node", j, s)
-                preview.value = picture(s)
-            s = molecules[j][0]
-            text = field(f"M{j+1}", s, change, placeholder="SMILES or ?")
-            preview.value = picture(s)
-            button = w.Button(description=f"Draw M{j+1}", icon="pencil")
-            button.on_click(lambda _: draw(text))
-            cards[j] = w.VBox([preview, text, button], layout=w.Layout(min_width="210px"))
-        return cards[j]
-
-    def operation(i):
-        edge = edges[i]
-        b = edge[1]
-        reagent = field(f"A{i+1}", edge[3], lambda s: edit("op", i, s), options=operations)
-        reagent.tooltip = _fields["Synthesis Studio"]["Operation"]
-        solvent, temp = edge[4:] or ("", "")
-        medium = field("Solvent", solvent, lambda s: edit("solvent", i, s))
-        heat = field("°C", temp, lambda s: edit("temp", i, s))
-        conditions = w.Accordion(children=[w.VBox([medium, heat])], selected_index=0 if solvent or temp else None)
-        conditions.set_title(0, "Conditions")
-        arrow = w.HTML('<div style="color:#00766d;font-size:28px;text-align:center">⟶</div>')
-        if b is not None and (any(e[2] == b for e in edges)
-                              or sum(e[:2].count(b) for e in edges) > 1):
-            partner = [w.HTML(f"<b>+ M{b+1}</b> · linked input")]
-        else:
-            if b is not None:
-                referenced.add(b)
-            text = field(f"Partner {i+1}", molecules[b][0] if b is not None else "",
-                         lambda s: edit("partner", i, s), placeholder="Optional SMILES")
-            text.tooltip = _fields["Synthesis Studio"]["Partner"]
-            button = w.Button(description=f"Draw partner {i+1}")
-            button.on_click(lambda _: draw(text))
-            partner = [text, button]
-        return w.VBox([reagent, arrow, *partner, conditions], layout=w.Layout(width="220px", min_width="220px"))
-
-    def strip(items):
-        return w.HBox(items, layout=w.Layout(width="100%", overflow="auto", align_items="center"))
-
-    for i in _validate(project):
-        a, _, c = edges[i][:3]
-        if last != a:
-            if current:
-                rows.append(strip(current))
-            current = [card(a)]
-        current.extend([operation(i), card(c)])
-        last = c
-    if current:
-        rows.append(strip(current))
-    other = [card(j) for j in range(len(molecules)) if j not in cards and j not in referenced]
-    if other:
-        rows.append(strip(other))
-    return tuple(rows)
 
 
 def _review(step):
@@ -96,7 +17,7 @@ def _review(step):
     other = list(dict.fromkeys(" + ".join(group) for group, *_ in rows if group != step.products))
     conditions = reaction_registry.get(step.template, {}).get("conditions", "")
     lines = [f"{step.template} · {step.rank}", step.reason]
-    if step.settings:
+    if "solvent" in step.settings:
         solvent, temp = step.settings["solvent"], step.settings["temperature"]
         lines.insert(0, " · ".join(filter(None, [solvent, f"{temp:g} °C" if temp is not None else ""])))
     if conditions and step.reagent not in _profiles and conditions != step.reason:

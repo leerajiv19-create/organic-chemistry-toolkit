@@ -16,6 +16,23 @@ def _controls(widget):
         yield from _controls(child)
 
 
+def test_prediction_solvent_controls():
+    ui = octk.dashboard("Spectroscopy")
+    panel = next(item for item in _controls(ui) if hasattr(item, "run_button")
+                 and any(getattr(c, "description", "") == "Prediction solvent" for c in item.children))
+    fields = {c.description: c for c in _controls(panel) if hasattr(c, "description")}
+    fields["Molecule"].value = "CCO"
+    fields["Prediction solvent"].value = "D2O"
+    if "Load neighbor model" in fields:
+        fields["Load neighbor model"].click()
+        assert fields["Proton model JSON"].value.endswith("shift-model-v2-neighbors.json")
+    panel.run_button.click()
+    assert not fields["Export HTML"].disabled
+    fields["Analysis"].value = "¹³C predicted shifts"
+    assert fields["Prediction solvent"].layout.display == "none"
+    assert fields["Export HTML"].disabled
+
+
 def test_integral_compound_spacing_and_linewidth():
     fig = _plot_spectrum("1H", [(1, 3, "s"), (4, 1, "dd")], frequency=500,
                          couplings=(10, 3), linewidth=2, integrate=True)
@@ -35,7 +52,7 @@ def test_selection_and_comparison():
     fields = {item.description: item for item in widgets if hasattr(item, "description")}
     fields["Compare structures"].click()
     assignments = ui.last_result["assignments"]
-    detail = next(item for item in widgets if "Predicted · range midpoints" in str(getattr(item, "value", "")))
+    detail = next(item for item in widgets if "Predicted · estimated shifts" in str(getattr(item, "value", "")))
     assert detail.value.count("data:image/png") == 2
     atom, signal = fields["Assigned atom"], fields["Assignment"]
     atom.value = 4

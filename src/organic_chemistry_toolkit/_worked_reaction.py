@@ -7,11 +7,12 @@ from .electron_flow import _donors, generate_mechanism
 from ._path_assessment import _product_label
 from .prediction import predict_reaction
 from ._reaction_sites import _site_guide
+from ._stereo_analysis import _chiral_centers
 
 
 def _configurations(smiles):
     mol = Chem.MolFromSmiles(smiles)
-    centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True, useLegacyImplementation=False)
+    centers = _chiral_centers(mol)
     labels = [f"{mol.GetAtomWithIdx(i).GetSymbol()}[{i}] {label if label != '?' else 'unspecified'}"
               for i, label in centers]
     Chem.AssignCIPLabels(mol)
@@ -35,7 +36,8 @@ def _edits(changes):
 def _replay(report, args):
     """Keep availability of arrow replay separate from product ranking."""
     report.update(steps=pd.DataFrame(), mechanism_status="unavailable", mechanism_notes=[])
-    if report["candidates"].empty or report["reagent"] not in _donors:
+    from ._role_flow import _available
+    if report["candidates"].empty or (report["reagent"] not in _donors and not _available(report)):
         return
     try:
         flow = generate_mechanism(**args, show=False)
@@ -68,18 +70,26 @@ def _worked_reaction(data):
     report["worked_steps"] = list(report["steps"].itertuples())
     groups = list(dict.fromkeys(report["candidates"].products))
     favored = list(dict.fromkeys(report["favored_groups"]))
-    major = "request" in data
+    major = data.get("request", "").lower() == "major product"
     if major:
         report["major_answer"] = favored
     report["displayed_groups"] = (favored if major else []) or groups
     conditions = [data["reagent"]]
+    if "printed_reagent" in data:
+        conditions = [data["printed_reagent"], data["request"]]
     if args["solvent"]:
         conditions.append(args["solvent"])
     if args["temperature"] is not None:
         conditions.append(f"{data['temperature']} °C")
     lines = [" + ".join(s for s, _ in drawings) + " with " + ", ".join(conditions),
              f"Prediction: {report['status']}"]
-    if not groups:
+    if report.get("named_substrate"):
+        drawings = [(report["named_substrate"], "Input 1"), (data["substrate"], "Input 2")]
+    elif "partner" not in data and report.get("resolved_partner"):
+        drawings.append((report["resolved_partner"], "Partner from reagent"))
+    if report["status"] == "no reaction":
+        lines.append("No reaction expected under the stated conditions.")
+    elif not groups:
         lines.append("No supported product group matches the inputs.")
     elif favored:
         lines.append("Favored by the model: " + " or ".join(" + ".join(g) for g in favored))
@@ -88,6 +98,8 @@ def _worked_reaction(data):
                          + ". No product ratio predicted.")
         if len(favored) > 1:
             lines.append("No preference is established among these groups.")
+    elif "printed_reagent" in data:
+        lines.append("First intermediate only. Further reaction and workup are not included.")
     else:
         lines.append("Major product unresolved. Candidate inclusion alone does not establish preference.")
     lines.extend(["\nWhy: " + report["reasoning"], *report["notes"]])
@@ -133,7 +145,7 @@ def _worked_reaction(data):
             lines.append(row.selectivity)
         if "net_inputs" in row.changes:
             balance = report["audit"]["independent"][path-1]["net_balance"]
-            lines.append(f"Net reaction balance: {balance}. Added: {row.changes['net_inputs']}. "
+            lines.append(f"Net reaction balance: {balance}. Added: {row.changes['net_inputs'] or 'none'}. "
                          f"Other fragments: {' + '.join(row.changes['coproducts']) or 'none'}. "
                          "Formal atom and charge bookkeeping only.")
         edits = list(_edits(row.changes))
@@ -157,6 +169,7 @@ def _worked_reaction(data):
             label = f"Path {step.path}, step {step.step}"
             lines.extend([f"{label}: {step.action}", f"{step.before} → {step.after}",
                           f"Mapped start: {step.mapped_before}",
+                          f"Mapped end: {step.mapped_after}",
                           f"Arrows ({step.electrons_per_arrow} e⁻ each): {step.arrow_guide}"])
             if report["candidates"].iloc[step.path - 1].products not in report["displayed_groups"]:
                 continue

@@ -81,7 +81,7 @@ def test_five_membered_ring_elimination_is_limited_to_flexible_beta_sites():
 @pytest.mark.parametrize("ring", ["C1CCCC1", "C1CCCCC1"])
 def test_cycloalkyl_donor_requires_activation_and_is_not_stock_carbon(ring):
     target = "c1ccccc1" + ring
-    options = dict(inventory=["c1ccccc1"], stock_only=True, max_steps=1, show=False)
+    options = {"inventory": ["c1ccccc1"], "stock_only": True, "max_steps": 1, "show": False}
     r = octk.plan_retrosynthesis(target, **options)
     reaction = r["steps"].iloc[0].reaction
     assert reaction.startswith("Friedel-Crafts cyclo")
@@ -170,3 +170,15 @@ def test_furan_and_alkyne_cycloadditions():
             Chem.MolToSmiles(Chem.MolFromSmiles(p), isomericSmiles=False) for p, in r["outcomes"]
         } == {canonical(expected)}
     assert not octk.reaction_outcomes("c1ccccc1", "Diels-Alder", "C=C")["outcomes"]
+
+
+def test_allylic_abstraction_is_scoped_to_substitution():
+    for start in ("C=CCCCC", "CCCC=CC"):
+        result = octk.predict_reaction(start, "Br2, light")
+        assert len(result["favored_groups"]) == (1 if start == "C=CCCCC" else 2)
+        assert set(result["minor_groups"]) == set(result["candidates"].products) - set(result["favored_groups"])
+        assert all(row.changes["allylic_abstraction"] == (row.rank == "favored")
+                   for row in result["candidates"].itertuples())
+        assert any("also add across" in note for note in result["notes"])
+    assert not octk.predict_reaction("C=CCCCC", "Br2/hv", solvent="water")["favored_groups"]
+    assert not octk.predict_reaction("C=CCC=CCC", "Br2/hv")["favored_groups"]

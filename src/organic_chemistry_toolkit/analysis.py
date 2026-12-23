@@ -3,7 +3,6 @@ from rdkit import Chem
 from rdkit.Chem import Descriptors
 from rdkit.Chem import Draw
 from numbers import Integral
-from scipy.interpolate import PchipInterpolator
 from math import comb
 from IPython.display import display
 import numpy as np
@@ -683,7 +682,13 @@ def hydrogen_replacement(name, carbon_index):
 
 
 def competing_reactions(Ea1, Ea2, G1, G2, T=298.15):
-    """Compare kinetic vs thermodynamic control for two competing pathways (kJ/mol)."""
+    """Compare ideal parallel initial rates and two-product equilibrium at T (K).
+
+    Supply Arrhenius activation energies Ea and standard reaction Gibbs
+    energies G in kJ/mol. Equal prefactors and common rate-law terms are
+    assumed for the rates; equilibrium requires interconversion and ideal
+    activities. Neither limit estimates isolated yield.
+    """
     from scipy.special import expit
 
     for val, label in [(Ea1, "Ea1"), (Ea2, "Ea2"), (G1, "G1"), (G2, "G2")]:
@@ -696,49 +701,79 @@ def competing_reactions(Ea1, Ea2, G1, G2, T=298.15):
     kinetic = expit((Ea2 - Ea1) / (R * T))
     thermo = expit((G2 - G1) / (R * T))
 
-    x = [0, 1, 2]
-    xx = np.linspace(0, 2, 300)
-
-    fig, ax = _subplots()
-    ax.plot(xx, PchipInterpolator(x, [0, Ea1, G1])(xx), label="Product 1")
-    ax.plot(xx, PchipInterpolator(x, [0, Ea2, G2])(xx), label="Product 2")
-    ax.set(xlabel="Reaction coordinate", ylabel="Free energy (kJ/mol)", xticks=[])
-    ax.legend()
+    # Ea is not a transition-state Gibbs energy. Never join it to ΔG°
+    # on a shared free-energy coordinate.
+    fig, axes = _subplots(1, 2, figsize=(9, 4))
+    for ax, values, label in zip(axes, [(Ea1, Ea2), (G1, G2)],
+                                 ["Arrhenius Ea", "Reaction ΔG°"]):
+        ax.bar(["Path 1", "Path 2"], values, color=["tab:blue", "tab:orange"])
+        ax.axhline(0, color="black", linewidth=0.6)
+        ax.set(ylabel=f"{label} (kJ/mol)")
+    fig.tight_layout()
     _show(fig)
 
-    print("Kinetic product distribution:")
+    print("Initial rate shares (equal prefactors and common rate law):")
     print(f"Product 1: {kinetic * 100:.2f}%")
     print(f"Product 2: {(1 - kinetic) * 100:.2f}%")
 
-    print("\nEquilibrium product distribution:")
+    print("\nEquilibrium product distribution (ideal, interconverting products):")
     print(f"Product 1: {thermo * 100:.2f}%")
     print(f"Product 2: {(1 - thermo) * 100:.2f}%")
+    return {"temperature_k": T, "initial_rate_fractions": (kinetic, 1 - kinetic),
+            "equilibrium_fractions": (thermo, 1 - thermo)}
+
+
+def _acid_percentages(constants, ph):
+    # Adjacent species have ratio 10**(pH - pKa_i). Scale by the most
+    # abundant form before exponentiating, then normalize all forms together.
+    ratios = np.asarray(ph)[..., None] - constants
+    logs = np.cumsum(ratios, axis=-1)
+    logs = np.concatenate((np.zeros_like(logs[..., :1]), logs), axis=-1)
+    weights = 10.0 ** (logs - logs.max(axis=-1, keepdims=True))
+    return 100 * weights / weights.sum(axis=-1, keepdims=True)
 
 
 def acid_base(pKa, pH=None):
-    """Plot Henderson-Hasselbalch protonation speciation vs pH."""
-    if not np.isfinite(pKa):
-        raise ValueError("pKa must be a finite number.")
-    if pH is not None and not np.isfinite(pH):
+    """Plot ideal protonation percentages; return them by form at a supplied pH.
+
+    Enter one pKa, successive macroscopic pKas in increasing order, or
+    "H2SO4" (illustrative aqueous values -3 and 1.99). Forms are ordered
+    from fully protonated to fully deprotonated. This model neglects
+    activity corrections and is not accurate for concentrated acids.
+    """
+    sulfuric = isinstance(pKa, str) and pKa.strip().lower() in {
+        "h2so4", "h₂so₄", "sulfuric acid", "sulphuric acid"}
+    constants = np.atleast_1d([-3., 1.99] if sulfuric else pKa)
+    if (constants.ndim != 1 or not constants.size or constants.dtype.kind not in "iuf"
+            or not np.isfinite(constants).all() or np.any(constants[1:] < constants[:-1])):
+        raise ValueError("Enter a finite pKa, an increasing list of pKa values, or H2SO4.")
+    constants = constants.astype(float)
+    if pH is not None and (np.ndim(pH) or np.asarray(pH).dtype.kind not in "iuf" or not np.isfinite(pH)):
         raise ValueError("pH must be a finite number.")
 
-    x = np.linspace(0, 14, 500)
-    protonated = 100 / (1 + 10 ** (x - pKa))
-    deprotonated = 100 - protonated
-
+    if sulfuric:
+        labels = ["H2SO4", "HSO4-", "SO4^2-"]
+        print("H2SO4: approximate aqueous pKas −3 and 1.99. Ideal model; concentrated solutions can differ.")
+    elif len(constants) == 1:
+        labels = ["Protonated", "Deprotonated"]
+    else:
+        labels = ["Fully protonated"] + [f"Lost {i} H+" for i in range(1, len(constants))] + ["Fully deprotonated"]
+    x = np.linspace(min(0, constants[0] - 2), max(14, constants[-1] + 2), 500)
     fig, ax = _subplots()
-    ax.plot(x, protonated, label="Protonated")
-    ax.plot(x, deprotonated, label="Deprotonated")
-    ax.axvline(pKa, linestyle="--", label="pKa")
+    for label, curve in zip(labels, _acid_percentages(constants, x).T):
+        ax.plot(x, curve, label=label)
+    for i, value in enumerate(constants, 1):
+        ax.axvline(value, color="gray", linestyle="--", label=f"pKa{i} = {value:g}")
     ax.set(xlabel="pH", ylabel="Population (%)")
     ax.legend()
     ax.grid()
     _show(fig)
 
     if pH is not None:
-        prot = 100 / (1 + 10 ** (pH - pKa))
-        print(f"Protonated: {prot:.2f}%")
-        print(f"Deprotonated: {100 - prot:.2f}%")
+        percentages = dict(zip(labels, map(float, _acid_percentages(constants, float(pH)))))
+        for label, percent in percentages.items():
+            print(f"{label}: {percent:.2f}%")
+        return percentages
 
 
 def solvent_energy(name, basis="6-31g"):

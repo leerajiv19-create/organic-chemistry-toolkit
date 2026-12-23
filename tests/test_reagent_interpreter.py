@@ -3,13 +3,36 @@
 import pytest
 from rdkit import Chem
 
-from organic_chemistry_toolkit import predict_reaction
+from organic_chemistry_toolkit import predict_reaction, reaction_outcomes, retrosynthesis
 from organic_chemistry_toolkit._additional_paths import _special
 from organic_chemistry_toolkit._reagent_interpreter import _interpret
 
 
 def _canonical(smiles):
     return Chem.MolToSmiles(Chem.MolFromSmiles(smiles))
+
+
+@pytest.mark.parametrize("start,expected", [
+    ("CCC[C@H](C)[C@@H](O)CC", "CCC[C@H](C)[C@H](Cl)CC"),
+    ("CCC[C@@H](C)[C@H](O)CC", "CCC[C@@H](C)[C@@H](Cl)CC"),
+    ("CC(O)CC", "CC(Cl)CC"),
+    ("C[C@H](O)CC", "C[C@@H](Cl)CC"),
+])
+def test_chloride_named_template_matches_backside_path_and_reverse(start, expected):
+    target = _canonical(expected)
+    for drawing in Chem.MolToRandomSmilesVect(Chem.MolFromSmiles(start), 6, randomSeed=79):
+        groups = reaction_outcomes(drawing, "alcohol to chloride")["outcomes"]
+        assert groups == [(target,)]
+        assert groups == predict_reaction(drawing, "SOCl2/pyridine")["candidates"].products.tolist()
+    cut, = [r for r in retrosynthesis(target, return_details=True)
+            if r["forward_reaction"] == "alcohol to chloride"]
+    assert cut["precursors"] == (_canonical(start),) and cut["forward_status"] == "exact_match"
+
+
+def test_no_tertiary_backside_chlorination():
+    assert not reaction_outcomes("CC[C@](C)(O)CCC", "alcohol to chloride")["outcomes"]
+    assert not any(r["forward_reaction"] == "alcohol to chloride"
+                   for r in retrosynthesis("CC[C@@](C)(Cl)CCC", return_details=True))
 
 
 @pytest.mark.parametrize("label,key,medium", [

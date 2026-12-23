@@ -7,11 +7,12 @@ from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
 
-_ROOTS = "meth eth prop but pent hex hept oct non dec".split()
+_ROOTS = ("meth", "eth", "prop", "but", "pent", "hex", "hept", "oct", "non", "dec", "undec", "dodec")
 _GROUPS = {
     "methyl": "C", "ethyl": "CC", "propyl": "CCC", "isopropyl": "C(C)C",
     "methoxy": "OC", "ethoxy": "OCC", "fluoro": "F", "chloro": "Cl",
     "bromo": "Br", "iodo": "I", "mercapto": "S", "(methylthio)": "SC",
+    "phenyl": "c1ccccc1",
 }
 _BRANCH = re.compile(r"(\d+(?:,\d+)*)-(di|tri|tetra)?(" +
                      "|".join(map(re.escape, _GROUPS)) + r")")
@@ -96,6 +97,37 @@ def _stereo(mol, descriptors, size):
     raise ValueError("Could not verify the requested configuration.")
 
 
+def _branches(text):
+    """Consume complete locant groups; return any unconsumed parent name."""
+    branches = []
+    while match := _BRANCH.match(text):
+        places, count, group = match.groups()
+        positions = places.split(",")
+        if len(positions) != (None, "di", "tri", "tetra").index(count)+1:
+            raise ValueError(_ERROR)
+        branches.extend((int(i)-1, group) for i in positions)
+        text = text[match.end():].removeprefix("-")
+    return branches, text
+
+
+def _phenyl(prefix):
+    """Phenyl attached at C1; require explicit, unique substituent positions."""
+    if len(prefix) > 100 or prefix.endswith("-"):
+        return
+    try:
+        branches, rest = _branches(prefix)
+    except ValueError:
+        return
+    if rest or len(dict(branches)) != len(branches) or any(
+            not 1 <= i <= 5 or group not in {"fluoro", "chloro", "bromo", "iodo",
+                                           "methoxy", "ethoxy", "methyl", "ethyl"} for i, group in branches):
+        return
+    ring = ["c1", "c", "c", "c", "c", "c1"]
+    for i, group in branches:
+        ring[i] += "(" + _GROUPS[group] + ")"
+    return "".join(ring)
+
+
 def _from_name(name):
     if not name or len(name) > 150:
         raise ValueError(_ERROR)
@@ -114,19 +146,30 @@ def _from_name(name):
     prefix = re.match(r"^\((\d*[RSEZ](?:,\d*[RSEZ]){0,3})\)-", text)
     descriptors = prefix[1].split(",") if prefix else []
     text = text[prefix.end() if prefix else 0:].lower()
-    branches = []
-    while match := _BRANCH.match(text):
-        places, count, group = match.groups()
-        positions = places.split(",")
-        if len(positions) != (None, "di", "tri", "tetra").index(count)+1:
+    branches, text = _branches(text)
+    carbonyl = None
+    ketone = re.fullmatch(r"(?:([1-9]\d?)-)?(cyclo)?(" + "|".join(_ROOTS) + r")an(?:-([1-9]\d?)-)?one", text)
+    if text.endswith("anal") and text[:-4] in _ROOTS:
+        chain, cyclic, double, alcohol = _parent(text[:-4] + "ane")
+        carbonyl = 0
+    elif ketone:
+        before, ring, root, after = ketone.groups()
+        chain, cyclic, double, alcohol = _parent((ring or "") + root + "ane")
+        if (before and after) or not (before or after or cyclic or len(chain) in (3, 4)):
             raise ValueError(_ERROR)
-        branches.extend((int(i)-1, group) for i in positions)
-        text = text[match.end():].removeprefix("-")
-    chain, cyclic, double, alcohol = _parent(text)
+        carbonyl = int(before or after or (1 if cyclic else 2)) - 1
+        if (cyclic and carbonyl != 0) or (not cyclic and not 0 < carbonyl < len(chain)-1):
+            raise ValueError(_ERROR)
+    else:
+        chain, cyclic, double, alcohol = _parent(text)
     size = len(chain)
     graph = Chem.RWMol(Chem.MolFromSmiles(chain))
     if cyclic:
         graph.AddBond(size-1, 0, Chem.BondType.SINGLE)
+    if carbonyl is not None:
+        if any(i == carbonyl for i, _ in branches):
+            raise ValueError(_ERROR)
+        graph.AddBond(carbonyl, graph.AddAtom(Chem.Atom(8)), Chem.BondType.DOUBLE)
     for i in double:
         graph.GetBondBetweenAtoms(i, i+1).SetBondType(Chem.BondType.DOUBLE)
     for i, group in branches + [(i, "OH") for i in alcohol]:
@@ -145,6 +188,8 @@ def _from_name(name):
                               else f"a {size}-carbon " + ("ring" if cyclic else "chain")) +
              ". Positions below are name locants, not SMILES atom indices."]
     lines.extend(f"Place C=C between positions {i+1} and {i+2}." for i in double)
+    if carbonyl is not None:
+        lines.append(f"Place C=O at position {carbonyl+1}.")
     lines.extend(f"Attach {group} at position {i+1}." for i, group in branches + [(i, "OH") for i in alcohol])
     for loc, label in assigned.items():
         rule = ("orient the lowest priority away; priorities 1→2→3 run " +

@@ -4,6 +4,21 @@ from rdkit import Chem
 from organic_chemistry_toolkit import generate_mechanism, predict_reaction
 
 
+@pytest.mark.parametrize("start,alkyne,alkene,formula", [
+    ("BrCCC", "C#CCCC", "C=CC", "C3H6"), ("CCCCCI", "C#CCCCCC", "C=CCCC", "C5H10"),
+])
+def test_default_acetylide_assumes_dry_unheated_conditions(start, alkyne, alkene, formula):
+    report = predict_reaction(start, "NaCCH")
+    assert report["favored"] == (alkyne,)
+    assert report["minor_groups"] == [(alkene,)]
+    assert any("assume a dry" in text for text in report["notes"])
+    assert not predict_reaction(start, "NaCCH", temperature=70)["favored_groups"]
+    assert not predict_reaction("CC(C)CBr", "NaCCH")["favored_groups"]
+    filtered = predict_reaction(start, "NaCCH", product_formula=formula)
+    assert filtered["candidates"].products.tolist() == [(alkene,)]
+    assert not filtered["favored_groups"] and not filtered["minor_groups"]
+
+
 def test_alkylation_competition_and_history_isolation():
     dry = predict_reaction("CCCCBr", "NaCCH", "dry THF")
     assert dry["favored_groups"] == [("C#CCCCC",)]

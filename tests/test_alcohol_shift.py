@@ -116,10 +116,25 @@ def test_reject_other_alcohol_classes_and_ambiguous_or_activated_donors(start):
     assert shift._predict(Chem.MolFromSmiles(start), "HCl", "", None, []) is None
 
 
-def test_only_hcl_without_competing_alcohol_solvent():
+def test_hbr_keeps_the_actual_halide_in_capture_and_elimination():
     m = Chem.MolFromSmiles(_CALGARY)
-    assert shift._predict(m, "HBr", "", None, []) is None
-    assert shift._predict(m, "HCl", "meoh", None, []) is None
+    result = predict_reaction(_CALGARY, "HBr")
+    assert ("CCCC(C)(Br)CCC",) in result["candidates"].products.tolist()
+    assert not result["favored_groups"]
+    for row in result["candidates"].itertuples():
+        assert shift._endpoint(row, m, "HCl")[0] is None
+        assert shift._endpoint(row, m, "HBr")[0] is not None
+        expected = ["O"] if row.mechanism.startswith("SN1") else ["[OH3+]", "[Br-]"]
+        assert row.changes["coproducts"] == expected
+        assert all(_electron_check(before, moves, after) == "pass"
+                   for _, before, moves, after in shift._path(m, "HBr", row))
+
+
+@pytest.mark.parametrize("key", ["HCl", "HBr"])
+def test_hydrogen_halides_without_competing_alcohol_solvent(key):
+    m = Chem.MolFromSmiles(_CALGARY)
+    assert shift._predict(m, "HI", "", None, []) is None
+    assert shift._predict(m, key, "meoh", None, []) is None
     notes = []
-    assert shift._predict(m, "HCl", "water", 70, notes)
+    assert shift._predict(m, key, "water", 70, notes)
     assert any("Water" in n for n in notes) and any("Heating" in n for n in notes)

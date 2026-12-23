@@ -397,7 +397,7 @@ class _Shell:
                        heading("Recently opened"), links("history", "Your recent tools will appear here.")])
 
 
-def _preview(smiles, width=230):
+def _preview(smiles, width=230, *, drawing=None):
     from rdkit import Chem
     from rdkit.Chem import Draw
     from .naming import structure_name
@@ -406,7 +406,7 @@ def _preview(smiles, width=230):
         info = structure_name(smiles, online=False)
     except ValueError:
         return "Enter a complete SMILES structure."
-    image = Draw.MolsToGridImage([Chem.MolFromSmiles(info["smiles"])], molsPerRow=1,
+    image = Draw.MolsToGridImage([drawing if drawing is not None else Chem.MolFromSmiles(info["smiles"])], molsPerRow=1,
                                  subImgSize=(width, 125), useSVG=True)
     svg = getattr(image, "data", image)
     return (svg[svg.index("<svg"):] + "<br><b>" + escape(info["name"] or info["smiles"]) +

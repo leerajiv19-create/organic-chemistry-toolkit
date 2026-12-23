@@ -10,7 +10,11 @@ from rdkit.Chem import AllChem, rdMolTransforms
 
 from ._plots import _inline_plots, _show, _subplots
 from ._stereo_analysis import _accessibility, _faces, _meso_report
-from .carbohydrates import fischer_projection, sugar_configuration, sugar_library
+from .carbohydrates import (
+    _KETOSES, _LINKS, _draw_chain, _draw_haworth, _faces as _sugar_faces, _length, _linked_projection,
+    _ring_forms,
+    _monosaccharide_names, fischer_projection, sugar_configuration,
+)
 from .core import _embed_3d, _validate_dihedral_atoms
 from .stereochemistry import chair_analysis, conformer_population
 from .visualization import _newman_substituent_label
@@ -90,14 +94,10 @@ def _newman(mol, path, angle):
             "is clockwise. Labels identify attached atoms by index. Fixed torsion, not a relaxed minimum.")
 
 
-def _sugar_sites(name, anomer, chair):
-    _, series, config = sugar_configuration(name)
-    if len(config) != 4 or anomer not in ("alpha", "beta") or chair not in ("4C1", "1C4"):
+def _sugar_sites(series, config, anomer, chair):
+    if len(config) != 4 or chair not in ("4C1", "1C4"):
         raise ValueError("Choose an aldohexose, alpha or beta, and a pyranose chair.")
-    c5 = 1 if series == "D" else -1
-    faces = [c5 if anomer == "beta" else -c5]
-    faces.extend(-1 if side == "R" else 1 for side in config[:3])
-    faces.append(c5)
+    faces = _sugar_faces(series, config, anomer)
     # In 4C1, C4 is raised and C1 is lowered. Axial bonds alternate.
     axial = -1 if chair == "4C1" else 1
     return [(face, face == axial * (-1)**i) for i, face in enumerate(faces)]
@@ -138,20 +138,31 @@ def _ring(ax, sites, chair=None):
 
 
 def _sugar(name, anomer, chair):
-    sites = _sugar_sites(name, anomer, chair)
-    config = sugar_configuration(name)[2]
+    sugar, series, config = sugar_configuration(name)
+    forms = _ring_forms(sugar)
+    if not forms:
+        fischer_projection(name)
+        return ("No five- or six-membered ring can close. " +
+                (f"Fischer OH sides: {config}." if series else "Achiral: no D/L series."))
+    keto = sugar in _KETOSES
+    if keto or _length(sugar) != 6 or chair == "Both rings":
+        fig = Figure(figsize=(3 + 4.5 * len(forms), 4))
+        axes = fig.subplots(1, len(forms) + 1, gridspec_kw={"width_ratios": [3] + [5] * len(forms)})
+        _draw_chain(axes[0], sugar, config, True, size=10)
+        axes[0].set_title("Fischer")
+        for ax, form in zip(axes[1:], forms):
+            _draw_haworth(ax, sugar, series, config, anomer, form, True, size=10)
+        _show(fig)
+        first = 2 if keto else 1
+        face = "up" if _sugar_faces(series, config, anomer, 4)[0] > 0 else "down"
+        closures = " ".join(f"C{first + 3 + i} oxygen closes the {form}." for i, form in enumerate(forms))
+        return (f"Fischer OH sides: {config} (R = right, L = left). Anomeric C{first}: OH {face}. "
+                + closures)
     fig = Figure(figsize=(12, 4))
     chain, haworth, seat = fig.subplots(1, 3, gridspec_kw={"width_ratios": [2, 5, 5], "wspace": .08})
-    chain.set(title="Fischer", xlim=(-1.6, 1.6), ylim=(-.5, 5.5), aspect="equal")
-    chain.axis("off")
-    chain.plot([0, 0], [.25, 4.75], color="black")
-    chain.text(0, 5, "CHO", ha="center", va="center")
-    chain.text(0, 0, "CH₂OH", ha="center", va="center")
-    for y, side in zip(range(4, 0, -1), config):
-        chain.plot([-.7, .7], [y, y], color="black")
-        sign = 1 if side == "R" else -1
-        chain.text(sign, y, "OH", ha="center", va="center")
-        chain.text(-sign, y, "H", ha="center", va="center")
+    _draw_chain(chain, sugar, config, False, size=10)
+    chain.set_title("Fischer")
+    sites = _sugar_sites(series, config, anomer, chair)
     _ring(haworth, sites)
     _ring(seat, sites, chair)
     fig.suptitle(f"{name} → {anomer} pyranose (ring H omitted)")
@@ -196,17 +207,27 @@ def _sample(mol, n, chair, temperature, rms):
 
 def _stereo_studio(w, shared):
     modes = ("Newman rotation", "Fischer orientation", "Haworth and chair", "Chair flip",
-             "Conformation analysis", "Meso recognition", "Newman accessibility", "Carbonyl faces")
+             "Conformation analysis", "Meso recognition", "Newman accessibility", "Carbonyl faces",
+             "Disaccharides")
     mode = w.Dropdown(description="Exercise", options=modes)
     torsion = w.Text(description="a b c d", value="0 1 2 3")
     angle = w.IntSlider(description="Angle (°)", min=-180, max=180, step=5, value=180,
                         continuous_update=False)
     chain = w.Text(description="Backbone", value="3 1 2", placeholder="Blank = automatic")
     reverse = w.Checkbox(description="Rotate Fischer 180°", value=False)
-    sugar = w.Dropdown(description="Aldose", options=[
-        f"{s}-{k}" for s in ("D", "L") for k, v in sugar_library.items() if len(v) == 4])
+    sugar = w.Dropdown(description="Sugar", options=_monosaccharide_names())
     anomer = w.ToggleButtons(description="Anomer", options=["alpha", "beta"])
-    chair = w.ToggleButtons(description="Chair", options=["4C1", "1C4"])
+    chair = w.ToggleButtons(description="View", options=["4C1", "1C4", "Both rings"])
+    pair = w.Dropdown(description="Sugar", options=[(k.capitalize(), k) for k in _LINKS])
+    projection = w.ToggleButtons(description="Projection", options=["Haworth", "Fischer", "After hydrolysis"])
+    reducing = w.ToggleButtons(description="Free C1", options=["alpha", "beta"])
+
+    def configure_pair(_=None):
+        reducing.layout.display = "none" if _LINKS[pair.value].fixed or projection.value != "Haworth" else ""
+
+    configure_pair()
+    pair.observe(configure_pair, "value")
+    projection.observe(configure_pair, "value")
     count = w.BoundedIntText(description="Attempts", value=32, min=2, max=200)
     window = w.BoundedIntText(description="Within (°)", value=15, min=1, max=60)
     carbon = w.BoundedIntText(description="C=O carbon", value=3, min=0, max=9999)
@@ -224,15 +245,30 @@ def _stereo_studio(w, shared):
             control = w.Text(description="SMILES", value=text)
             inputs[i] = (control, shared["structure_picker"](control))
 
+    sugar_hint = w.HTML()
+
+    def configure_sugar(_=None):
+        key = sugar_configuration(sugar.value)[0]
+        forms = _ring_forms(key)
+        seats = key not in _KETOSES and _length(key) == 6
+        chair.layout.display = "" if seats else "none"
+        anomer.layout.display = "" if forms else "none"
+        sugar_hint.value = ("Compare chairs or choose Both rings for furanose and pyranose." if seats else
+                            "Switch the anomer at the former carbonyl carbon." if forms else
+                            "Open-chain Fischer projection only.")
+
+    configure_sugar()
+    sugar.observe(configure_sugar, "value")
+
     def select(_=None):
         i = mode.index
         fields = ((torsion, angle), (chain, reverse), (sugar, anomer, chair),
                   (count,), (count, temp, rms), (), (torsion, angle, count, window),
-                  (carbon, conditions))[i]
+                  (carbon, conditions), (pair, projection, reducing))[i]
         hints = (
             "Zero-based a–b–c–d; look from b to c. Added hydrogens follow the original atoms.",
             "Zero-based top-to-bottom chain. Horizontal bonds point toward you; vertical bonds away.",
-            "Compare anomers or toggle the chair. Blue = up; orange = down.",
+            sugar_hint.value,
             "Sample one isolated saturated six-carbon ring. Use explicit stereo for substituted sites.",
             "Compare optimized structures after heavy-atom RMSD pruning.",
             "Compare a single structure with its mirror. Specify all centers and double bonds.",
@@ -240,8 +276,9 @@ def _stereo_studio(w, shared):
             "conformers within the selected angular tolerance.",
             "Enter the zero-based ketone carbon index. Compare hydride attack then protonation. "
             "Conditions only enable a bias for a supported tert-butyl-anchored chair.",
+            "Fischer opens a free reducing end if present. After hydrolysis shows both separate Fischer projections.",
         )
-        form.children = (w.HTML(hints[i]), *inputs.get(i, ()), *fields)
+        form.children = (sugar_hint if i == 2 else w.HTML(hints[i]), *inputs.get(i, ()), *fields)
         status.value = ""
         output.clear_output()
 
@@ -252,7 +289,7 @@ def _stereo_studio(w, shared):
         output.clear_output()
         with output, _inline_plots():
             try:
-                if i != 2:
+                if i in inputs:
                     mol = _structure(inputs[i][0].value, spatial=i not in (1, 5, 7))
                 if i == 0:
                     message = _newman(mol, _indices(torsion.value), angle.value)
@@ -275,6 +312,21 @@ def _stereo_studio(w, shared):
                     message += " " + _accessibility(mol, path, angle.value, count.value, window.value)
                 elif i == 7:
                     message = _faces(mol, carbon.value, conditions.value)
+                elif i == 8:
+                    link = _LINKS[pair.value]
+                    opened = projection.value == "Fischer"
+                    hydrolyzed = projection.value == "After hydrolysis" or (opened and link.fixed)
+                    message = f"{pair.value.capitalize()} · {link.notation}. "
+                    if hydrolyzed:
+                        fischer_projection(pair.value, hydrolyze=True)
+                        message += "Showing separate sugars after hydrolysis. The glycosidic bond has been cleaved."
+                    else:
+                        _linked_projection(pair.value, anomer=reducing.value, open_chain=opened)
+                        if link.fixed:
+                            message += "Nonreducing: both anomeric carbons are linked."
+                        else:
+                            message += (f"Reducing: glucose C1 is free. The C1–O–C4 linkage stays fixed. "
+                                        f"The linked {link.donor} ring stays closed.")
                 else:
                     message = _sample(mol, count.value, i == 3, temp.value, rms.value)
                 status.value = escape(message)
@@ -292,7 +344,7 @@ def _stereo_studio(w, shared):
     for field in (torsion, chain, count, temp, rms, carbon, conditions, window,
                   *(pair[0] for pair in inputs.values())):
         field.observe(invalidate, "value")
-    for field in (angle, reverse, sugar, anomer, chair):
+    for field in (angle, reverse, sugar, anomer, chair, pair, projection, reducing):
         field.observe(update, "value")
     select()
     return w.VBox([mode, form, run, status, output])

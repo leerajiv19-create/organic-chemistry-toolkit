@@ -226,8 +226,28 @@ print(result["candidates"][["rank", "products", "geometry_options"]])
 - **astar**: prioritize the accumulated route penalty plus one step per
   distinct unsolved molecule. Use skeleton proximity to break ties.
 - **breadth**: expand partial routes in order of steps already used.
+- **hybrid** (experimental): combine guided search with graph-model hints
+  about which product bonds to disconnect. In **Search limits & strategy**
+  choose **hybrid** after loading the exercise. Compare against **guided**
+  with the same inventory and limits. The local model only orders forward
+  matches. `product_bond_edits` records mapped bonds formed or changed,
+  indexed in the actual forward product. No score is applied to unmapped
+  bonds or products with more than 72 atoms.
+- **learned** (experimental): adjust guided order with a small local model.
+  It compares a missing precursor with the most similar stock fingerprint
+  and estimates the distance in synthetic steps. Similarity never supplies
+  a missing reactant. No separate AI installation or network is needed.
+  Load an example before selecting this option; loading resets the order
+  to **guided**.
 
 Expand **Search limits & strategy**.
+Choose **Stop at first exact stock match** for one route without comparing
+alternatives. In Python set `first_match=True`. Supply inventory, keep
+strict stereo on and leave target variants off. The search still checks
+required starting materials, intermediates and exclusions. **Trace all
+target carbon to stock** remains a separate requirement. Turn first match
+off to compare lengths, selectivity or alternative cuts.
+
 **Forward levels** sets the depth of a small forward search using selected
 transformations. Set it to 0 for reverse-only search, 1 for immediate stock
 products, or 2 for another layer. The forward side spends at most a quarter

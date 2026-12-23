@@ -37,7 +37,7 @@ _common = {
     "solvent": "Reaction medium, e.g. water or MeOH. Blank means unspecified. Supported profiles can change predictions with solvent.",
     "temperature": "Reaction temperature in °C. Leave blank if unknown. Only condition-sensitive models use this value.",
     "product_formula": "Known molecular formula of the product, e.g. C8H16O. Leave blank for no formula constraint.",
-    "enumerate_faces": "Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.",
+    "enumerate_faces": "Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.",
     "path_number": "Which predicted pathway to replay, counting from 1. Leave blank to consider all supported paths.",
     "product": "Desired product structure as SMILES. Use its balanced coefficient separately.",
     "products": "List of all product SMILES, including any small by-products.",
@@ -92,7 +92,8 @@ _common = {
     "strict_stereo": "Require exact stereochemistry at each step. Turn off only to review unresolved proposals.",
     "protection": "Allow temporary masking and later restoration of functional groups in supported routes.",
     "stock_only": "Require every structural starting material to be in inventory, rather than proposing missing purchases.",
-    "forward_depth": "Number of forward reaction levels explored from stock before reverse search. Zero disables this expansion.",
+    "first_match": "Stop after the first exact route from stock. Requires strict stereo without target variants. Skips comparing alternatives.",
+    "forward_depth": "Levels explored from stock. Zero disables forward expansion. One can prepare both partners independently before a reverse cut joins them. Total steps counts both preparations.",
     "carbon_stock": "Require all target carbon atoms to be traced to supplied stock, including carbon from coupling partners.",
     "ai_assist": "Use an optional locally configured model to suggest cuts. Suggestions still need a toolkit replay.",
     "allow_target_variants": "Permit extra stereo detail at the final target only, never a contradiction of specified configuration.",
@@ -253,10 +254,12 @@ _common = {
 }
 
 _specific = {
+    ("acid_base", "pKa"): "One pKa, successive pKas such as [2.15, 7.20, 12.35], or H2SO4 for sulfuric acid.",
     ("list_libraries", "name"): "Part of a library name, e.g. coupling. Blank lists all libraries.",
     ("course_reaction", "name"): "First substrate as SMILES. Omit to use the course example.",
     ("course_reaction", "second"): "Other reactant as SMILES for a two-input course example. Use the displayed reactant order.",
     ("fischer_projection", "name"): "Named sugar such as D-Glucose or a molecule with explicit stereochemistry as SMILES.",
+    ("fischer_projection", "hydrolyze"): "For a named disaccharide, show both separate sugars after cleavage. Leave unchecked to open only a free reducing end.",
     ("coupling", "name1"): "First reactant in the template, e.g. CC(=O)O for esterification.",
     ("coupling", "name2"): "Second reactant in the template, e.g. CCO for esterification. Input order matters.",
     ("structure_difference", "second"): "Second structure as SMILES, compared with first. It is not a reaction partner.",
@@ -267,7 +270,7 @@ _specific = {
     ("compare_reactions", "reactions"): "List of template names to try separately on the same starting molecule.",
     ("retrosynthesis_tree", "depth"): "Maximum number of backward disconnections from the target along a branch.",
     ("plan_retrosynthesis", "max_steps"): "Maximum total number of forward operations across all branches together.",
-    ("plan_retrosynthesis", "search"): "Order for exploring routes: guided, astar or breadth. This can affect what is found within a budget.",
+    ("plan_retrosynthesis", "search"): "Search order: guided, astar, breadth, learned (stock distance) or hybrid (product bond changes). Both models run locally.",
     ("plan_retrosynthesis", "reagents"): "List of allowed reagent profile names, e.g. ['NaBH4']. Each step must match one. Empty means unrestricted.",
     ("solve_synthesis_puzzle", "reagents"): "Operation for each arrow in order. Use a reagent profile, exact template name or '?' for a missing step.",
     ("solve_synthesis_puzzle", "structures"): "Ordered SMILES list with one more entry than arrows. Use '?' or 'formula:C2H6O' for an unknown.",
@@ -282,6 +285,8 @@ _specific = {
     ("ring_strain", "reference"): "Cycloalkane used as the strain comparison, e.g. cyclohexane.",
     ("solve_spectra", "formula"): "Molecular formula to generate or filter candidates. Use None for a supplied list of mixed formulas.",
     ("nmr_report", "solvent"): "Name of the NMR solvent to print in the report, e.g. CDCl3.",
+    ("predict_h_nmr", "solvent"): "NMR medium, e.g. CDCl3 or DMSO-d6. D2O and CD3OD flag exchange loss. Blank means unspecified.",
+    ("predict_h_nmr", "shift_model"): "Optional path to a local V2 shift JSON file. Blank uses offline rules.",
     ("nmr_report", "peaks"): "List of dictionaries with ppm, multiplicity and integration. Optional j is in Hz; include assignment or note if known.",
     ("gc_analysis", "peaks"): "Rows of (label, retention time in min, area, baseline width in min, response per unit). Area is divided by response.",
     ("protonation_states", "pKas"): "Optional overrides mapping zero-based atom indices to pKa values, e.g. {2: 4.8}.",
@@ -290,8 +295,11 @@ _specific = {
     ("check_balance", "reactants"): "Reactant SMILES or (SMILES, positive coefficient) pairs for the complete equation.",
     ("check_balance", "products"): "Product SMILES or (SMILES, positive coefficient) pairs, including by-products.",
 }
-for _name in ("sugar_configuration", "compare_anomers", "carbohydrate", "haworth_projection"):
-    _specific[_name, "name"] = "Sugar name including D or L, e.g. D-Glucose. Haworth views require an aldohexose."
+_specific["sugar_configuration", "name"] = "Monosaccharide including D or L, e.g. D-Glucose or D-Fructose."
+for _name in ("carbohydrate", "compare_anomers", "haworth_projection"):
+    _specific[_name, "name"] = "Try D-ribose, D-xylulose, D-glucose, D-fructose, sucrose, lactose, maltose, cellobiose or trehalose."
+    _specific[_name, "ring"] = "auto: pyranose for aldohexoses, furanose for other cyclizable monosaccharides, fixed forms for disaccharides. Choose furanose or pyranose to specify a ring."
+_specific["haworth_projection", "anomer"] = "Alpha or beta at the free anomeric carbon. Sucrose and trehalose have no free end."
 for _key in ("name1", "name2"):
     _specific["compare_sugars", _key] = "Sugar name including D or L, e.g. D-Glucose or D-Mannose."
 for _name in ("compound_data", "physical_properties", "safety_table", "sds"):

@@ -40,7 +40,11 @@ def _positions(mol, kind, model=None, *, solvent=None):
         return pd.DataFrame([(mz, " / ".join(names)) for mz, names in sorted(ions.items())],
                             columns=["position", "environment"])
     frame = (predict_h_nmr if kind == "1H" else predict_c_nmr)(mol)
-    if solvent is not None:
+    if kind == "1H" and solvent is not None and (solvent or model):
+        from .spectroscopy import _condition_protons
+        from ._shift_v2 import _solvent
+        frame = _condition_protons(mol, frame, _solvent(solvent), model, split_pairs=True)
+    elif solvent is not None:
         from ._shift_v2 import _refine_v2
         if not model:
             raise ValueError("Select a local V2 shift model JSON or switch back to Rules / V1.")

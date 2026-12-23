@@ -99,3 +99,14 @@ def test_fused_michael_conserves_both_ketones():
 ])
 def test_wrong_handles_or_missing_hydrogen(start, reaction, partner):
     assert not kit.reaction_outcomes(start, reaction, partner)["outcomes"]
+
+
+@pytest.mark.parametrize("donor,reaction,partner,major", [
+    ("O=C1CC(=O)CC1", "ketone alpha methylation", None, "CC1C(=O)CCC1=O"),
+    ("CC(=O)CC(=O)OCC", "Michael addition", "C=CC(=O)OCC", "CCOC(=O)CCC(C(C)=O)C(=O)OCC"),
+])
+def test_stabilized_enolate_preference_preserves_other_sites(donor, reaction, partner, major):
+    result = kit.reaction_outcomes(donor, reaction, partner, explain=True)
+    assert result["major_outcomes"] == [(major,)] and len(result["outcomes"]) == 2
+    assert all("both carbonyls" in row["why"]["site_explanation"] for row in result["ranked_outcomes"])
+    assert not kit.reaction_outcomes("CCC(=O)C", reaction, partner)["major_outcomes"]

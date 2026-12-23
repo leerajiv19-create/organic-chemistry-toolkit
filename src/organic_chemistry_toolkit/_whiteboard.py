@@ -1,4 +1,4 @@
-"""Synthesis Studio. Linear and Freeform edit the same project and history."""
+"""Synthesis Studio freeform scheme editor and project history."""
 
 from base64 import b64encode
 from copy import deepcopy
@@ -10,7 +10,7 @@ from rdkit import rdBase
 
 from ._scheme_graph import _fill, _gap, _place, _read_project, _remove, _solve, _splice, _validate
 from ._studio_examples import _course_projects, _examples
-from ._studio_view import _linear, _pdf, _review
+from ._studio_view import _pdf, _review
 from ._route_view import _drawing, _replay
 from .puzzles import _profiles, _structure, reaction_registry
 
@@ -130,10 +130,8 @@ def _whiteboard(w, shared, invalidate, run):
                             style={"description_width": "initial"})
     example = w.Dropdown(description="Studio example", options=list(examples),
                          style={"description_width": "initial"}, layout=w.Layout(width="365px"))
-    layout = w.ToggleButtons(description="Layout", options=["Linear", "Freeform"])
-    goal, help_text = w.HTML(), w.HTML()
+    goal = w.HTML()
     board = examples[example.value][1]
-    linear = w.VBox()
     past, future = [], []
     busy = False
     picker = w.VBox()
@@ -144,7 +142,6 @@ def _whiteboard(w, shared, invalidate, run):
                     placeholder="For one unknown starting node, e.g. CCO; CCCO")
     solvent = w.Text(description="Solvent", continuous_update=False)
     temp = w.Text(description="°C", continuous_update=False, layout=w.Layout(width="175px"))
-    position = w.Dropdown(description="Arrow", layout=w.Layout(width="170px"))
     smiles = w.Text(description="Structure", continuous_update=False, placeholder="SMILES, ? or formula:…")
     op = w.Combobox(description="Operation", options=sorted(set(_profiles) | set(reaction_registry)),
                     continuous_update=False, ensure_option=False)
@@ -161,14 +158,11 @@ def _whiteboard(w, shared, invalidate, run):
     def line(*controls):
         return w.HBox(controls, layout=w.Layout(flex_flow="row wrap"))
 
-    def guarded(fn, *, forward=False):
-        def action(*args):
+    def guarded(fn):
+        def action(*_):
             try:
                 info.value = ""
-                if forward:
-                    fn(*args)
-                else:
-                    fn()
+                fn()
             except (ValueError, TypeError, RuntimeError) as exc:
                 info.value = "<b>Check scheme:</b> " + escape(str(exc))
         return action
@@ -185,9 +179,9 @@ def _whiteboard(w, shared, invalidate, run):
                 toggle.click()
             picker.children = ()
 
-    def draw(control=smiles):
+    def draw():
         close()
-        editor = shared["structure_picker"](control)
+        editor = shared["structure_picker"](smiles)
         picker.children = (editor,)
         editor.children[0].click()
 
@@ -205,6 +199,7 @@ def _whiteboard(w, shared, invalidate, run):
         if busy:
             return
         busy = True
+        insert.disabled = delete.disabled = arrow.value in (None, -1)
         if arrow.value is not None and arrow.value >= 0:
             edge = board["arrows"][arrow.value]
             source.value, partner.value, product.value, op.value = edge[:4]
@@ -214,55 +209,6 @@ def _whiteboard(w, shared, invalidate, run):
             solvent.value = temp.value = ""
         busy = False
 
-    def picture(s):
-        image = _image(s) or ("?" if _gap(s) else "Check SMILES")
-        return ('<div style="height:122px;display:grid;place-items:center;border:1px solid #8ca6ad;'
-                'border-radius:10px;font-size:18px">' + image + "</div>")
-
-    def inline(kind, index, value):
-        new = deepcopy(board)
-        rebuild = False
-        if kind == "node":
-            new["nodes"][index][0] = value
-        else:
-            e = new["arrows"][index]
-            if kind == "op":
-                e[3] = value or "?"
-            elif kind == "partner":
-                if e[1] is None and value:
-                    e[1] = len(new["nodes"])
-                    new["nodes"].append([value, *_place(new, e[0], partner=True)])
-                    rebuild = True
-                elif e[1] is not None and not value:
-                    j, e[1] = e[1], None
-                    _remove(new, j)
-                    rebuild = True
-                elif e[1] is not None:
-                    new["nodes"][e[1]][0] = value
-            else:
-                e[4:] = e[4:] or ["", ""]
-                e[4 if kind == "solvent" else 5] = value
-                if not any(e[4:]):
-                    del e[4:]
-        try:
-            commit(new, full=rebuild)
-        except ValueError:
-            refresh(node.value)
-            raise
-
-    def render():
-        close()
-        straight = layout.value == "Linear"
-        linear.layout.display = "" if straight else "none"
-        free.layout.display = "none" if straight else ""
-        linear.children = _linear(w, board, picture, guarded(inline, forward=True), draw) if straight else ()
-        help_text.value = (
-            "Type or draw directly. Add arrow extends the last product. Insert before the selected arrow; "
-            "Delete bypasses its product. Shared molecules keep the same M number."
-            if straight else
-            "Drag or select a node. To connect molecules, choose New or an arrow, edit inputs and "
-            "conditions, then click <b>Set arrow</b>. Use Add arrow to extend the selected node.")
-
     def refresh(selected=0, edge=-1):
         nonlocal busy
         busy = True
@@ -271,17 +217,12 @@ def _whiteboard(w, shared, invalidate, run):
         partner.options = [("None", None), *opts]
         node.value = min(selected, len(opts)-1)
         arrow.options = [("New", -1)] + [(f"A{i+1}", i) for i in range(len(board["arrows"]))]
-        arrow.value = edge if edge < len(board["arrows"]) else -1
-        position.options = arrow.options[1:]
-        if position.options:
-            position.value = max(0, arrow.value)
-        insert.disabled = delete.disabled = not position.options
+        arrow.value = max(0, edge) if board["arrows"] and edge < len(board["arrows"]) else -1
         choices.value = board["choices"]
         starts.value = board.get("starts", "")
         busy = False
         display_node()
         display_edge()
-        render()
 
     def changed():
         undo.disabled, redo.disabled = not past, not future
@@ -302,15 +243,14 @@ def _whiteboard(w, shared, invalidate, run):
         changed()
         if full:
             refresh(node.value if selected is None else selected, edge)
-        elif layout.value == "Freeform":
+        else:
             surface.value = _svg(board, node.value)
 
     def edit(*_):
         if busy:
             return
         new = deepcopy(board)
-        if layout.value == "Freeform":
-            new["nodes"][node.value] = [smiles.value.strip(), x.value, y.value]
+        new["nodes"][node.value] = [smiles.value.strip(), x.value, y.value]
         new["choices"] = choices.value
         new["starts"] = starts.value
         commit(new, full=False)
@@ -323,7 +263,8 @@ def _whiteboard(w, shared, invalidate, run):
             node.value = data["node"]
             new = deepcopy(board)
             new["nodes"][node.value][1:] = [data["x"], data["y"]]
-            commit(new, edge=arrow.value)
+            commit(new, full=False)
+            display_node()
 
     surface = _surface(w, move)
 
@@ -332,21 +273,21 @@ def _whiteboard(w, shared, invalidate, run):
         new["nodes"].append(["?", *_place(new, node.value, partner=True)])
         start = node.value
         commit(new, selected=len(board["nodes"]))
+        arrow.value = -1
         source.value = start
 
     def extend():
         new = deepcopy(board)
-        order = _validate(new)
         start = node.value
-        if layout.value == "Linear" and order:
-            start = new["arrows"][order[-1]][2]
         j = len(new["nodes"])
         new["nodes"].append(["?", *_place(new, start)])
         new["arrows"].append([start, None, j, "?"])
         commit(new, selected=j, edge=len(new["arrows"])-1)
 
     def splice(insert):
-        i = position.value
+        if pending():
+            raise ValueError("Click Set arrow or Discard edit before changing the scheme.")
+        i = arrow.value
         new = _splice(board, i, insert)
         commit(new, edge=min(i, len(new["arrows"])-1))
 
@@ -388,9 +329,9 @@ def _whiteboard(w, shared, invalidate, run):
             commit(stack.pop(), history=False)
 
     def save():
-        if layout.value == "Freeform" and pending():
+        if pending():
             raise ValueError("Click Set arrow or Discard edit before saving.")
-        download.value = _link(json.dumps(dict(board, layout=layout.value)).encode(), "synthesis.json", "application/json",
+        download.value = _link(json.dumps(dict(board, layout="Freeform")).encode(), "synthesis.json", "application/json",
                                "Download project")
 
     def load():
@@ -401,12 +342,11 @@ def _whiteboard(w, shared, invalidate, run):
 
     def open_project(data):
         project = deepcopy(data)
-        view = project.pop("layout", "Freeform")
+        project.pop("layout", None)  # Legacy Linear files use the same node coordinates.
         commit(project, selected=0)
-        layout.value = view
 
     def accept_structure(value):
-        if layout.value == "Freeform" and pending():
+        if pending():
             raise ValueError("Finish the pending Studio arrow before sending a structure.")
         new = deepcopy(board)
         new["nodes"][node.value][0] = value
@@ -437,7 +377,7 @@ def _whiteboard(w, shared, invalidate, run):
                         open_board=open_project))
 
     def calculate():
-        if layout.value == "Freeform" and pending():
+        if pending():
             raise ValueError("Click Set arrow or Discard edit before running.")
         report = _solve(board)
         shared["result_callback"](report)
@@ -508,17 +448,7 @@ def _whiteboard(w, shared, invalidate, run):
                         button("Remove node", remove)),
                    line(arrow, source, partner, product), line(op, solvent, temp),
                    line(button("Set arrow", connect), button("Discard edit", display_edge),
-                        button("Remove arrow", lambda: connect(True)))])
-
-    def switch(change):
-        if change.old == "Freeform" and pending():
-            layout.unobserve(switch, "value")
-            layout.value = change.old
-            layout.observe(switch, "value")
-            info.value = "Click Set arrow or Discard edit before switching layouts."
-            return
-        download.value = ""
-        refresh(node.value, arrow.value)
+                        button("Remove arrow", lambda: connect(True)), insert, delete)])
 
     def describe(*_):
         if not example.value:
@@ -538,7 +468,7 @@ def _whiteboard(w, shared, invalidate, run):
     def load_example():
         project = courses.get(collection.value, examples)[example.value][-1]
         display_edge()
-        open_project(dict(project, layout=project.get("layout", "Linear")))
+        open_project(project)
 
     def run_example():
         load_example()
@@ -546,12 +476,8 @@ def _whiteboard(w, shared, invalidate, run):
 
     def blank():
         new = dict(version=1, nodes=[["?", 20, 25]], arrows=[], choices="")
-        if layout.value == "Linear":
-            new["nodes"].append(["?", 340, 25])
-            new["arrows"].append([0, None, 1, "?"])
         commit(new, selected=0)
 
-    layout.observe(switch, "value")
     collection.observe(choose_collection, "value")
     example.observe(describe, "value")
     describe()
@@ -564,9 +490,10 @@ def _whiteboard(w, shared, invalidate, run):
     panel = w.VBox([
         line(collection, example, button("Load example", load_example), button("Run example", run_example)), goal,
         w.HTML(_help_html("How to fill in Operation, Partner and other Studio fields", glossary.items())),
-        line(layout, button("New scheme", blank), undo, redo, button("Save project", save), upload),
-        download, help_text, line(node, button("Add arrow", extend), position, insert, delete),
-        linear, free, picker, choices, starts, info,
+        line(button("New scheme", blank), undo, redo, button("Save project", save), upload),
+        download, w.HTML("Drag a molecule or select its M number. <b>Add arrow</b> extends that node. "
+                         "Select an arrow to edit its operation, then click <b>Set arrow</b>."),
+        line(node, button("Add arrow", extend)), free, picker, choices, starts, info,
         line(depth, button("Suggest routes to node", suggest)), suggestions])
     panel.calculate = calculate
     panel.load = open_project

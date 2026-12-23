@@ -16,6 +16,12 @@ _SAMPLES = {
                         "1H: 1.25 t 3; 2.05 s 3; 4.12 q 2\n13C: 14, 21, 60, 171\nIR: 1740, 1240",
     "Stock to target": "CC=O.CCBr>>CC(O)CC",
     "Predict products": "Substrate: CC(C)Br\nReagent: NaOEt\nTemperature: 80",
+    "First ester intermediate": "Substrate: CCOC(=O)CC\nReagent: H3O+\nRequest: first step",
+    "First lactone hydride addition": "Substrate: O=C1OCCC1\nReagent: LiAlH4\nRequest: first step",
+    "First enol protonation": "Substrate: CC=CO\nReagent: H+\nRequest: first step",
+    "Compare alcohol capture and migration": "Substrate: C=CC(C)CC\nReagent: methanol, sulfuric acid",
+    "Protect, extend and oxidize": ("Substrate: CC(=O)CCCCBr\nReagent: ethylene glycol/H+ then Mg/THF "
+                                    "then butanal then H3O+ then excess water, catalytic acid then PCC"),
     "Single structure": "C[C@H](O)CC",
     "Missing reagent and intermediate": "Task: synthesis\nStructures: C=CCC; ?; CCCC=O\nReagents: ?; PCC\nChoices: BH3; HBr",
     "Mechanism steps": "Task: mechanism\nSubstrate: CC1=CCCC=C1\nReagent: HCl (kinetic)\nPath: 1",
@@ -71,6 +77,20 @@ def _png_problem(content):
     return _structure(Chem.MolFromSmiles(value, params))
 
 
+def _reaction_inputs(data):
+    """Resolve a copy so inferred partners never get supplied twice."""
+    from ._reaction_audit import _prepare_inputs
+    from .prediction import _profile_key
+
+    fields = {"substrate": Chem.MolFromSmiles(data["substrate"]), "reagent": data["reagent"],
+              "second": Chem.MolFromSmiles(data["partner"]) if "partner" in data else None,
+              "solvent": data.get("solvent", ""),
+              "temperature": float(data["temperature"]) if "temperature" in data else None}
+    _prepare_inputs(fields)
+    _profile_key(fields["reagent"], fields["second"])
+    return fields
+
+
 def _parse_problem(raw):
     if len(raw) > 64000 or not raw.strip():
         raise ValueError("Enter a problem up to 64,000 characters.")
@@ -95,30 +115,53 @@ def _parse_problem(raw):
             continue
         key, _, value = row.partition(":")
         key = key.strip().lower()
-        if key in data or not value.strip():
+        if key in data or (not value.strip() and key != "reagent"):
             raise ValueError("Use one nonempty line per label. Separate signals with semicolons.")
         data[key] = value.strip()
     if "task" in data:
         return "Exam", data
     if "substrate" in data or "reagent" in data:
-        from .prediction import reagent_reference
-        profiles = reagent_reference().set_index("reagent")
-        profiles.loc["KCN"] = profiles.loc["NaCN"]
         if (set(data) - {"substrate", "reagent", "partner", "temperature", "solvent", "product formula", "request"}
-                or "substrate" not in data or data.get("reagent") not in profiles.index):
-            raise ValueError("Enter Substrate and a Reagent from the reagent reference. Optional: Partner, Temperature, Solvent, Product formula.")
-        if "request" in data and data["request"].lower() != "major product":
-            raise ValueError("Use Request: major product or omit the request to compare all candidates.")
+                or "substrate" not in data or "reagent" not in data):
+            raise ValueError("Enter Substrate and Reagent. Optional: Partner, Temperature, Solvent, Product formula.")
+        if "request" in data and data["request"].lower() not in {"major product", "first step", "first intermediate"}:
+            raise ValueError("Use Request: major product or first step, or omit the request to compare all candidates.")
         if "product formula" in data:
             from ._product_review import _formula
             data["product formula"] = _formula(data["product formula"])
-        if bool(profiles.loc[data["reagent"]].second) != ("partner" in data):
-            raise ValueError("Check whether this reagent requires a Partner.")
         for key in ("substrate", "partner"):
             if key in data:
                 data[key] = _structure(data[key])
         if not math.isfinite(float(data.get("temperature", 0))):
             raise ValueError("Use a finite temperature in °C.")
+        if data.get("request", "").lower() in {"first step", "first intermediate"}:
+            from . import _ionic_event
+            from ._reagent_interpreter import _text
+            from ._condition_stages import _component
+            label = _text(data["reagent"])
+            if label in {"h+", "h3o+", "hydronium", "[oh3+]"} and _ionic_event._site(
+                    Chem.MolFromSmiles(data["substrate"]), _ionic_event._ENOL_FIRST):
+                profile = _ionic_event._ENOL_FIRST
+            elif label in {"h3o+", "hydronium", "[oh3+]"}:
+                profile = _ionic_event._HYDRONIUM
+            elif label in {"ho-", "oh-", "-oh", "[oh-]"}:
+                profile = _ionic_event._HYDROXIDE
+            elif _component(label) == "lialh4":
+                profile = _ionic_event._LAH_FIRST
+            else:
+                raise ValueError("Use H+ on an enol, hydronium on one ester or amide, or hydroxide or LiAlH4 on one ester.")
+            if (not _ionic_event._site(Chem.MolFromSmiles(data["substrate"]), profile)
+                    or set(data) - {"substrate", "reagent", "request"}):
+                raise ValueError("Use one supported carbonyl without extra conditions for the first step.")
+            data["printed_reagent"] = data["reagent"]
+            data["reagent"] = profile
+        if not data["reagent"]:
+            from ._reaction_audit import _resolve_reagent
+            profile, _, _, _ = _resolve_reagent("", None, "", data["substrate"])
+            if set(data) != {"substrate", "reagent"} or not profile:
+                raise ValueError("Enter a reagent unless drawing a supported lithium aluminate, imidic acid, enol or carbocation.")
+            data["reagent"] = profile
+        _reaction_inputs(data)
         return "Reactions", data
     labels = {"formula": "formula", "1h": "h", "13c": "c", "ir": "ir", "mass": "mass",
               "candidates": "pool", "dept": "dept", "links": "links"}

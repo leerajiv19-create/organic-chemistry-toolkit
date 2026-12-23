@@ -33,7 +33,27 @@ def test_products_formed_together(start, reagent, products, kind, count):
         assert "[N" in steps.iloc[0].after and "[Mg+]" in steps.iloc[0].after
 
 
+@pytest.mark.parametrize("start,hx,expected", [
+    ("c1ccccc1OC1CCCCC1", "HI", "Oc1ccccc1.IC1CCCCC1"),
+    ("C[C@H](Oc1ccccc1)CCC", "HBr", "Oc1ccccc1.C[C@@H](Br)CCC"),
+    ("C[C@@H](Oc1ccc(C)cc1)CC", "HI", "Oc1ccc(C)cc1.C[C@H](I)CC"),
+])
+def test_secondary_aryl_ether_direct_path(start, hx, expected):
+    for text in Chem.MolToRandomSmilesVect(Chem.MolFromSmiles(start), 5, randomSeed=99):
+        report = kit.predict_reaction(text, hx)
+        row, = report["candidates"].itertuples()
+        assert Chem.CanonSmiles(".".join(row.products)) == Chem.CanonSmiles(expected)
+        assert not report["favored_groups"]
+        audit, = report["audit"]["independent"]
+        assert audit["mechanism"] == audit["net_balance"] == "pass"
+        assert "fail" not in audit.values()
+        flow = kit.generate_mechanism(text, hx, show=False)
+        assert flow["steps"].independent_electrons.tolist() == ["pass", "pass"]
+
+
 @pytest.mark.parametrize("start,reagent,solvent", [
+    ("CC(Oc1ccccc1)C(C)C", "HI", ""), ("CC(Oc1ccccc1)c1ccccc1", "HBr", ""),
+    ("C1CC1Oc1ccccc1", "HI", ""),
     ("c1ccccc1Oc1ccccc1", "HI", ""), ("CCOc1ccccc1", "TFA", ""),
     ("CC(C)(C)COc1ccccc1", "HI", ""), ("CCC(=O)N", "MeMgBr", "water"),
     ("OCCC(=O)N", "MeMgBr", ""), ("COC(=O)OC", "PhMgBr", "MeOH"),

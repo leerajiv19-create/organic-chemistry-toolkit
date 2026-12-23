@@ -233,7 +233,7 @@ _tool_examples = {
     "verify_smiles": ("Composition", 'verify_smiles("CC(Br)CC", formula="C4H9Br", heavy_atoms=5)'),
     "check_balance": ("Composition", 'check_balance(["CC=C", "[H][H]"], ["CCC"])'),
     "balance_reaction": ("Composition", 'balance_reaction(["CCO", "O=O"], ["O=C=O", "O"])'),
-    "acid_base": ("Acid-base", "acid_base(4.76, pH=5)"),
+    "acid_base": ("Acid-base", "acid_base([-3, 1.99], pH=2)"),
     "acidic_sites": ("Acid-base", 'acidic_sites("NCC(=O)O")'),
     "all_synthesis_paths": (
         "Synthesis",

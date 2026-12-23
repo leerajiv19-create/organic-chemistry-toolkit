@@ -8,6 +8,8 @@ import pandas as pd
 from rdkit import Chem
 
 from .core import molecule
+from . import _carbonate_alkylation, _diol_migration, _onium_elimination, _williamson
+from . import _aryne, _carbon_substitution, _cope_elimination, _internal_capture, _ionic_carbon, _proton_sites
 from ._exam_transformations import _CYCLIC_HCL
 from ._polar_flow import _polar_keys, _polar_path
 from .mechanisms import draw_mechanism
@@ -16,23 +18,80 @@ from .prediction import _aqueous_ring_capture, _normalize, predict_reaction
 
 _carbonyl_keys = {"Grignard", "ethylene glycol/H+", "TsOH (cat)", "secondary amine/H+"}
 _surface_keys = ("H2/Pd-C", "H2/Pt-C")
+_ACYL_REDUCTIONS = {"LiAlH4 ester reduction", "LiAlH4 lactone reduction", "LiAlH4 acid chloride reduction"}
 _donors = {
+    "tetrahydridoaluminate": None, "ethynyl anion": None,
+    "LiAlH4 (first addition)": None,
+    "hydroxide (first addition)": None,
+    "bromide ion": None,
+    "MeOH/heat": None, "H2O/heat": None, "NaI/acetone/heat": None,
+    "NaOMe/MeOH then neutralize": None,
+    "2 RLi then aqueous workup (lactone)": None,
+    "alkyl metal then aqueous workup": None,
+    "drawn ylide olefination": None,
+    "PPh3 then n-BuLi then aldehyde": None,
+    "primary alcohol/H+": None,
+    "amine, heat (lactone)": None,
+    "imidic acid tautomerization": None,
+    "enol tautomerization": None,
+    "carbocation rearrangement": None,
+    "acetylide then aqueous workup": None,
+    "malonate anion addition": None,
+    "HCN": None,
+    "aluminate collapse": None,
+    "aqueous HCl, heat (amide)": None,
+    "LDA (1 equiv)": None,
+    "Excess H2O, catalytic H+": None,
+    "H3O+ (first protonation)": None,
+    "enol protonation (first step)": None,
+    **dict.fromkeys(_carbon_substitution._KEYS),
+    **dict.fromkeys(_proton_sites._KEYS),
+    **dict.fromkeys(_internal_capture._KEYS),
+    **dict.fromkeys(_aryne._KEYS),
+    **dict.fromkeys(_ionic_carbon._KEYS),
+    _carbonate_alkylation._KEY: None,
+    _onium_elimination._KEY: None,
+    _williamson._KEY: None,
+    _diol_migration._KEY: None,
+    _cope_elimination._KEY: None,
+    "Na2CO3": None,
+    "I2/NaOH": None,
+    "I2/NaOH then H3O+": None,
     "AgNO3": "[O-][N+](=O)[O-]",
     "Beckmann": "[OH3+].O",
     "Curtius": None,
     "Baeyer-Villiger": "OOC(=O)c1cccc(Cl)c1",
     "BH3": None,
+    "BH3 then alkaline peroxide (terminal alkyne)": None,
     "BD3": None,
     "Hg(OAc)2/H2O": None,
+    "HgSO4/H2SO4/H2O": None,
     "Mg then water": None,
     "MeOH/H+": None,
+    "EtOH/H+": None,
     "P2O5": None,
     **dict.fromkeys(sorted(_carbonyl_keys)),
     **dict.fromkeys(sorted(_polar_keys)),
     "OsO4": "O=[Os](=O)(=O)=O.O.O",
+    "OsO4 then H+": "O=[Os](=O)(=O)=O.O.O",
     "primary amine/H+": None,
     "Furan [4+2]": None,
+    "Diels-Alder": None,
+    "nitrile oxide [3+2]": None,
+    "nitrone [3+2]": None,
+    "cyclic imine (catalytic acid)": None,
+    "thermal pentadienyl anion closure": None,
+    "DMSO/heat": None,
+    "H2SO4 (site-selective dehydration)": None,
+    "H2SO4/heat": None,
+    "H2SO4 (catalytic dehydration)": None,
+    "H3PO4/heat": None,
+    "mCPBA then aqueous hydroxide": None,
+    "thermal cyclohexadiene opening": None,
+    "thermal pentadienyl cation closure": None,
+    "aqueous retro-aldol, heat": "[OH-]",
     "MsCl/base": "CS(=O)(=O)Cl.n1ccccc1",
+    "PBr3": "P(Br)(Br)Br",
     "Br2/FeBr3": "BrBr",
     "ICH2ZnI/ether": "I[CH2][Zn]I",
     "alkoxide/OTs": None,  # the incoming oxygen belongs to the supplied partner
@@ -40,6 +99,8 @@ _donors = {
     "NaBH4 (excess)": None,
     "LiAlH4": "[Al-]([H])([H])([H])[H].O",
     "NaOH": "[OH-]",
+    "NaOH/H2O (excess)": None,
+    "NaOH/H2O then H3O+": None,
     "RLi": None,
     "NaH": None,
     "KH": None,
@@ -49,6 +110,8 @@ _donors = {
     "intramolecular aldol": None,
     "intramolecular aldol addition": None,
     "intramolecular aldol condensation": None,
+    "self-aldol addition": "[OH-]",
+    "self-aldol condensation": "[OH-]",
     "NaNH2": "[NH2-]",
     "NaNH2 then H3O+": "[NH2-].[OH3+]",
     "2 equiv NaNH2 then H3O+": "[NH2-].[NH2-].[OH3+]",
@@ -69,6 +132,7 @@ _donors = {
     "NaSPh": "[S-]c1ccccc1",
     "NaOAc": "[O-]C(=O)C",
     "acyl chloride + nucleophile": None,
+    "Ac2O (excess)/pyridine": None,
     "Gilman then H3O+": None,
     "aza-Michael": None,
     "H2O": "O.O",
@@ -76,6 +140,9 @@ _donors = {
     "HI": "[H]I",
     "TFA": "OC(=O)C(F)(F)F",
     "HBr/ROOR": "[Br].[H]Br",
+    "NBS/hv": None,
+    "Br2/hv": None,
+    "AlCl3": None,
     "HCl": "[H]Cl",
     **{key: "[H]Cl" for key in sorted(_CYCLIC_HCL)},
     "HCl (thermodynamic)": "[H]Cl",
@@ -168,18 +235,112 @@ def _propagate(m, moves):
 
 
 def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
+    if key == "carbocation rearrangement":
+        from ._polar_prediction import _shift_path
+        return _shift_path(m, row)
+    if key == "Br2/hv":
+        from ._radical_capture import _cycle
+        if (row.template != "radical bromination" or row.changes.get("net_inputs") != "[Br].BrBr"
+                or row.changes.get("coproducts") != ("Br", "[Br]")):
+            raise ValueError("Direct bromination replay requires a hydrocarbon and one propagation cycle.")
+        carbon = row.sites[1][1]
+        for tag in (0, 1, 2):
+            steps = _cycle(m, (carbon,), tag)
+            fragments = Chem.MolToSmiles(Chem.RemoveHs(steps[-1][-1])).split(".")
+            if sorted(fragments) == sorted(row.products + row.changes["coproducts"]):
+                return steps
+        raise ValueError("Radical propagation does not reproduce the proposed configuration.")
+    if key == "NaOMe/MeOH then neutralize":
+        from ._diene_exchange import _path as exchange_path
+        return exchange_path(m, row)
+    if "solvent_substitution" in row.changes:
+        from ._substitution_sites import _path as substitution_path
+        return substitution_path(m, row, key)
+    if key == "AlCl3":
+        from ._tethered_acylation import _path as acylation_path
+        return acylation_path(m, row)
+    if key == "NBS/hv":
+        from ._radical_capture import _path as radical_path
+        return radical_path(m, row)
+    if "ionic_event" in row.changes:
+        from ._ionic_event import _path as ionic_path
+        return ionic_path(m, row, key)
+    if key == "mCPBA then aqueous hydroxide":
+        from ._epoxy_sequence import _path as epoxy_path
+        return epoxy_path(m, row)
+    if key in {"H2SO4 (site-selective dehydration)", "H2SO4/heat", "H3PO4/heat"}:
+        from ._dehydration_sites import _path as dehydration_path
+        return dehydration_path(m, row)
+    if key == "thermal pentadienyl anion closure":
+        from ._anion_closure import _path as anion_path
+        return anion_path(m, row)
+    if key == "cyclic imine (catalytic acid)":
+        from ._imine_ring import _path as imine_path
+        return imine_path(m, row)
+    if "thermal_roles" in row.changes:
+        from ._thermal_roles import _path as thermal_path
+        return thermal_path(m, row, key)
+    if "role_plan" in row.changes or row.mechanism == "alcohol homologation via cyanide":
+        from ._role_flow import _path as staged_path
+        return staged_path(m, key, row)
+    if ((row.template == "complete ester saponification" and key in {"NaOH", "NaOH/H2O (excess)"})
+            or (row.template == "acidified ester saponification" and key == "NaOH/H2O then H3O+")):
+        from ._ester_hydrolysis import _path as saponify
+        return saponify(m, row)
+    if key == "LDA (1 equiv)":
+        from ._ester_enolate import _path as enolate
+        return enolate(m, row)
+    if key == "Excess H2O, catalytic H+":
+        from ._ketal_cleavage import _path as cleavage
+        return cleavage(m, row)
+    if key == "aluminate collapse":
+        from ._aluminate_event import _path as collapse
+        return collapse(m, row)
+    if key in {"acetylide then aqueous workup", "HCN", "malonate anion addition"}:
+        from ._carbonyl_donors import _path as carbonyl_addition
+        return carbonyl_addition(m, partner, row, key)
+    if key in {"imidic acid tautomerization", "enol tautomerization"}:
+        from ._carbonyl_tautomer import _path as tautomerize
+        return tautomerize(m, row, key)
+    if key in {"drawn ylide olefination", "PPh3 then n-BuLi then aldehyde"}:
+        from ._ylide_transfer import _path as olefination
+        return olefination(m, partner, row, key)
+    if key == "alkyl metal then aqueous workup":
+        from ._carbon_transfer import _path as carbon_transfer
+        return carbon_transfer(m, partner, row)
+    if key == "2 RLi then aqueous workup (lactone)":
+        from ._organometal_stages import _path as double_addition
+        return double_addition(m, partner, row)
+    if key == "aqueous retro-aldol, heat":
+        from ._base_equilibria import _path as retro_aldol
+        return retro_aldol(m, row)
+    if key == "nitrile oxide [3+2]":
+        from ._dipolar_capture import _path as capture_dipole
+        return capture_dipole(m, partner, row)
+    if key == "nitrone [3+2]":
+        from ._nitrone import _path as capture_nitrone
+        return capture_nitrone(m, partner, row)
     if "alcohol_shift" in row.changes:
         from ._alcohol_shift import _path as alcohol_shift
         return alcohol_shift(m, key, row)
-    if key == "MeOH/H+":
-        from ._carbonyl_flow import _methanol_path
-        return _methanol_path(m, row)
+    if row.changes.get("fused_epoxide"):
+        from ._acid_epoxide import _path as alcoholysis
+        return alcoholysis(m, key, row)
+    if "ether_capture" in row.changes:
+        from ._polar_prediction import _ether_path
+        return _ether_path(m, key, row)
+    if key in {"MeOH/H+", "EtOH/H+"} and "acyl_exchange" not in row.changes:
+        from ._carbonyl_flow import _acetal_path
+        return _acetal_path(m, row, key)
     if "tertiary_capture" in row.changes:
         from ._tertiary_capture import _path as solvolysis
         return solvolysis(m, key, row)
     if row.template in {"conjugated diene 1,4 bromination", "allylic halide ionization and elimination"}:
         from ._conjugated_capture import _path as capture
         return capture(m, key, row)
+    if "vinyl_bromide" in row.changes:
+        from ._alkyne_addition import _hbr_path
+        return _hbr_path(m, row)
     if "alkyne_path" in row.changes:
         from ._alkyne_addition import _path as alkyne
         return alkyne(m, key, row)
@@ -195,7 +356,40 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if "vinyl_elimination" in row.changes:
         from ._base_paths import _vinyl_path
         return _vinyl_path(m, key, row)
-    if "acyl_exchange" in row.changes or key == "acyl chloride + nucleophile":
+    if key == "Na2CO3":
+        from ._halohydrin import _path as closure
+        return closure(m, row)
+    if key == _carbonate_alkylation._KEY:
+        return _carbonate_alkylation._path(m, row)
+    if key == _onium_elimination._KEY:
+        return _onium_elimination._path(m, row)
+    if key == "OsO4 then H+":
+        if "diol_trap" in row.changes:
+            raise ValueError("The conditional ketal is a net endpoint only.")
+        key = "OsO4"
+    if key == "H2O/H+" and "dual_hydrolysis" in row.changes:
+        from ._dual_hydrolysis import _path as dual_path
+        return dual_path(m, row)
+    if key in _aryne._KEYS:
+        return _aryne._path(m, row, key)
+    if key in _ionic_carbon._KEYS:
+        return _ionic_carbon._path(m, row, key)
+    if key in _internal_capture._KEYS:
+        return _internal_capture._path(m, row, key)
+    if key in _proton_sites._KEYS:
+        return _proton_sites._path(m, row, key)
+    if key in _carbon_substitution._KEYS:
+        return _carbon_substitution._path(m, partner, row, key)
+    if key == _williamson._KEY:
+        return _williamson._path(m, partner, row)
+    if key == _diol_migration._KEY:
+        return _diol_migration._path(m, row)
+    if key == _cope_elimination._KEY:
+        return _cope_elimination._path(m, row)
+    if "haloform" in row.changes:
+        from ._haloform import _path as haloform
+        return haloform(m, key, row)
+    if "acyl_exchange" in row.changes or key in {"acyl chloride + nucleophile", "Ac2O (excess)/pyridine"}:
         from ._acyl_exchange import _path as exchange
         return exchange(m, row, partner)
     if "allylic_path" in row.changes:
@@ -204,6 +398,9 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if key in {"DCl", "HOAc"}:
         from ._ion_pairs import _path as ion_path
         return ion_path(m, key, row)
+    if key in {"self-aldol addition", "self-aldol condensation"}:
+        from ._self_aldol import _path as self_aldol_path
+        return self_aldol_path(m, key, row)
     if key.startswith("intramolecular aldol"):
         from ._cyclic_aldol import _path as aldol_path
         return aldol_path(m, key, row)
@@ -218,7 +415,31 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         from ._tether import _replay
         return _replay(m, key, row, partner)
     if key == "RLi":
-        raise ValueError("Organolithium replay requires a terminal epoxide with a tethered chloride.")
+        from ._carbonyl_flow import _carbonyl_path
+        return _carbonyl_path(m, key, row, partner)
+    if key == "LiAlH4" and row.template == "epoxide reduction":
+        from ._carbonyl_flow import _Replay
+        carbon, retained, oxygen = (row.sites[i][1] for i in (1, 2, 3))
+        if (row.mechanism != "epoxide opening" or partner is not None
+                or (carbon, retained, oxygen) not in m.GetSubstructMatches(Chem.MolFromSmarts("[CH2]1[C;!H2]O1"))
+                or row.changes.get("net_inputs") != "[AlH4-].O"
+                or row.changes.get("coproducts") != ("[AlH3]", "[OH-]")):
+            raise ValueError("Expected terminal epoxide attack by aluminate, then water.")
+        al = m.GetNumAtoms()
+        path = _Replay(Chem.CombineMols(m, Chem.MolFromSmiles("[AlH4-].O")), [al, al + 1])
+        h = path.hydrogen(al)
+        path.step("Transfer hydride as the terminal C–O bond opens",
+                  ((al, h), (h, carbon), .35), ((carbon, oxygen), oxygen, -.35))
+        path.proton("Water protonates the alkoxide during workup", al + 1, oxygen)
+        if len(row.products) != 1 or not path.matches(row.products[0], row.changes["coproducts"]):
+            raise ValueError("Epoxide opening disagrees with the alcohol configuration or byproducts.")
+        return path.steps
+    if key == "LiAlH4" and row.template == "LiAlH4 amide reduction":
+        from ._carbonyl_flow import _amide_reduction
+        return _amide_reduction(m, row)
+    if key == "LiAlH4" and row.template in _ACYL_REDUCTIONS:
+        from ._carbonyl_flow import _acyl_reduction
+        return _acyl_reduction(m, row)
     if key == "NaBH4 (excess)":
         if row.template == "polycarbonyl reduction":
             from ._carbonyl_flow import _polycarbonyl_path
@@ -230,6 +451,9 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if key == "Mg then water":
         from ._polar_flow import _aryl_quench
         return _aryl_quench(m, row)
+    if key == "HgSO4/H2SO4/H2O":
+        from ._mercury_flow import _sulfate_path
+        return _sulfate_path(m, row)
     if key == "Hg(OAc)2/H2O":
         from ._mercury_flow import _mercury_path
         return _mercury_path(m, row)
@@ -237,7 +461,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         from ._borane_flow import _borane_path
         return _borane_path(m, row)
     if key in _carbonyl_keys or (key == "H2O/H+" and row.template in {
-            "cyclic acetal deprotection", "cyclic ketal deprotection"}):
+            "cyclic acetal deprotection", "cyclic ketal deprotection", "dimethyl acetal hydrolysis",
+            "diethyl acetal hydrolysis", "tethered acetal hydrolysis"}):
         from ._carbonyl_flow import _carbonyl_path
         return _carbonyl_path(m, key, row, partner)
     if row.mechanism == "halogenation":
@@ -301,7 +526,7 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         expose.extend([d, d + 1])
     if kind == "SN1" and key == "H2O":
         expose.append(d)
-    if key in {"MeOH", "EtOH"} or row.template.endswith("hydride shift capture"):
+    if key in {"MeOH", "EtOH"} or "ring_face" in row.changes or row.template.endswith("hydride shift capture"):
         expose.append(d)
     if row.template.endswith("hydride shift capture"):
         expose.append(sites[2])
@@ -364,6 +589,12 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
             step("Net hydrolysis: replace an Os–O linkage with O–H without breaking the new C–O bond",
                  (water, (water, metal), .35), ((metal, oxygen), oxygen, -.35),
                  (oxygen, (oxygen, h), .35), ((water, h), water, -.35))
+    elif key == "PBr3":
+        carbon, oxygen = sites[1], sites[2]
+        step("Alcohol oxygen attacks phosphorus as bromide leaves. The O–H bond remains intact",
+             (oxygen, (oxygen, d), .35), ((d, d+1), d+1, -.35))
+        backside(carbon, oxygen, "Bromide attacks carbon from behind. The C–O pair returns to oxygen, "
+                 "releasing HOPBr₂ and inverting the reacting carbon", donor_atom=d+1)
     elif key == "MsCl/base":
         oxygen = sites[2]
         sulfur, chloride, base = d+1, d+4, d+5
@@ -372,12 +603,14 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         h = hydrogen(oxygen)
         step("Pyridine removes the proton from oxygen to give the mesylate ester",
              (base, (base, h), 0.35), ((oxygen, h), oxygen, -0.35))
-    elif key == "Furan [4+2]":
+    elif key in {"Furan [4+2]", "Diels-Alder"}:
         from .templates import _cycle_variants
-        Chem.Kekulize(state, clearAromaticFlags=True)
+        if key == "Furan [4+2]":
+            Chem.Kekulize(state, clearAromaticFlags=True)
         a, b, c, e = (sites[i] for i in range(1, 5))
         left, right = d+sites[5], d+sites[6]
-        step("Concerted [4+2] addition: two C–C bonds form and the furan oxygen remains the bridge",
+        step("Concerted [4+2] addition: two C–C bonds form" +
+             (" and the furan oxygen remains the bridge" if key == "Furan [4+2]" else ""),
              ((a, b), (b, c), 0.32), ((c, e), (e, left), 0.32),
              ((left, right), (right, a), 0.32))
         for atom in state.GetAtoms():
@@ -475,7 +708,13 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         backside(carbon, leaving, "Alkoxide attacks from behind to close the ether ring" if ether else
                  "Thiolate attacks from behind and closes a five-membered ring", nucleophile)
     elif kind == "epoxide opening":
-        if key == "Me2Cu(CN)Li2":
+        if key == "NaOMe" and row.template == "terminal epoxide methoxide opening":
+            carbon, retained, oxygen = (sites[i] for i in (1, 2, 3))
+            if (carbon, retained, oxygen) not in m.GetSubstructMatches(
+                    Chem.MolFromSmarts("[CH2]1[CX4]O1"), uniquify=False):
+                raise ValueError("Expected attack at the terminal epoxide methylene.")
+            backside(carbon, oxygen, f"Methoxide attacks C[{carbon}] from behind; C[{retained}] retains oxygen")
+        elif key == "Me2Cu(CN)Li2":
             carbon, retained, oxygen = (sites[i] for i in (1, 2, 3))
             backside(carbon, oxygen, f"Backside methyl transfer to less substituted C[{carbon}]; "
                      f"C[{retained}] retains oxygen", source_bond=(d, d + 1))
@@ -501,7 +740,7 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         elif row.template == key + " ketone reduction":
             carbon, oxygen = sites[2], sites[3]
         else:
-            raise ValueError("Hydride arrow replay covers aldehydes and ketones only.")
+            raise ValueError(f"No verified hydride sequence for {row.template}.")
         h = hydrogen(d)
         # Mixed candidate tables can represent an unlabelled face as NaN.
         face = None if pd.isna(row.hydride_face) else row.hydride_face
@@ -639,7 +878,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         step("Protonate to form an allylic cation", ((a, b), (a, d), 0.35), ((d, d + 1), d + 1, -0.4))
         step("Remote halide capture with pi bond shift", ((c, e), (b, c), 0.35),
              (d + 1, (d + 1, e), -0.35))
-    elif row.template.endswith("hydride shift capture") or (key in {"MeOH", "EtOH"} and kind == "SN1"):
+    elif ("ring_face" in row.changes or row.template.endswith("hydride shift capture")
+          or (key in {"MeOH", "EtOH"} and kind == "SN1")):
         a = sites[1]
         x = next(n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors() if n.GetAtomicNum() in (17, 35, 53))
         step("Ionize the halide", ((a, x), x, -0.4))
@@ -653,10 +893,14 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         if row.template.endswith("allylic transposition"):
             step("Alternative allylic resonance contributor", ((sites[2], sites[3]), (a, sites[2]), 0.35))
             a = sites[3]
-        if key == "NaCl" and (a, "Cl") in row.changes["formed_bonds"]:
-            step("Chloride captures the rearranged carbocation", (d + 4, (d + 4, a), 0.35))
+        chloride = key == "NaCl" and (a, "Cl") in row.changes["formed_bonds"]
+        if chloride:
+            step("Chloride captures the carbocation", (d + 4, (d + 4, a), 0.35))
         else:
             step("Solvent captures the carbocation", (d, (d, a), 0.35))
+        if "ring_face" in row.changes:
+            state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.values[row.changes["ring_face"]])
+        if not chloride:
             base = d + {"H2O": 1, "MeOH": 2, "EtOH": 3, "NaCl": 2}[key]
             h = hydrogen(d)
             step("Solvent deprotonates the oxonium ion", (base, (base, h), 0.35), ((d, h), d, -0.4))
@@ -667,6 +911,7 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         step("Expand the strained ring as bromide captures the bridgehead",
              ((head, bridge), (bridge, a), 0.35), (d + 1, (d + 1, head), -0.35))
     elif kind == "polar addition":
+        from ._path_assessment import _DIRECT, _DIRECT_HX
         a, b = sites[1], sites[2]
         alkyl_shift = row.template in {"alkene hydration with methyl shift", "alkene hydration with ethyl shift"}
         if alkyl_shift:
@@ -679,6 +924,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         # An obsolete E/Z tag on the new single bond can change canonical
         # ordering and spuriously trigger the face-resolution fallback.
         state.GetBondBetweenAtoms(a, b).SetStereo(Chem.BondStereo.STEREONONE)
+        protonated = state
+        oxonium = None
         if acid in {"HBr", "HCl"} and row.template != "alkene hydration":
             if aqueous_hx:
                 x = d + 3
@@ -692,7 +939,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
                 state.GetAtomWithIdx(a).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
             step("Bromide captures the carbocation" if acid == "HBr" else "Chloride captures the carbocation",
                  (x, (x, a), 0.35))
-            if row.products[0] not in Chem.MolToSmiles(Chem.RemoveHs(state)).split("."):
+            if (row.template not in _DIRECT_HX
+                    and row.products[0] not in Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")):
                 # Resolve only the atom where the C–X bond just formed.
                 for tag in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
                     state.GetAtomWithIdx(a).SetChiralTag(tag)
@@ -713,15 +961,21 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
                 (d + 2, (d + 2, h), 0.35),
                 ((d + 1, h), d + 1, -0.35),
             )
-            if (row.template == "alkene hydration" and m.GetAtomWithIdx(a).IsInRing()
-                    and row.products[0] not in Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")):
-                # Capture sets the configuration. Deprotonation changes no
-                # neighbors at carbon, so the oxonium has the same local tag.
-                for tag in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
-                    state.GetAtomWithIdx(a).SetChiralTag(tag)
-                    if row.products[0] in Chem.MolToSmiles(Chem.RemoveHs(state)).split("."):
-                        oxonium.GetAtomWithIdx(a).SetChiralTag(tag)
-                        break
+        if (row.template in _DIRECT
+                and row.products[0] not in Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")):
+            # Protonation fixes b before water or halide sets a. The local
+            # neighbor orders persist from each event through the endpoint.
+            tags = (Chem.ChiralType.CHI_UNSPECIFIED, Chem.ChiralType.CHI_TETRAHEDRAL_CW,
+                    Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
+            for first, second in product(tags, repeat=2):
+                state.GetAtomWithIdx(b).SetChiralTag(first)
+                state.GetAtomWithIdx(a).SetChiralTag(second)
+                if row.products[0] in Chem.MolToSmiles(Chem.RemoveHs(state)).split("."):
+                    protonated.GetAtomWithIdx(b).SetChiralTag(first)
+                    if oxonium is not None:
+                        oxonium.GetAtomWithIdx(b).SetChiralTag(first)
+                        oxonium.GetAtomWithIdx(a).SetChiralTag(second)
+                    break
     elif kind in {"SN2", "SN1", "E1", "E2"}:
         a = sites[2] if kind in ("E1", "E2") else sites[1]
         neighbors = [n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors()]
@@ -776,16 +1030,70 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
                                 break
     else:
         raise ValueError("No verified arrow sequence for this transformation.")
-    products = Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")
-    if key == "Furan [4+2]":
+    products = _fragments(state)
+    if key in {"Furan [4+2]", "Diels-Alder"}:
         if Counter(map(Chem.CanonSmiles, products)) != Counter(map(Chem.CanonSmiles, row.products)):
             raise ValueError("Cycloaddition products differ from the predicted stereoisomer.")
         return steps
-    if not Counter(row.products) <= Counter(products):
+    if not _required(row.products) <= Counter(products):
         if (capture or key == "OsO4" or tethered) and not face and len(variants) == 2:
             return _path(m, key, row, face=1)
         raise ValueError("Arrow product differs from the predicted structure.")
     return steps
+
+
+def _fragments(mol: Chem.Mol) -> list[str]:
+    """Compare chemical identity, ignoring only external atom-map annotations."""
+    copy = Chem.Mol(mol)
+    for atom in copy.GetAtoms():
+        atom.SetAtomMapNum(0)
+    # Reparse both sides after removing explicit H: bridged stereoisomers
+    # can otherwise retain different traversals from the reaction graphs.
+    return [Chem.CanonSmiles(s) for s in Chem.MolToSmiles(Chem.RemoveHs(copy)).split(".")]
+
+
+def _required(products) -> Counter:
+    return Counter(s for text in products for s in _fragments(Chem.MolFromSmiles(text)))
+
+
+def _check_path(steps, products, width: int) -> list[str]:
+    """Check the complete path before exposing any step to a renderer."""
+    from ._independent_review import _electron_check
+
+    if not steps:
+        raise ValueError("Empty arrow path.")
+    previous = None
+    checks = []
+    for i, (_, before, moves, after) in enumerate(steps, 1):
+        if previous is not None and _mapped_state(previous) != _mapped_state(before):
+            raise ValueError(f"Step {i}: mapped input differs from the preceding intermediate.")
+        if not moves:
+            raise ValueError(f"Step {i}: missing electron transfers.")
+        for source, target, _ in moves:
+            for point in (source, target):
+                ids = point if isinstance(point, tuple) else (point,)
+                if (any(type(j) is not int or not 0 <= j < before.GetNumAtoms() for j in ids)
+                        or isinstance(point, tuple) and (len(ids) != 2 or ids[0] == ids[1])):
+                    raise ValueError(f"Step {i}: invalid arrow endpoint {point!r}.")
+            if source == target or isinstance(source, tuple) and not before.GetBondBetweenAtoms(*source):
+                raise ValueError(f"Step {i}: invalid arrow source {source!r} for {target!r}.")
+        check = _electron_check(before, moves, after, width)
+        if check != "pass":
+            raise ValueError(f"Step {i}: independent electron ledger {check}; check maps, charges and arrows.")
+        checks.append(check)
+        previous = after
+    missing = _required(products) - Counter(_fragments(previous))
+    if missing:
+        raise ValueError(f"Final state lacks predicted fragment(s): {dict(missing)}.")
+    return checks
+
+
+def _mapped_state(mol):
+    """SMILES reserves zero for unmapped atoms; ledger index i has map i+1."""
+    indexed = Chem.Mol(mol)
+    for atom in indexed.GetAtoms():
+        atom.SetAtomMapNum(atom.GetIdx() + 1)
+    return Chem.MolToSmiles(indexed)
 
 
 def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show=True, enumerate_faces=False,
@@ -794,21 +1102,29 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
 
     NaCN, NaN3 and Me2Cu(CN)Li2 open selected epoxides. NaBH4 and LiAlH4 cover aldehydes and ketones.
     NaBH4 (excess) illustrates one order of transfers followed by protonation at workup.
-    RLi can open a terminal epoxide before internal displacement of chloride.
-    NaOH can generate an alkoxide for ring closure. KH and NaH remove an acidic
+    RLi adds to simple carbonyls or opens a terminal epoxide before internal displacement of chloride.
+    LiAlH4 ester, lactone and acid chloride replay includes two hydride transfers before workup.
+    Simple N–H carboxamides have a formal amidate and imine pathway.
+    Excess Grignard reagent adds twice to supported esters, lactones and acid chlorides.
+    NaOH can generate an alkoxide for ring closure or hydrolyze simple esters.
+    Self-aldol addition and condensation use two copies of the entered carbonyl.
+    MeOH/H+ and EtOH/H+ show reversible ester formation; H2O/H+ can hydrolyze
+    a simple ester. KH and NaH remove an acidic
     methylene proton. KF illustrates remote allylic attack. HBr on a primary
     benzyl alcohol illustrates direct displacement after protonation.
     HBr/ROOR shows one radical propagation cycle with single-electron arrows.
     Set enumerate_faces=True to compare both ketone faces even without a supplied
     stereocentre, or both halide capture faces for HCl/HBr on simple acyclic
-    R–CH=CH2. Br2 and Cl2 support anti addition and solvent capture in water
+    R–CH=CH2 and selected exocyclic methylenes. Br2 and Cl2 support anti addition and solvent capture in water
     or methanol. OsO4 shows syn addition and formal osmate ester hydrolysis.
     BH3 and BD3 show a representative trialkylborane and oxidative workup.
     Pd/C and Pt/C alkene hydrogenation returns surface_paths, not arrow steps.
     Mg then water checks insertion as a net edit and replays only workup.
     D2O quenches preformed methyl or primary alkyl Grignards. NaNH2 in liquid
     ammonia removes a terminal alkyne proton. Br2 also supports tethered bromoethers. Read paths separately;
-    atom numbers start at zero. Use product_formula to replay only formula-compatible groups.
+    atom numbers start at zero. In mapped_before and mapped_after, SMILES map
+    numbers are one higher than the ledger indices, including transferred H.
+    Use product_formula to replay only formula-compatible groups.
     Set path_number to a one-based candidate number to replay just that route.
     For alkoxide/OTs supply the alkoxide anion as second, omitting the spectator cation.
     ICH2ZnI/ether shows concerted methylene transfer. Br2/FeBr3 shows
@@ -826,13 +1142,26 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     report = predict_reaction(m, reagent, solvent, temperature, second=second, enumerate_faces=enumerate_faces,
                               product_formula=product_formula)
     key = report["reagent"]
+    if report.get("named_substrate"):
+        second, m = m, molecule(report["named_substrate"])
     if not isinstance(second, Chem.Mol):
         second = report["resolved_partner"]
     solvent = report["resolved_solvent"]
-    if key not in _donors and key not in _surface_keys:
+    from ._role_flow import _available
+    if key not in _donors and key not in _surface_keys and not _available(report):
         raise ValueError("Supported reagents: " + ", ".join((*_donors, *_surface_keys)))
     notes = list(report["notes"])
+    if _available(report):
+        notes.append("Separate operations: later reagents are reserved and earlier byproducts are isolated. "
+                     "Hydrides are formal equivalents; negative nitrogen charges represent metal-bound "
+                     "states, not free dianions. Proton relays omit intervening solvent molecules.")
     candidates = report["candidates"]
+    if report["reagent"] == "NaOH/H2O then H3O+":
+        notes.append("Hydronium is reserved for the separate acid workup. The order shown for "
+                     "multiple sites is illustrative. Alkali metal and acid counterions are omitted.")
+    if not candidates.empty and "complete ester saponification" in candidates.template.values:
+        notes.append("One hydroxide is consumed per ester. The order shown for multiple sites is illustrative. "
+                     "The carboxylate remains deprotonated until a separate acid workup.")
     if path_number is not None:
         if (isinstance(path_number, bool) or not isinstance(path_number, Integral)
                 or not 1 <= path_number <= len(candidates)):
@@ -867,10 +1196,19 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                      "Hydroperoxide (from H2O2/base) and water are reserved for later workup. "
                      "B(OH)3 and hydroxide are formal balance species, not a borate speciation model. "
                      "Arrow panels show only reacting fragments, retaining the full ledger indices.")
+    if key in {"Grignard", "RLi"} and m.HasSubstructMatch(Chem.MolFromSmarts("[N;D3;H0]")):
+        notes.append("The neutral tertiary amine assumes isolation as the free base. Acidic solution "
+                     "can protonate nitrogen; coordination and salt equilibria are omitted.")
+    if key == "PBr3" and not candidates.empty:
+        notes.append("One alcohol substitution is shown via the protonated intermediate. "
+                     "Further reactions of HOPBr₂ and base-assisted pathways are omitted.")
     if key == "Grignard":
         notes.append("The C–Mg bond is polarized toward nucleophilic carbon. Hydronium in the "
                      "ledger is reserved for later workup: adding acid first would quench RMgX. "
                      "MgX+ represents the counterion; aggregation and coordination are omitted.")
+        if "ester Grignard acyl substitution" in candidates.template.values:
+            notes.append("The ester alkoxy group gives a separate alcohol during workup. "
+                         "The candidate lists the alcohol derived from the acyl carbon.")
     if key in _carbonyl_keys - {"Grignard"}:
         notes.append("Hydronium and water represent acid catalysis and proton transfers. "
                       "A replay does not establish an equilibrium composition or facial preference.")
@@ -878,7 +1216,7 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
             ["cyclic acetal deprotection", "cyclic ketal deprotection"]).any():
         notes.append("Aqueous acid opens the acetal and releases ethylene glycol. The free "
                      "carbonyl is shown; hydration and hemiacetal equilibria are not modeled.")
-    if key == "OsO4":
+    if key in {"OsO4", "OsO4 then H+"}:
         notes.append("Formal osmate ester hydrolysis with water represents workup. The Os(VI) "
                      "product is bookkeeping, not a speciation assignment. Catalyst regeneration is omitted.")
     if key == "H3O+ then TsOH":
@@ -888,8 +1226,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         notes.append("Direct trapping by excess benzene is shown. Rearrangements and further alkylation "
                      "are not ruled out by this replay.")
     if key == "primary amine/H+":
-        notes.append("Straight-chain alkanals and primary alkylamines only. Hydronium and water "
-                     "represent proton transfers. Both imine geometries can follow dehydration.")
+        notes.append("Isolated acyclic aliphatic carbonyls and straight-chain primary alkylamines. "
+                     "Hydronium and water illustrate proton transfers. Dehydration can give both "
+                     "imine geometries when the carbon substituents are distinguishable.")
     if key == "MsCl/base":
         notes.append("Pyridine represents the base. Substitution at sulfur is shown as a net "
                      "displacement. The alcohol oxygen remains between carbon and sulfur.")
@@ -916,7 +1255,7 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     if key in ("Br2", "Cl2") and not alkyne_path:
         notes.append("For local addition, the bridge shields one face. Backside attack breaks the carbon–halogen bond "
                      "at the attacked site. Inversion is spatial; a CIP letter need not change.")
-    radical = key == "HBr/ROOR"
+    radical = key in {"HBr/ROOR", "NBS/hv", "Br2/hv"}
     if radical:
         notes.append("Fishhooks move one electron each. Starts after initiation and shows one propagation cycle; termination omitted.")
     if "secondary alcohol bromination" in report["candidates"].template.values:
@@ -927,7 +1266,19 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                      "Inversion describes spatial geometry, not a required R/S change.")
     elif "epoxide opening" in report["candidates"].mechanism.values:
         notes.append("Water represents later workup. Inversion describes spatial geometry, not a required R/S change.")
-    if key in {"NaBH4", "LiAlH4"}:
+    if key == "RLi" and "organolithium addition" in candidates.template.values:
+        notes.append("Formal C–Li transfer; aggregation and coordination omitted. Hydronium is reserved "
+                     "for separate workup. Acid present initially would quench the reagent.")
+    if key == "LiAlH4" and "LiAlH4 amide reduction" in candidates.template.values:
+        notes.append("For simple N–H amides, one formal amidate-to-imine pathway is shown. "
+                     "Separate donors and the Al–O–Al fragment track atoms, not required equivalents "
+                     "or actual aggregate structures. Water is for later workup only. Further salt "
+                     "hydrolysis and possible primary amide dehydration are not modeled.")
+    elif key == "LiAlH4" and candidates.template.isin(_ACYL_REDUCTIONS).any():
+        notes.append("Acyl reduction takes two hydride transfers. Separate AlH4− donors are bookkeeping, not "
+                     "required equivalents. Water represents later workup; coordination and subsequent "
+                     "inorganic reactions are omitted.")
+    elif key in {"NaBH4", "LiAlH4"}:
         notes.append("Formal single hydride transfer. Water represents later workup only; metal coordination and subsequent inorganic reactions omitted.")
     if key == "NaBH4 (excess)":
         notes.append("One illustrative order, not a rate prediction. A separate BH4− represents each "
@@ -935,7 +1286,7 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                      "later workup; boron coordination and actual borate species are omitted.")
     if not radical and key not in {"D2O", "KH", "NaH", "RLi", "KF"}:
         notes.append(
-            "Schematic 2D arrows; explicit transferring H is representative. Counterions omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
+            "Schematic 2D arrows; explicit transferring H is representative. Some counterions may be omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
         )
     rows = []
     aqueous_hx = _aqueous_ring_capture(m, key, _normalize(solvent))
@@ -950,6 +1301,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         if key == "NaNH2" and "".join(solvent.lower().split()) not in {
                 "", "nh3", "nh3(l)", "ammonia", "liquidammonia", "liquidnh3"}:
             notes.append(f"Path {path} withheld: only liquid ammonia is supported for this replay.")
+            continue
+        if "acid_epoxide" in r.changes and not r.changes.get("fused_epoxide"):
+            notes.append(f"Path {path} withheld: acidic epoxide opening is prediction only.")
             continue
         if r.mechanism == "bridged elimination":
             notes.append(f"Path {path} withheld: near-syn cage elimination has no anti E2 replay.")
@@ -966,31 +1320,28 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                     raise ValueError("The alkene does not follow from anti elimination at these sites.")
             steps = _path(m, key, r, partner=molecule(second) if second is not None else None,
                           aqueous_hx=aqueous_hx)
+            expected = r.products + r.changes["coproducts"] if key == "PBr3" else r.products
+            checks = _check_path(steps, expected, 1 if radical else 2)
         except (ValueError, KeyError, StopIteration) as exc:
             notes.append(f"Path {path} withheld: {exc or 'incomplete atom mapping'}")
-            continue
-        from ._independent_review import _electron_check
-        checks = [_electron_check(before, moves, after, 1 if radical else 2)
-                  for _, before, moves, after in steps]
-        if "fail" in checks:
-            notes.append(f"Path {path} withheld: independent electron counts contradict the arrows.")
             continue
         for i, (title, before, moves, after) in enumerate(steps, 1):
             # For new bonds draw toward the acceptor atom; retain the exact
             # destination bond in the machine-readable electron ledger.
-            arrows = [
-                (s, t[1] if not radical and isinstance(t, tuple) and not before.GetBondBetweenAtoms(*t) else t, c)
-                for s, t, c in moves
-            ]
+            arrows = []
+            for source, target, bend in moves:
+                if not radical and isinstance(target, tuple) and not before.GetBondBetweenAtoms(*target):
+                    # Bond order in the ledger is arbitrary. Aim at the end
+                    # outside the donating atom or bond, even for reversed pairs.
+                    donors = source if isinstance(source, tuple) else (source,)
+                    target = target[0] if target[1] in donors else target[1]
+                arrows.append((source, target, bend))
             if show:
                 if key in {"BH3", "BD3", "NaBH4 (excess)"}:
                     before.SetBoolProp("_focus_arrows", True)
                 draw_mechanism(before, arrows, True, f"{path}.{i} {r.mechanism} · {title}",
                                single_electron=radical)
             _, charge, electrons = _inventory(after)
-            indexed = Chem.Mol(before)
-            for atom in indexed.GetAtoms():
-                atom.SetAtomMapNum(atom.GetIdx() + 1)
             rows.append(
                 dict(
                     path=path,
@@ -1000,7 +1351,8 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                     action=title,
                     before=Chem.MolToSmiles(before),
                     after=Chem.MolToSmiles(after),
-                    mapped_before=Chem.MolToSmiles(indexed),
+                    mapped_before=_mapped_state(before),
+                    mapped_after=_mapped_state(after),
                     transfers=[(s, t) for s, t, _ in moves],
                     drawing_arrows=arrows,
                     arrow_guide="; ".join(
@@ -1023,6 +1375,8 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         if key == "Mg then water" or (path_number is None and count < len(candidates))
         else report["status"],
         reasoning=report["reasoning"],
+        context=report["context"],
+        evidence=report["evidence"],
         carbonyl_selectivity=report["carbonyl_selectivity"],
         product_formula=report["product_formula"],
         excluded=report["excluded"],

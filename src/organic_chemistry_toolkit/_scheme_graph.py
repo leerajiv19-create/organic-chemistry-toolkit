@@ -9,6 +9,7 @@ from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
 from .puzzles import _operation, _predict, _structure, _profiles, _partners, coupling_library, _is_profile
+from ._route_reagents import _resolve_geometry
 
 
 def _example():
@@ -232,18 +233,21 @@ def _solve(board, *, budget=500, top=10):
         a, b, c = edges[i][:3]
         partner = values[b] if b is not None else None
         for op in options[i]:
-            key = values[a], op, partner, *edges[i][4:]
+            settings = _conditions(edges[i])
+            if _resolve_geometry(op, clues[c]):
+                settings["enumerate_faces"] = True
+            key = values[a], op, partner, tuple(settings.items())
             if key not in cache:
                 if len(cache) >= budget:
                     stopped = True
                     return
-                cache[key] = _predict(*key[:3], **_conditions(edges[i]))
+                cache[key] = _predict(*key[:3], **settings)
             rows, incomplete = cache[key]
             if not rows and i not in reasons and edges[i][3].strip() not in ("", "?"):
                 if _is_profile(op):
                     from .prediction import predict_reaction
                     reasons[i] = " ".join(predict_reaction(values[a], op, second=partner,
-                                                          **_conditions(edges[i]))["notes"])
+                                                          **settings)["notes"])
                 else:
                     from .planning import reaction_outcomes
                     detail = reaction_outcomes(values[a], op, partner, explain=True)
@@ -265,7 +269,7 @@ def _solve(board, *, budget=500, top=10):
                         continue
                     step = SimpleNamespace(step=len(path)+1, edge=i, substrate=values[a], partner=partner,
                                            reagent=op, template=template, rank=rank, reason=reason,
-                                           products=group, product=s, settings=_conditions(edges[i]))
+                                           products=group, product=s, settings=settings)
                     nxt = values.copy()
                     nxt[c] = s
                     visit(nxt, path + [step])

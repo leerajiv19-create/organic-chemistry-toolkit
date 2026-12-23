@@ -6,9 +6,10 @@ from rdkit import Chem
 from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
 from ._reaction_audit import _ledger
-from ._reagent_interpreter import _interpret
+from ._reagent_interpreter import _interpret, _ordered, _text
 from .prediction import predict_reaction
 
+_ISOLATE = "Isolate and dry"
 _EXAMPLES = {
     "Ethanol → secondary alcohol": ("CCO", [
         {"reagent": "PCC", "solvent": "CH2Cl2"},
@@ -21,6 +22,21 @@ _EXAMPLES = {
     ]),
     "Net reduction and oxidation": ("CCC(C)=O", [
         {"reagent": "NaBH4"}, {"reagent": "PCC"},
+    ]),
+    "Protect OH and extend an alkene": ("C[C@H](O)CCC=C", [
+        {"reagent": "TBSCl/imidazole"},
+        {"reagent": "mCPBA"},
+        {"reagent": "RMgX then aqueous workup (epoxide)", "partner": "C[Mg]Br", "solvent": "THF"},
+        {"reagent": "TBAF", "solvent": "THF"},
+    ]),
+    "Invert an alcohol via acetate": ("C[C@H](O)CCC", [
+        {"reagent": "MsCl, Et3N then NaOAc in DMF then NaOH, water, heat"},
+    ]),
+    "Ester → isolated acid → amide": ("CCOC(=O)CCC", [
+        {"reagent": "NaOH then HCl", "solvent": "water"},
+        {"reagent": _ISOLATE, "partner": "CCCC(=O)O"},
+        {"reagent": "SOCl2/acid", "solvent": "DCM"},
+        {"reagent": "acyl chloride + nucleophile", "partner": "CN"},
     ]),
 }
 _EXPLICIT = ("CH3MgBr", "Grignard", "H3O+")
@@ -66,7 +82,8 @@ def _step(raw):
 def _addition(mol, partner):
     """Edit only the carbonyl π bond and C–Mg bond; retain remote stereo."""
     carbonyl = mol.GetSubstructMatches(Chem.MolFromSmarts("[CX3;H2,H1,H0]=[O;D1]"))
-    metal = partner.GetSubstructMatches(Chem.MolFromSmarts("[#6]-[Mg;D2]-[Cl,Br,I;D1]"))
+    from ._site_reasoning import _GRIGNARD
+    metal = partner.GetSubstructMatches(_GRIGNARD)
     if (len(carbonyl) != 1 or len(metal) != 1
             or sum(a.GetAtomicNum() == 8 for a in mol.GetAtoms()) != 1
             or any(a.GetAtomicNum() not in (6, 8) for a in mol.GetAtoms())
@@ -159,8 +176,11 @@ def _advance(mol, step, pending, excess):
     if key in _EXPLICIT:
         return _explicit(mol, step, pending, excess)
     resolved, partner, medium, _ = _interpret(key, step["partner"] or None, step["solvent"])
-    embedded_workup = resolved == "Grignard" and partner is not None and any(
-        cue in key.lower() for cue in ("then", "/", "2)"))
+    # Resolve stage delimiters exactly as Predict does. A solvent slash alone
+    # is not a workup, and Roman-numeral stages need no literal "then".
+    label = _ordered(_text(key))
+    embedded_workup = resolved == "Grignard" and partner is not None and (
+        " then " in label or label.endswith(("/h3o+", "/h2o", "/aqueous workup")))
     if resolved == "Grignard" and partner and not embedded_workup:
         return _explicit(mol, dict(step, reagent=resolved, partner=partner, solvent=medium), pending, excess)
     if step["equivalents"] is not None:
@@ -169,7 +189,7 @@ def _advance(mol, step, pending, excess):
     partner = _mol(step["partner"]) if step["partner"] else None
     report = predict_reaction(mol, "Grignard" if key == _NET_GRIGNARD else key,
                               solvent=step["solvent"], temperature=step["temperature"],
-                              second=partner, enumerate_faces=True)
+                              second=partner, enumerate_faces=not embedded_workup and key != _NET_GRIGNARD)
     if report["reagent"] == "Grignard" and key != _NET_GRIGNARD and not embedded_workup:
         raise ValueError("Choose the explicit or net Grignard profile.")
     if report["candidates"].empty:
@@ -180,6 +200,27 @@ def _advance(mol, step, pending, excess):
              "notes": [*report["notes"], row.verification], "prediction_status": report["status"],
              "favored": row.products in report["favored_groups"]}
             for row in report["candidates"].itertuples()]
+
+
+def _isolate(last, step):
+    """Select an existing neutral product without changing its molecular graph."""
+    if last["kind"] not in {"workup", "net"}:
+        raise ValueError("Isolation requires a previous reaction product. Complete any pending workup first.")
+    if step["solvent"] or step["temperature"] is not None or step["equivalents"] is not None:
+        raise ValueError("For isolation, supply only the product SMILES.")
+    if not step["partner"]:
+        raise ValueError("Enter the exact SMILES of the product to isolate.")
+    mol = _mol(step["partner"])
+    selected = Chem.MolToSmiles(mol)
+    if Chem.GetFormalCharge(mol) or not any(a.GetAtomicNum() == 6 for a in mol.GetAtoms()):
+        raise ValueError("Choose a neutral organic product. Isolation cannot neutralize an ion.")
+    products = last["products"]
+    if selected not in {Chem.CanonSmiles(p) for p in products}:
+        raise ValueError("The selected structure is absent from this branch. Check workup, isotopes and stereochemistry.")
+    return dict(kind="isolation", products=[selected], favored=False,
+                reasoning="Assume separation and drying of the selected product. No bonds or charges change.",
+                notes=["The full product group remains in the preceding step. Recovery and purity are not predicted."],
+                source_products=list(products))
 
 
 def _simulate_sequence(start, steps, *, max_branches=12):
@@ -199,11 +240,16 @@ def _simulate_sequence(start, steps, *, max_branches=12):
             history = path["history"]
             last = history[-1] if history else {"products": [start], "kind": "start"}
             try:
-                if len(last["products"]) != 1:
-                    raise ValueError("Multiple coproducts: choose one as a new starting structure.")
-                substrate = last["products"][0]
-                outcomes = _advance(_mol(substrate), step, last["kind"] == "alkoxide",
-                                    last.get("excess_equivalents", 0))
+                if step["reagent"] == _ISOLATE:
+                    isolated = _isolate(last, step)
+                    substrate = isolated["products"][0]
+                    outcomes = [isolated]
+                else:
+                    if len(last["products"]) != 1:
+                        raise ValueError("Multiple coproducts: insert Isolate and dry to select one neutral product.")
+                    substrate = last["products"][0]
+                    outcomes = _advance(_mol(substrate), step, last["kind"] == "alkoxide",
+                                        last.get("excess_equivalents", 0))
             except ValueError as exc:
                 following.append({"history": history, "status": "stopped", "failed_step": index, "reason": str(exc)})
                 continue

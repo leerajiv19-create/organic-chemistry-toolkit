@@ -62,6 +62,56 @@ _shift_rules = [
 ]
 
 
+# Refine only the indicated parent rule. In particular, an acetal or
+# epoxide must not inherit the estimate for an ordinary ether. The last
+# number is an illustrative position, not necessarily the range midpoint.
+_proton_rules = [
+    ("NH", "[N+;X4;!$([N+]-[!#6])]", "ammonium NH", (4, 12), 8.0),
+    ("NH", "[NX3;+0]C(=O)N", "urea NH", (4, 10), 6.5),
+    ("NH", "[NX3;+0]C(=O)O", "carbamate NH", (4, 9), 5.5),
+    ("NH", "[NX3;+0](C=O)C=O", "imide NH", (7, 13), 10.0),
+    ("NH", "[NX3;+0](C=O)c", "anilide NH", (6, 11), 8.0),
+    ("NH", "[NX3;+0]C=O", "amide NH", (4, 10), 6.5),
+    ("NH", "[NX3;+0]S(=O)=O", "sulfonamide NH", (4, 11), 7.0),
+    # Restrict the free-aniline estimate to an isolated phenyl ring with
+    # only H or alkyl substituents. Heteroaryl and electron-poor amines
+    # need additional electronic and solvent context.
+    ("NH", "[NX3;+0;H2]c1" + "[cH,$([c;R1]-[CX4])]" * 5 + "1",
+     "aromatic amine NH", (2, 6), 3.7),
+    ("NH", "[NX3;+0;$([NH2][CX4]),$([NH]([CX4])[CX4])]", "NH", (0.5, 5), 2.0),
+    ("OH", "[OH;+0]c", "phenol OH", (4, 12), 6.0),
+    ("benzylic / allylic", "[CH3]c", "aryl methyl", (2, 2.7), 2.35),
+    ("benzylic / allylic", "[CH3]C=C", "allylic methyl", (1.5, 2.2), 1.8),
+    ("benzylic / allylic", "[CH2](c)[CX4]", "benzylic methylene", (2.2, 3.3), 2.7),
+    ("acyl methyl", "[CH3]C(=O)[O,N]", "acetyl methyl", (1.7, 2.4), 2.05),
+    ("acyl methyl", "[CH3]C(=O)c", "aryl ketone methyl", (2.3, 2.9), 2.55),
+    ("acyl methyl", "[CH3]C(=O)[CX4]", "alkyl ketone methyl", (1.9, 2.5), 2.15),
+    ("C–O", "[CH3]O[CX4]", "ether methoxy", (3.1, 3.7), 3.35),
+    ("C–O", "[CH3][OH]", "alcohol methyl", (3.2, 3.9), 3.5),
+    ("C–O", "[CH2]([CX4])OC=O", "ester OCH₂", (3.8, 4.6), 4.15),
+    ("C–O", "[CH2]([CX4])[OH]", "primary alcohol CH₂", (3.3, 4.1), 3.65),
+    ("C–O", "[CH]([CX4])([CX4])[OH]", "secondary alcohol CH", (3.3, 4.5), 3.9),
+    ("C–O", "[CH2](c)OC=O", "benzyl ester OCH₂", (4.8, 5.6), 5.15),
+    ("C–O", "[CH2](c)O", "benzylic OCH₂", (4.2, 5.1), 4.6),
+    ("ether methylene", "[CH2](c)O", "benzylic OCH₂", (4.2, 5.1), 4.6),
+    ("C–N", "[CH3][NX3;+0]C=O", "amide N-methyl", (2.6, 3.5), 3.0),
+    ("C–N", "[CH2]([CX4])[NX3;+0;!R]([CX4])[CX4]", "tertiary amine CH₂", (2.1, 3.2), 2.6),
+    ("alkyl", "[CH3][CH2][NX3;+0;!$(N-[!#6]);!$(N-[c,CX3,CX2])]", "N-ethyl methyl", (0.8, 1.5), 1.1),
+    ("alkyl", "[CH3][CX4;!$(C-[!#6])]", "alkyl methyl", (0.7, 1.5), 1.0),
+]
+_proton_patterns = [(parent, Chem.MolFromSmarts(pattern), label, window, ppm)
+                    for parent, pattern, label, window, ppm in _proton_rules]
+
+
+def _proton_estimates(m, env):
+    estimates = {}
+    for parent, pattern, label, window, ppm in _proton_patterns:
+        for i, *_ in m.GetSubstructMatches(pattern, uniquify=False):
+            if env.get(i, (None,))[0] == parent:
+                estimates.setdefault(i, (label, window, ppm))
+    return estimates
+
+
 def _acetal_ranks(m):
     """Include mirror symmetry in an achiral medium, retaining local stereo."""
     pattern = Chem.MolFromSmarts("[CH]1(O[CH]([CH3])C(=O)[CH]([CH3])O1)[#6]")
@@ -231,6 +281,7 @@ def _signals(name, protons, equal_j=False):
     for label, p, h, c in _shift_rules:
         for match in m.GetSubstructMatches(Chem.MolFromSmarts(p), uniquify=False):
             env.setdefault(match[0], (label, h if protons else c))
+    estimates = _proton_estimates(m, env) if protons else {}
     rows = []
     for rank in sorted(set(ranks)):
         ids = tuple(i for i, r in enumerate(ranks) if r == rank)
@@ -295,6 +346,9 @@ def _signals(name, protons, equal_j=False):
                     b.GetTotalNumHs() == 2 and ranks[b.GetIdx()] == rank for b in a.GetNeighbors()):
                 multiplicity = "s"
         ppm = np.mean(window) if window else np.nan
+        if i in estimates and label != "resonance equivalent" and all(
+                estimates.get(j) == estimates[i] for j in ids):
+            label, window, ppm = estimates[i]
         if label == "aromatic" and i in aryl:
             ppm = aryl[i]
             window = min(window[0], ppm), max(window[1], ppm)
@@ -331,9 +385,54 @@ def _signals(name, protons, equal_j=False):
     ).sort_values("ppm", ascending=False, ignore_index=True)
 
 
-def predict_h_nmr(name, *, equal_j=False, couplings=None):
+def _condition_protons(mol, table, solvent, shift_model, *, split_pairs=False):
+    from ._shift_v2 import _refine_v2, _solvent, _SOLVENTS
+
+    medium = _solvent(solvent) if isinstance(solvent, str) else ""
+    if not isinstance(solvent, str) or (solvent.strip() and not medium):
+        raise ValueError("Use one NMR solvent: " + ", ".join(_SOLVENTS))
+    if shift_model:
+        # Retain the original groups for atom-indexed couplings and ring simulation.
+        table = _refine_v2(mol, table, shift_model, medium, split_pairs=split_pairs)
+    if "method" not in table:
+        table = table.assign(method="rule", support=0)
+    table["solvent"] = medium
+    table["exchange_risk"] = False
+    # Illustrative neutral-solute shifts, not universal solvent offsets.
+    # DMSO accepts H bonds; an ortho carbonyl can instead bind a phenol internally.
+    centers = {
+        "CDCl3": {"amide NH": 6.0, "anilide NH": 7.7},
+        "DMSO-d6": {"phenol OH": 9.5, "amide NH": 7.8, "anilide NH": 9.9,
+                    "alcohol OH": 4.7, "aromatic amine NH": 5.0, "acid OH": 12.3},
+    }.get(medium, {})
+    ortho = {hit[0] for hit in mol.GetSubstructMatches(Chem.MolFromSmarts("[OH]ccC=O"))}
+    alcohol = {hit[0] for hit in mol.GetSubstructMatches(Chem.MolFromSmarts("[OH;+0][CX4]"))}
+    for row in table.itertuples():
+        if row.splitting != "exchange":
+            continue
+        if medium in ("D2O", "CD3OD"):
+            table.at[row.Index, "exchange_risk"] = True
+            continue
+        if row.method != "rule":
+            continue
+        group = row.environment
+        if group == "OH" and alcohol.issuperset(row.atoms):
+            group = "alcohol OH"
+        if group in centers:
+            if group == "phenol OH" and not ortho.isdisjoint(row.atoms):
+                continue
+            table.loc[row.Index, ["ppm", "method", "support"]] = [centers[group], "rule + " + medium, 0]
+    return table.sort_values("ppm", ascending=False, ignore_index=True)
+
+
+def predict_h_nmr(name, *, equal_j=False, couplings=None, solvent="", shift_model=""):
     """Estimate proton shifts and splitting. Supported benzene rings use additive
-    substituent effects; other positions use range midpoints. Supply resolved (atom, atom, J Hz)
+    substituent effects. Other sites use local group estimates or range
+    midpoints. NH and OH positions depend strongly on sample conditions.
+    Use solvent="DMSO-d6" or "CDCl3" for selected NH/OH estimates.
+    D2O and CD3OD flag possible exchange loss but retain structural H counts.
+    Pass a local V2 JSON path as shift_model for supported group centers;
+    ppm_range remains the rule range. Supply resolved (atom, atom, J Hz)
     triples for adjacent H-bearing sites, indexed from zero. These replace
     splitting at the listed sites only; include every resolved partner.
     Use equal_j instead for matching saturated vicinal J values.
@@ -341,6 +440,8 @@ def predict_h_nmr(name, *, equal_j=False, couplings=None):
     """
     mol = molecule(name)
     table = _signals(mol, True, equal_j)
+    if solvent != "" or shift_model:
+        table = _condition_protons(mol, table, solvent, shift_model)
     if couplings is None:
         return table
     if equal_j or not isinstance(couplings, (list, tuple)) or not couplings:

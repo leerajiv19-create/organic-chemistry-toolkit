@@ -4,11 +4,11 @@ from rdkit import Chem
 
 from ._carbonyl_flow import _Replay
 from ._exam_workups import _row
+from ._site_reasoning import _GRIGNARD
 
 
 _AMIDE = Chem.MolFromSmarts("[#6]-[CX3](=O)-[NX3;H1,H2;+0]")
 _CARBONATE = Chem.MolFromSmarts("[CH3,CH2]-[OX2]!@[CX3](=O)!@[OX2]-[CH3,CH2]")
-_RMgX = Chem.MolFromSmarts("[#6]-[Mg;D2]-[Cl,Br,I;D1]")
 _DRY = {"", "ether", "dryether", "diethylether", "thf", "drythf"}
 
 
@@ -20,7 +20,7 @@ def _hydrocarbon_except(mol, indices):
 
 
 def _scope(m, partner, medium):
-    match = partner.GetSubstructMatch(_RMgX)
+    match = partner.GetSubstructMatch(_GRIGNARD)
     if (medium not in _DRY or not match or not _hydrocarbon_except(partner, match[1:])
             or partner.GetAtomWithIdx(match[0]).GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED):
         return None

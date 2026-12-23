@@ -6,6 +6,7 @@ from rdkit.Chem import Draw
 from scipy.interpolate import PchipInterpolator
 from IPython.display import display
 import numpy as np
+from ._aromatic_preference import _refine_eas_scores
 from ._plots import _show, _subplots
 from rdkit.Chem import rdChemReactions
 from .core import _mol_label, _safe_gasteiger, molecule
@@ -238,6 +239,12 @@ _RETRO_TEMPLATES = [
         "C-C disconnection",
     ),
     (
+        "Carboxylic acid from an explicit carbon dioxide partner",
+        "[#6:1][C:2](=[O:3])[OH:4]>>[#6:1][Mg]Br.[O:3]=[C:2]=[OH0:4]",
+        "Grignard addition to CO2",
+        "C-C disconnection",
+    ),
+    (
         "Carboxylic acid from Grignard carboxylation",
         "[#6:1]C(=O)[OH]>>[#6:1][Mg]Br",
         "Grignard carboxylation",
@@ -305,6 +312,12 @@ _RETRO_TEMPLATES = [
     ),
     # Ethers & amines
     (
+        "Beta-amino ester from alkyl acrylate and secondary amine",
+        "[OX2;$(O[CX4]):5][C:3](=[O:4])[CH2:2][CH2:1]!@[NX3;H0;+0:6]>>[O:5][C:3](=[O:4])[CH:2]=[CH2:1].[NH:6]",
+        "aza-Michael addition",
+        "C-N disconnection",
+    ),
+    (
         "Beta-amino ketone from enone and amine",
         "[#6:5][C:3](=[O:4])[CX4;!H0:2][CX4:1]!@[NX3;+0;H0,H1:6]>>[#6:5][C:3](=[O:4])[C:2]=[C:1].[N:6]",
         "aza-Michael addition",
@@ -324,7 +337,7 @@ _RETRO_TEMPLATES = [
     ),
     (
         "Primary amine from nitrile reduction",
-        "[CX4;H2:1][NH2:2]>>[C:1]#[N:2]",
+        "[CX4;H2;$([C][#6]):1][NH2:2]>>[CH0:1]#[NH0:2]",
         "LiAlH4 nitrile reduction",
         "Reduction",
     ),
@@ -424,8 +437,8 @@ _RETRO_TEMPLATES = [
         "C-C disconnection",
     ),
     # Alkyl halides from alcohols
-    ("Alkyl halide from alcohol", "[CX4:1][Cl]>>[C:1]O", "alcohol to chloride", "FGI"),
-    ("Alkyl halide from alcohol", "[CX4:1][Br]>>[C:1]O", "alcohol to bromide", "FGI"),
+    ("Alkyl halide from alcohol", "[C@;X4;!H0;+0:1]Cl>>[C@@:1]O", "alcohol to chloride", "FGI"),
+    ("Alkyl halide from alcohol", "[C@;X4;!H0;+0:1]Br>>[C@@:1]O", "alcohol to bromide", "FGI"),
     ("Alkyl halide from alcohol", "[CX4:1][I]>>[C:1]O", "alcohol to iodide", "FGI"),
 ]
 
@@ -493,7 +506,7 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
         rxn = _reverse_rule(smarts)
         if rxn is None:
             continue
-        groups, _, capped = _syn_groups(rxn, [mol])
+        groups, _, capped = _syn_groups(rxn, [mol], reverse_of=forward_name)
         keys = set(groups)
         if forward_name in ("Diels-Alder", "alkene chloromethoxylation", "alkene bromomethoxylation") and check_forward:
             for key, precursors in groups.items():
@@ -582,7 +595,7 @@ synthesis_library = {
     # Reduction
     "carbonyl reduction": "[CX3;!$(C(=O)[!#6;!#1]):1]=[O:2]>>[C:1][OH:2]",
     "alkene hydrogenation": "[C:1]=[C:2]>>[C:1][C:2]",
-    "nitrile reduction": "[C:1]#[N:2]>>[CH2:1][NH2:2]",
+    "nitrile reduction": "[C;+0;$([C][#6]):1]#[N;+0:2]>>[CH2:1][NH2:2]",
     # Alkene reactions
     "epoxidation": "[CX3:1]=[CX3:2]>>[C:1]1O[C:2]1",
     "dihydroxylation": "[CX3:1]=[CX3:2]>>[C:1](O)[C:2]O",
@@ -590,7 +603,7 @@ synthesis_library = {
     # Substitution
     "halide to alcohol": "[C@;X4;!H0;+0:1][Cl,Br,I]>>[C@@:1]O",
     "halide to nitrile": "[C@;X4;!H0;+0:1][Cl,Br,I]>>[C@@:1]C#N",
-    "alcohol to bromide": "[CX4:1][OH]>>[C:1]Br",
+    "alcohol to bromide": "[C@;X4;!H0;+0:1][OH]>>[C@@:1]Br",
     # Elimination (sp3 beta-C required to avoid allenes)
     "dehydrohalogenation": "[CX4;!H0:1][CX4:2][Cl,Br,I]>>[C:1]=[C:2]",
     "alcohol dehydration": "[CX4;!H0:1][CX4:2][OH]>>[C:1]=[C:2]",
@@ -888,7 +901,7 @@ def _eas_site_scores(mol):
                 continue
             if all(not mol.GetAtomWithIdx(n).GetTotalNumHs() for n in (ring[i - 1], ring[(i + 1) % 6])):
                 scores[idx] -= 1.5
-    return scores, directors
+    return _refine_eas_scores(mol, scores), directors
 
 
 def aromatic_directing(name, *, return_details=False):

@@ -9,6 +9,21 @@ from organic_chemistry_toolkit import predict_reaction
 from organic_chemistry_toolkit._independent_review import _verify
 
 
+@pytest.mark.parametrize("key", ["Cl2", "Br2"])
+def test_anti_halogenation_rejects_syn_and_remote_inversion(key):
+    start = "C[C@@H](Br)C/C=C/C"
+    report = predict_reaction(start, key, enumerate_faces=True)
+    assert len(report["favored_groups"]) == 2
+    assert all(item["stereo"] == "pass" for item in report["audit"]["independent"])
+    element = key[:-1]
+    for remote, right in (("@@", "@@"), ("@", "@")):
+        wrong = Chem.CanonSmiles(f"C[C{remote}H](Br)C[C@@H]({element})[C{right}H](C){element}")
+        assert (wrong,) not in report["favored_groups"]
+        report["candidates"].at[0, "products"] = (wrong,)
+        assert _verify(report, [Chem.MolFromSmiles(start)])[0]["status"] == "fail"
+    assert not predict_reaction("CC=CCC", key)["favored_groups"]
+
+
 def test_independent_arrow_inventory_detects_reversed_flow():
     from organic_chemistry_toolkit._independent_review import _electron_check
     before = Chem.MolFromSmiles("CBr.[Cl-]")
@@ -17,6 +32,20 @@ def test_independent_arrow_inventory_detects_reversed_flow():
     arrows = [(2, (2, 0), 0), ((0, 1), 1, 0)]
     assert _electron_check(before, arrows, after) == "pass"
     assert _electron_check(before, [(t, s, c) for s, t, c in arrows], after) == "fail"
+
+
+def test_aromatic_replay_requires_correct_proton_and_pi_bond():
+    from organic_chemistry_toolkit._independent_review import _electron_check
+    from organic_chemistry_toolkit.electron_flow import _path
+
+    m = Chem.MolFromSmiles("Cc1ccccc1")
+    report = predict_reaction(m, "Br2/FeBr3")
+    assert len(report["candidates"]) == 3
+    for row in report["candidates"].itertuples():
+        _, before, moves, after = _path(m, "Br2/FeBr3", row)[-1]
+        assert _electron_check(before, moves, after) == "pass"
+        assert _electron_check(before, moves[:-1], after) != "pass"
+        assert _electron_check(before, [(t, s, c) for s, t, c in moves], after) != "pass"
 
 
 def _case(smiles, key, second=None):
@@ -28,6 +57,24 @@ def _tamper(report, **changes):
     frame = report["candidates"]
     for name, value in changes.items():
         frame.at[frame.index[0], name] = value
+
+
+@pytest.mark.parametrize("key,wrong", [("Na/NH3", r"CC/C=C\C"), ("Lindlar", "CC/C=C/C")])
+def test_partial_reduction_rejects_opposite_geometry(key, wrong):
+    for start in ("CCC#CC", "CC#CCC", "C(#CCC)C"):
+        report, inputs = _case(start, key)
+        assert _verify(report, inputs)[0]["stereo"] == "pass"
+        _tamper(report, products=(Chem.CanonSmiles(wrong),))
+        rejection = _verify(report, inputs)[0]
+        assert rejection["atoms"] == "pass"
+        assert rejection["stereo"] == rejection["status"] == "fail"
+
+
+def test_radical_hbr_rejects_alternative_at_wrong_site():
+    report, inputs = _case("C=CCC1CCCCC1", "HBr/ROOR")
+    assert all(a["mechanism"] == "pass" for a in _verify(report, inputs))
+    _tamper(report, products=report["candidates"].iloc[1].products)
+    assert _verify(report, inputs)[0]["mechanism"] == "fail"
 
 
 def test_hydride_site_check_rejects_the_other_isomer_with_the_same_formula():
@@ -80,6 +127,21 @@ def test_isotope_replacement_preserves_total_hydrogen():
     _tamper(report, products=("CCC",))
     wrong = _verify(report, inputs)[0]
     assert wrong["atoms"] == "pass" and wrong["isotopes"] == "fail"
+
+
+@pytest.mark.parametrize("start,reagent,wrong", [
+    ("C=CCC", "D2/Pd-C", "[2H]CCCC[2H]"),
+    ("C[13CH2]SCC", "mCPBA", "[13CH3]CS(=O)CC"),
+])
+def test_label_inventory_alone_cannot_verify_positions(start, reagent, wrong):
+    report, inputs = _case(start, reagent)
+    assert _verify(report, inputs)[0]["isotopes"] == "pass"
+    _tamper(report, products=(wrong,))
+    check = _verify(report, inputs)[0]
+    assert check["isotope_delta"] == check["expected_isotope_delta"]
+    assert check["atoms"] == check["skeleton"] == "pass"
+    assert check["isotopes"] == "pass"
+    assert check["isotope_positions"] == check["status"] == "fail"
 
 
 def test_charged_endpoint_is_not_a_closed_equation():

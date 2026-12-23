@@ -37,9 +37,10 @@ def _is_profile(operation):
     return operation in _profiles or operation not in reaction_registry
 
 
-def _predict(substrate, operation, partner, *, solvent="", temperature=None):
+def _predict(substrate, operation, partner, *, solvent="", temperature=None, enumerate_faces=False):
     if _is_profile(operation):
-        report = predict_reaction(substrate, operation, second=partner, solvent=solvent, temperature=temperature)
+        report = predict_reaction(substrate, operation, second=partner, solvent=solvent,
+                                  temperature=temperature, enumerate_faces=enumerate_faces)
         rows = [
             (r.products, r.template, r.rank, report["reasoning"])
             for r in report["candidates"].itertuples()

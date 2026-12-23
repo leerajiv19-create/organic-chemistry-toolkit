@@ -176,7 +176,7 @@ def test_lecture_projects(studio):
                 assert [s.product for s in answers[0][1]][:4] == [
                     "CCC=O", "CCCBr", "CC[CH2][Mg][Br]", "CCCC(O)CC"]
     field("Example collection").value = "General"
-    assert field("M1").value == "c1ccccc1"
+    assert field("Structure").value == "c1ccccc1"
 
 
 def test_advanced_examples_and_intermediates(studio):
@@ -202,8 +202,6 @@ def test_advanced_examples_and_intermediates(studio):
         if label == "Convergent ketone":
             assert path[3].partner == path[2].product and path[3].substrate == path[1].product
         field("Apply scheme").click()
-        field("Layout").value = "Linear"
-        field("Layout").value = "Freeform"
         field("Run synthesis").click()
         assert not field("Export HTML").disabled
         assert [s.product for s in ui.last_result["answers"][0][1]] == products
@@ -213,16 +211,18 @@ def test_conditions_starts_and_projects(studio):
     ui, field, widgets = studio
     field("Studio example").value = "Find the starting material"
     field("Load example").click()
-    field("Layout").value = "Freeform"
+    assert not any(getattr(c, "description", "") == "Layout" for c in widgets())
     field("X").value = 87
     field("Save project").click()
     link = next(c.value for c in widgets() if isinstance(c, w.HTML) and "application/json;base64" in c.value)
     data = b64decode(link.split("base64,")[1].split('"')[0])
     field("New scheme").click()
-    field("Layout").value = "Linear"
+    saved = json.loads(data)
+    assert saved["layout"] == "Freeform"
+    data = json.dumps(dict(saved, layout="Linear")).encode()
     field("Open project").value = (dict(name="synthesis.json", type="application/json", size=len(data),
                                         content=memoryview(data), last_modified=datetime.now(timezone.utc)),)
-    assert field("Layout").value == "Freeform" and field("X").value == 87
+    assert field("X").value == 87
     field("Run synthesis").click()
     field("Apply scheme").click()
     assert field("Structure").value == "CCCO" and field("Starts").value == ""
@@ -230,42 +230,48 @@ def test_conditions_starts_and_projects(studio):
     assert field("Starts").value and field("Structure").value == "?"
     field("Studio example").value = "Substitution or elimination"
     field("Load example").click()
-    field("°C").value = "20"
-    field("Layout").value = "Freeform"
     field("Edit arrow").value = 0
+    field("°C").value = "20"
+    field("Set arrow").click()
     assert field("Solvent").value == "water" and field("°C").value == "20"
     field("Run synthesis").click()
     assert all(path[0].settings == dict(solvent="water", temperature=20) for _, path in ui.last_result["answers"])
     field("Solvent").value = "DMSO"
-    field("Layout").value = "Linear"
-    assert field("Layout").value == "Freeform"
+    field("Save project").click()
+    assert any(isinstance(c, w.HTML) and "Discard edit before saving" in c.value for c in widgets())
     field("Set arrow").click()
-    field("Layout").value = "Linear"
+    field("Edit arrow").value = -1
+    field("Edit arrow").value = 0
     assert field("Solvent").value == "DMSO"
 
 
 def test_partner_insertion_and_shared_edits(studio):
     ui, field, _ = studio
     field("New scheme").click()
-    field("M1").value = "CC=O"
-    field("A1").value = "Grignard"
-    field("Partner 1").value = "C[Mg]Br"
+    field("Structure").value = "CC=O"
+    field("Add arrow").click()
+    field("Add node").click()
+    field("Structure").value = "C[Mg]Br"
+    field("Edit arrow").value = 0
+    field("Operation").value = "Grignard"
+    field("Partner").value = 2
+    field("Set arrow").click()
     field("Insert arrow").click()
-    assert field("Partner 2").value == "C[Mg]Br"
+    field("Edit arrow").value = 1
+    assert field("Partner").value == 2
+    field("Edit arrow").value = 0
     field("Delete arrow").click()
-    field("Layout").value = "Freeform"
     field("Edit arrow").value = 0
     assert field("Partner").value == 2
-    field("Layout").value = "Linear"
     field("Run synthesis").click()
     assert ui.last_result["answers"][0][0][1] == "CC(C)O"
     field("Studio example").value = "One alcohol, two products"
     field("Load example").click()
     field("Node").value = 1
     field("X").value = 275
-    field("Layout").value = "Linear"
-    field("M2").value = "CCO"
-    field("Layout").value = "Freeform"
+    field("Structure").value = "CCO"
+    field("Node").value = 0
+    field("Node").value = 1
     assert field("X").value == 275 and field("Structure").value == "CCO"
     field("Run synthesis").click()
     assert len(ui.last_result["answers"][0][1]) == 3

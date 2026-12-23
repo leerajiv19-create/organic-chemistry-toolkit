@@ -8,7 +8,7 @@ lost fragment, and a product alone cannot identify an arbitrary protecting group
 def _families():
     from ._carbonyl_routes import _families as carbonyl_routes
     from ._boronate_families import _boronate_families
-    from ._advanced_families import _advanced_families
+    from ._advanced_families import _advanced_families, _ALKOXY_SITE
     yield from _boronate_families()
     yield from _advanced_families()
     yield from carbonyl_routes()
@@ -93,6 +93,7 @@ def _families():
         ("dimethylamination", "N(C)C", "N([CH3])[CH3]", "Dimethylamine"),
     ):
         site = activated + "F"
+        inverse_site = activated
         scope = "; nitro-activated aryl fluoride only"
         if name == "amination":
             # Couple activation and halogen at the same ipso atom. The inverse
@@ -101,11 +102,12 @@ def _families():
                     "$(c1(Cl)ccccn1),$(c1(Cl)ccncc1):1][F,Cl]")
             scope = "; ortho/para nitroaryl fluoride or 2-/4-chloropyridine"
         elif name == "methoxylation":
-            site = activated.replace(":1]", ",$(c1ccccn1),$(c1ccncc1):1]") + "F"
-            scope = "; ortho/para nitroaryl fluoride or 2-/4-fluoropyridine"
+            site = _ALKOXY_SITE + "F"
+            inverse_site = _ALKOXY_SITE
+            scope = "; ortho/para ring N, nitro, cyano, ester, ketone or sulfone activation. Check ester exchange."
         yield (
             "SNAr " + name, site + ">>[c:1]" + fragment,
-            activated + query + ">>[c:1]F", reagent + scope,
+            inverse_site + query + ">>[c:1]F", reagent + scope,
             ("Fc1ccc([N+](=O)[O-])cc1",), ("O=[N+]([O-])c1ccc(" + fragment + ")cc1",),
         )
 
@@ -259,7 +261,7 @@ def _families():
     yield (
         "secondary amine reductive amination",
         "[CX3;!$(C(=O)[!#6]):1]=O.[NH:2]([CX4:3])[CX4:4]>>[C:1][N:2]([C:3])[C:4]",
-        "[CX4;H1,H2:1]!@[NX3;H0;+0:2]([CX4:3])[CX4:4]>>[C:1]=O.[NH:2]([C:3])[C:4]",
+        "[CX4;H1,H2,H3:1]!@[NX3;H0;+0:2]([CX4:3])[CX4:4]>>[C:1]=O.[NH:2]([C:3])[C:4]",
         "Iminium formation and selective reduction", ("CC=O", "CNC"), ("CCN(C)C",),
     )
     yield (
@@ -273,12 +275,6 @@ def _families():
         "[#6:1][C:2](=[O:3])!@[#6:4]>>[#6:1][C:2](=[O:3])N(C)OC.[#6:4][Li]",
         "Organolithium addition then hydrolysis of chelated intermediate",
         ("CC(=O)N(C)OC", "CC[Li]"), ("CCC(C)=O",),
-    )
-    yield (
-        "sulfonamide formation", "[#6:1][S:2](=[O:3])(=[O:4])Cl.[NH2:5][#6:6]"
-        ">>[#6:1][S:2](=[O:3])(=[O:4])[NH:5][#6:6]",
-        "[#6:1][S:2](=[O:3])(=[O:4])!@[NH:5][#6:6]>>[#6:1][S:2](=[O:3])(=[O:4])Cl.[NH2:5][#6:6]",
-        "Sulfonyl chloride, primary amine and base", ("CS(=O)(=O)Cl", "CCN"), ("CCNS(C)(=O)=O",),
     )
     yield (
         "primary amine sulfonyl deprotection", "[#6:1][NH:2]S(=O)(=O)c1ccc([CH3])cc1>>[#6:1][NH2:2]",

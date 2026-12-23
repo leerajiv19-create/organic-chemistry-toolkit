@@ -78,6 +78,7 @@ field("reaction").value = "Wittig reaction"
 field("second").value = "C[CH-][P+](c1ccccc1)(c1ccccc1)c1ccccc1"
 field("Run tool").click()
 assert {g[0] for g in ui.last_result["outcomes"]} == {"CC=CC", "C/C=C/C", r"C/C=C\\C"}
+assert {g[0] for g in ui.last_result["product_outcomes"]} == {"C/C=C/C", r"C/C=C\\C"}
 def shortcut(label):
     next(w for w in controls(ui.children[0]) if getattr(w, "description", "") == label).click()
 
@@ -138,8 +139,21 @@ assert selector.value == "plan_retrosynthesis"
 field("inventory").value = "['CCO', 'CC(=O)O']"
 field("stock_only").value = True
 field("Run tool").click()
-assert ui.last_result["steps"].reaction.tolist() == ["esterification"]
+routes = ui.last_result["steps"].groupby("route", sort=False)
+assert [group.reaction.tolist() for _, group in routes] == [
+    ["esterification"], ["alcohol mesylation", "sulfonate to acetate"],
+    ["anhydride condensation", "alcohol acetylation with acetic anhydride"]]
+assert ui.last_result["steps"].check.eq("exact_match").all()
 tabs.selected_index = 2
+field("Example level").value = "Challenge"
+field("Example").value = "Converge on ethyl pentanoate"
+field("Load route example").click()
+assert field("Reverse search").value == "Compare routes"
+assert field("Total steps").value == 6 and field("Trace all target carbon to stock").value
+field("Example level").value = "Beginner"
+assert "Converge on ethyl pentanoate" not in field("Example").options
+assert field("Total steps").value == 6  # Browsing does not overwrite edits.
+field("Example level").value = "All examples"
 field("Reverse search").value = "Skeletons and cuts"
 field("Target").value = "CC(O)CC"
 field("Analyse cuts").click()
@@ -158,8 +172,16 @@ field("Structure").value = isomer
 assert not field("Set exact target").disabled
 field("Set exact target").click()
 assert field("Target").value == isomer and not field("Allow extra final stereo").value
+field("Search order").value = "learned"
+field("Stop at first exact stock match").value = True
+assert field("Require exact stereo").disabled and field("Routes to show").disabled
 field("Compare routes").click()
+assert ui.last_result["search"] == "learned"
+assert ui.last_result["first_match"] and ui.last_result["found"] == 1
 assert ui.last_result["status"] == "stock matched"
+field("Search order").value = "hybrid"
+field("Compare routes").click()
+assert ui.last_result["search"] == "hybrid" and ui.last_result["status"] == "stock matched"
 field("Total steps").value = 20
 assert field("Total steps").value == 20
 field("Search order").value = "astar"
@@ -167,6 +189,7 @@ field("Trace all target carbon to stock").value = True
 assert field("Only from stock").value and field("Only from stock").disabled
 field("Example").value = "Inspect a competing site"
 field("Load route example").click()
+assert not field("Stop at first exact stock match").value and not field("Routes to show").disabled
 field("Skip disfavored steps").value = True
 field("Compare routes").click()
 assert ui.last_result["status"] == "no route within limits"
@@ -175,12 +198,20 @@ field("Load route example").click()
 field("Exclude templates · separate with ;").value = "ester aminolysis"
 field("Compare routes").click()
 assert not ui.last_result["found"]
+"""))
+    book.cells.append(nbformat.v4.new_code_cell("""
 for example in field("Example").options:
     field("Example").value = example
     field("Load route example").click()
     field("Compare routes").click()
     assert not field("Export HTML").disabled, example
     assert ui.last_result["status"] == "stock matched", example
+    if example == "Converge on ethyl pentanoate":
+        path = ui.last_result["steps"].query("route == 1")
+        assert len(path) == 6 and len(path.iloc[-1].depends_on) == 2
+        assert {v[1] for v in path.iloc[-1].route_origins.values()} == {"CCCC(=O)O", "CCBr", "O=C=O"}
+"""))
+    book.cells.append(nbformat.v4.new_code_cell("""
 # Exercise the ester export independently of preset ordering.
 field("Example").value = "Compare ester routes"
 field("Load route example").click()

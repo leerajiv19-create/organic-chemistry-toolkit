@@ -50,6 +50,19 @@ def test_exhaustive_and_single_addition_are_distinct():
     assert all(s.count("O") == 2 for s, in kit.predict_reaction(start, "OsO4")["candidates"].products)
 
 
+@pytest.mark.parametrize("start,key,product", [
+    ("C1=CC=CC1", "HCl", "ClC1C=CCC1"), ("C1CC=CC=C1", "HBr", "BrC1C=CCCC1"),
+    ("C1=CC=CCCC1", "HCl", "ClC1C=CCCCC1"),
+])
+def test_cyclic_diene_two_paths_one_preferred_product(start, key, product):
+    for drawing in Chem.MolToRandomSmilesVect(Chem.MolFromSmiles(start), 4, randomSeed=80):
+        report = kit.predict_reaction(drawing, key)
+        assert report["favored_groups"] == [(product,)] and report["favored"] == (product,)
+        assert sorted(report["candidates"]["rank"]) == ["alternative", "favored", "favored"]
+    assert not kit.predict_reaction(start, key, "water")["favored_groups"]
+    assert not kit.predict_reaction(start, key, temperature=80)["favored_groups"]
+
+
 def test_diene_preference_needs_both_resonance_and_conjugation():
     for start in ("C=C/C=C/c1ccccc1", "c1ccccc1/C=C/C=C"):
         r = kit.predict_reaction(start, "HCl")

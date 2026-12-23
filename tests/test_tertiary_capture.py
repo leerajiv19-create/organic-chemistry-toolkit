@@ -14,7 +14,12 @@ from organic_chemistry_toolkit._product_review import _review
 @pytest.mark.parametrize("start,paths,steps", [("CC[C@](I)(C)CCC", 7, 16), ("C[C@]1(Cl)[C@H](C)CCC1", 5, 12)])
 def test_profile_replays_both_faces_and_elimination(start, paths, steps):
     result = predict_reaction(start, "MeOH")
-    assert not result["favored_groups"] and not result["minor_groups"]
+    assert result["favored"] is None and not result["minor_groups"]
+    ethers = result["candidates"].query("mechanism == 'SN1'")
+    assert len(ethers) == 2 and set(result["favored_groups"]) == set(ethers.products)
+    assert len({Chem.CanonSmiles(p, useChiral=False) for p, in ethers.products}) == 1
+    for reagent, temp in (("MeOH", 65), ("EtOH", 20)):
+        assert not predict_reaction(start, reagent, temperature=temp)["favored_groups"]
     assert len(result["candidates"]) == paths
     assert all(p["net_balance"] == p["mechanism"] == "pass" for p in result["audit"]["independent"])
     replay = generate_mechanism(start, "MeOH", show=False)["steps"]
@@ -103,3 +108,41 @@ def test_other_reagent_or_competing_solvent_falls_through():
     m = Chem.MolFromSmiles("CC[C@](I)(C)CCC")
     for key, medium in (("MeOH", "ethanol"), ("EtOH", "water"), ("NaOMe", "meoh")):
         assert capture._predict(m, key, medium, None, []) is None
+
+
+@pytest.mark.parametrize("start,conditions,preferred,steps", [
+    ("CC(C)(Br)c1ccccc1", "water", "CC(C)(O)c1ccccc1", 5),
+    ("CCC(I)(c1ccccc1)c1ccccc1", "H2O", "CCC(O)(c1ccccc1)c1ccccc1", 5),
+    ("CC(Br)(c1ccccc1)c1ccccc1", "heat, DMSO", "C=C(c1ccccc1)c1ccccc1", 2),
+    ("CCCCC(I)(c1ccccc1)c1ccccc1", "DMSO, heat", "CCCC=C(c1ccccc1)c1ccccc1", 2),
+])
+def test_equivalent_arms_and_benzylic_solvent(start, conditions, preferred, steps):
+    for s in Chem.MolToRandomSmilesVect(Chem.MolFromSmiles(start), 5, randomSeed=100):
+        result = predict_reaction(s, conditions)
+        assert result["favored_groups"] == [(Chem.CanonSmiles(preferred),)]
+        assert not result["excluded"]
+        assert all(a["net_balance"] == a["mechanism"] == "pass" for a in result["audit"]["independent"])
+        flow = generate_mechanism(s, conditions, show=False)["steps"]
+        assert flow.independent_electrons.tolist() == ["pass"] * steps
+        if conditions in {"H2O", "water"}:
+            assert set(result["candidates"].mechanism) == {"SN1", "E1"}
+            assert not predict_reaction(s, conditions, temperature=75)["favored_groups"]
+
+
+@pytest.mark.parametrize("start", [
+    "CC(C)(Br)c1ccccc1", "CC(Br)c1ccccc1", "CCC(Br)(c1ccccc1)c1ccc(C)cc1",
+    "CC(C)C(Br)(c1ccccc1)c1ccccc1", "CC(Cl)(c1ccccc1)c1ccccc1", "CC(Br)(c1ccccc1)c1ccccc1.O",
+])
+def test_hot_dmso_not_universal_elimination(start):
+    assert predict_reaction(start, capture._HOT)["candidates"].empty
+
+
+def test_remote_geminal_substitution_leaves_only_one_stereocenter():
+    for tag in ("@", "@@"):
+        start = f"CC[C{tag}]1(Br)CC(C)(C)CC1"
+        result = predict_reaction(start, "CH3OH")
+        assert set(result["favored_groups"]) == {
+            (Chem.CanonSmiles(f"CC[C{hand}]1(OC)CC(C)(C)CC1"),) for hand in ("@", "@@")}
+        assert len(result["candidates"].query("mechanism == 'E1'")) == 4
+        assert not predict_reaction(start, "CH3OH", temperature=65)["favored_groups"]
+        assert generate_mechanism(start, "CH3OH", show=False)["steps"].independent_electrons.tolist() == ["pass"] * 14

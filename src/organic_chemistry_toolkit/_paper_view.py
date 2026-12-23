@@ -31,10 +31,24 @@ def _paper_view(w, field, select, button, line, problem):
     updating = False
 
     def preview_inputs(*_):
+        from ._problem import _parse_problem, _reaction_inputs, _structure
         from ._reaction_view import _drawing
-        from ._problem import _structure
         images = []
         rows = draft.value.splitlines()
+        if any(row.partition(":")[0].strip().lower() == "reagent" for row in rows):
+            try:
+                destination, data = _parse_problem(draft.value)
+                if destination == "Reactions":
+                    from .core import molecule
+                    fields = _reaction_inputs(data)
+                    for i, key in enumerate(("substrate", "second"), 1):
+                        if fields[key] is not None:
+                            png = _drawing(molecule(fields[key]), f"Input {i}", True)
+                            images.append(w.Image(value=png, format="png"))
+                    redraws.children = (line(*images),)
+                    return
+            except (ValueError, RuntimeError, OverflowError) as exc:
+                images = [w.HTML(escape(str(exc)))]
         if len(rows) == 1 and draft.value.count(">>") == 1:
             stock, target = draft.value.split(">>")
             rows = ["Stock: " + stock.replace(".", ";"), "Target: " + target]

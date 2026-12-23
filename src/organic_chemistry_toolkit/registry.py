@@ -50,7 +50,6 @@ reaction_conditions.update(
         "acetyl alcohol protection": "Acetic anhydride / base",
         "acetyl alcohol deprotection": "Ester hydrolysis",
         "THP alcohol protection": "Dihydropyran, acid catalysis",
-        "THP alcohol deprotection": "Aqueous acid",
         "benzoyl alcohol protection": "Benzoyl chloride / base",
         "benzoyl alcohol deprotection": "Ester hydrolysis",
         "benzyl deprotection": "Hydrogenolysis",
@@ -513,7 +512,7 @@ _exercise_data = r"""
 46 N#Cc1ccccc1 CCCN(CCC)Cc1ccccc1 LiAlH4 nitrile reduction;amine alkylation|CCCBr;amine alkylation|CCCBr
 47a C1=CCCC1 CC(C)=CCCCC=C(C)C reductive ozonolysis;Wittig isopropylidenation;Wittig isopropylidenation
 47b C1=CCCC1 O=C(O)C1C2C=CC(C2)C1C(=O)O allylic bromination;dehydrohalogenation;Diels-Alder|O=C(O)C=CC(=O)O
-47c O=C(O)C1C2C=CC(C2)C1C(=O)O OCC1C(CO)C(CO)CC1CO dihydroxylation;cyclic glycol cleavage;NaBH4 aldehyde reduction;NaBH4 aldehyde reduction;carboxylic acid reduction;carboxylic acid reduction
+47c O=C(O)C1C2C=CC(C2)C1C(=O)O OCC1C(CO)C(CO)CC1CO dihydroxylation;cyclic glycol cleavage;NaBH4 aldehyde reduction;NaBH4 aldehyde reduction;LiAlH4 diacid reduction
 48A CC#CC C/C=C\C Lindlar reduction
 48B C/C=C\C C[C@H]1O[C@H]1C epoxidation
 48C CC#CC C/C=C/C dissolving metal reduction

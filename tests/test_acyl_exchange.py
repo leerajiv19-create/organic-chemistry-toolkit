@@ -38,7 +38,7 @@ def test_no_unjustified_exchange(start, key, options):
     assert predict_reaction(start, key, **options)["candidates"].empty
 
 
-@pytest.mark.parametrize("partner", ["CN", "CNC", "Nc1ccccc1", "CCO"])
+@pytest.mark.parametrize("partner", ["CN", "CNC", "Nc1ccccc1", "CCO", "CCS", "Sc1ccccc1"])
 def test_acid_scavenging_matches_discovered_endpoint(partner):
     args = "CCC(=O)Cl", "acyl chloride + nucleophile"
     prediction = predict_reaction(*args, second=partner)

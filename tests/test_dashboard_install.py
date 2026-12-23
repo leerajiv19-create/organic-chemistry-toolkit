@@ -16,6 +16,81 @@ def _walk(node):
         yield from _walk(child)
 
 
+def test_aromaticity_run_tool_keeps_drawn_layout_and_bonds():
+    from rdkit import Chem
+    from rdkit.Chem import Draw
+
+    ui = kit.dashboard("Index")
+    tabs = ui.children[1]
+    panel = tabs.children[tabs.selected_index]
+
+    def field(label):
+        return next(x for x in _walk(panel) if getattr(x, "description", "") == label)
+
+    field("Function").value = "aromaticity"
+    field("Draw or recall · name").click()
+    canvas = next(x for x in _walk(panel) if hasattr(x, "molfile"))
+    # Identical perimeter coordinates, but zero, double or single central bond.
+    points = [(0, .5), (.866, 1), (1.732, .5), (1.732, -.5), (.866, -1),
+              (0, -.5), (-.866, -1), (-1.732, -.5), (-1.732, .5), (-.866, 1)]
+    for smiles, label in [("C1C=CC=C=CC=CC=C1", "nonaromatic"),
+                          ("C12C=CC=CC=2C=CC=C1", "aromatic"),
+                          ("C12C=CC=CC2C=CC=C1", "nonaromatic")]:
+        drawing = Chem.MolFromSmiles(smiles, sanitize=False)
+        drawing.UpdatePropertyCache()
+        Chem.GetSymmSSSR(drawing)
+        conf = Chem.Conformer(10)
+        conf.Set3D(False)
+        for i, (x, y) in enumerate(points):
+            conf.SetAtomPosition(i, (x, y, 0))
+        drawing.AddConformer(conf)
+        canvas.smiles = Chem.CanonSmiles(smiles)
+        canvas.molfile = Chem.MolToMolBlock(drawing, kekulize=False)
+        canvas.revision += 1
+        with capture_output():
+            field("Run tool").click()
+        assert ui.last_result["classification"] == label
+        expected = Draw.MolToImage(drawing, size=(500, 400),
+                                   highlightAtoms=list(range(10)) if label == "aromatic" else [])
+        assert ui.last_result["image"].tobytes() == expected.tobytes()
+    field("name").value = "c1ccccc1"
+    assert field("Export HTML").disabled
+    with capture_output():
+        field("Run tool").click()
+    assert len(ui.last_result["aromatic_atoms"]) == 6
+
+
+def test_carbohydrate_picker():
+    tabs = kit.dashboard("Index").children[1]
+    panel = tabs.children[tabs.selected_index]
+
+    def field(label):
+        return next(x for x in _walk(panel) if getattr(x, "description", "") == label)
+
+    field("Function").value = "carbohydrate"
+    sugar, ring, entry = field("Sugar"), field("ring"), field("name")
+    assert sugar.value == "D-Glucose"
+    assert {"Sucrose", "Lactose", "Maltose", "Trehalose", "Cellobiose",
+            "L-Psicose", "D-Allulose", "Dihydroxyacetone"} <= set(sugar.options)
+    sugar.value = "L-Ribose"
+    ring.value = "pyranose"
+    with capture_output():
+        field("Run tool").click()
+    assert not field("Export HTML").disabled
+    sugar.value = "D-Xylulose"
+    assert field("Export HTML").disabled
+    assert ring.options == ("auto", "furanose") and ring.value == "auto"
+    sugar.value = "Lactose"
+    assert entry.value == "Lactose" and ring.disabled
+    with capture_output():
+        field("Run tool").click()
+    assert not field("Export HTML").disabled
+    entry.value = "OCC(=O)CO"
+    assert sugar.value == "Custom input" and entry.value == "OCC(=O)CO"
+    sugar.value = "Dihydroxyacetone"
+    assert ring.disabled and entry.value == "Dihydroxyacetone"
+
+
 def test_sequence_shortcuts_open_studio():
     for shortcut in ("Sequences", "Reaction sequences"):
         tabs = kit.dashboard(shortcut).children[1]
@@ -39,7 +114,13 @@ def test_synthesis_studio():
 
     field("Workflow").value = "Synthesis Studio"
     field("Insert arrow").click()
-    assert (field("A2").value, field("M3").value, field("M4").value) == ("NaOH", "CC=O", "?")
+    field("Edit arrow").value = 1
+    assert field("Operation").value == "NaOH"
+    field("Node").value = 2
+    assert field("Structure").value == "CC=O"
+    field("Node").value = 3
+    assert field("Structure").value == "?"
+    field("Edit arrow").value = 0
     field("Delete arrow").click()
     field("Run synthesis").click()
     assert ui.last_result["answers"][0][0] == ["CCBr", "CCO", "CC=O"]
@@ -48,9 +129,12 @@ def test_synthesis_studio():
     field("Build route PDF").click()
     assert "application/pdf;base64,JVBER" in html()
     field("Apply scheme").click()
-    assert field("M2").value == "CCO" and field("A2").value == "PCC"
+    field("Node").value = 1
+    field("Edit arrow").value = 1
+    assert field("Structure").value == "CCO" and field("Operation").value == "PCC"
     assert "application/pdf" not in html() and field("Export HTML").disabled
-    field("M3").value = "CCC=O"
+    field("Node").value = 2
+    field("Structure").value = "CCC=O"
     field("Run synthesis").click()
     assert "Arrow 2: product connectivity differs" in html()
 
@@ -135,6 +219,15 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     field("Typed reagent").value = "[Na+].CCCC[O-]"
     field("Predict reaction").click()
     assert ui.last_result["favored"] == ("CCCCOCCC",)
+    field("Substrate").value = "CC=CC(=O)C"
+    field("Typed reagent").value = "LDA (gamma)"
+    field("Predict reaction").click()
+    assert ui.last_result["candidates"].products.tolist() == [("C=CC=C(C)[O-]",)]
+    field("Substrate").value = "CC(=O)C=C"
+    field("Typed reagent").value = "1) KCN 2) H3O+ 3) BH3 4) H3O+"
+    field("Predict reaction").click()
+    assert ui.last_result["candidates"].products.tolist() == [("CC(=O)CCCO",)]
+    assert not ui.last_result["favored_groups"]
     visit("Validation")
     field("Run validation").click()
     assert not field("Export HTML").disabled
@@ -189,6 +282,24 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     assert ui.last_result["atoms"][1]["partial"] is not None
     field("Discover paths").click()
     assert len(ui.last_result["paths"]) == 2
+    for example, product in (("Ring closure with inversion", "C[C@H]1CCCO1.[Br-]"),
+                             ("Ammonium before workup", "C1CC[NH2+]C1.[Br-]")):
+        field("Reasoning example").value = example
+        field("Load mixture").click()
+        field("Move depth").value = 1
+        field("Discover paths").click()
+        field("Inspect path").value = product
+        assert any(p["smiles"] == product and p["moves"] == "intramolecular substitution"
+                   for p in ui.last_result["paths"])
+    for example, product in (("Ester hydrolysis with labelled hydroxide", "CC(=O)[18O-].CCO.[Na+]"),
+                             ("Ester aminolysis", "CCO.CNC(=O)c1ccccc1")):
+        field("Reasoning example").value = example
+        field("Load mixture").click()
+        assert field("Move depth").value == 3
+        field("Discover paths").click()
+        field("Inspect path").value = product
+        path, = [p for p in ui.last_result["paths"] if p["smiles"] == product]
+        assert len(path["checks"]) == 3 and not ui.last_result["rejected"]
     field("Compare energies").click()
     assert [r["larger"] for r in ui.last_result["comparisons"]] == ["B", "A"]
     visit("Approach")
@@ -214,6 +325,23 @@ def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     field("Start session").click()
     assert not field("Submit answer").disabled
     assert visited == set(tabs.titles), "Add a release exercise for each new tab."
+
+
+def test_product_picker_excludes_replay_geometry_and_keeps_coproducts():
+    ui = kit.dashboard("Reactions")
+
+    def field(name):
+        return next(x for x in _walk(ui) if getattr(x, "description", None) == name)
+
+    field("Use").value = "Named template"
+    field("Workflow").value = "Coupling"
+    field("Reaction").value = "Doebner condensation with malonic acid"
+    field("Starting material").value = "CCC=O"
+    field("Second reactant").value = "O=C(O)CC(=O)O"
+    field("Run template").click()
+    assert set(field("Product or intermediate").options) == {
+        "CC/C=C/C(=O)O", r"CC/C=C\C(=O)O", "O", "O=C=O",
+    }
 
 
 def test_workspace_transfer_invalidates_previous_product_and_route():
@@ -247,7 +375,9 @@ def test_workspace_transfer_invalidates_previous_product_and_route():
     assert field("Workflow").value == "Synthesis Studio"
     field("Node").value = 1
     send("CCO", "Synthesis · Studio node")
-    assert field("M2").value == "CCO" and field("M1").value == "CCBr"
+    assert field("Structure").value == "CCO"
+    field("Node").value = 0
+    assert field("Structure").value == "CCBr"
     send("CCC(C)=O", "Synthesis · Target")
     assert field("Workflow").value == "Plan a route"
     assert field("Starting material").value == "CC[C@H](C)O"

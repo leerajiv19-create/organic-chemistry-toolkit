@@ -16,9 +16,15 @@ def _site(index):
 
 
 def _mapped(step):
+    return _ledger_mol(step.mapped_before)
+
+
+def _ledger_mol(text):
     params = Chem.SmilesParserParams()
     params.removeHs = False
-    mol = Chem.MolFromSmiles(step.mapped_before, params)
+    mol = Chem.MolFromSmiles(text, params)
+    if mol is None:
+        raise ValueError("Unreadable intermediate.")
     # SMILES traversal can reorder fragments and atoms after every transfer.
     order = sorted(range(mol.GetNumAtoms()), key=lambda i: mol.GetAtomWithIdx(i).GetAtomMapNum())
     mol = Chem.RenumberAtoms(mol, order)

@@ -7,7 +7,7 @@ from rdkit import Chem
 
 _WORKUPS = {
     "BD3": {"", "thf", "drythf"},
-    "Hg(OAc)2 then NaBH4": {"", "thf", "aqueousthf", "water", "aqueous", "h2o", "thf/h2o", "h2o/thf"},
+    "Hg(OAc)2 then NaBH4": {"", "thf", "water", "aqueous", "h2o", "thf/h2o"},
     "D2O": {"", "ether", "diethylether", "thf", "d2o", "drythf", "dryether"},
 }
 

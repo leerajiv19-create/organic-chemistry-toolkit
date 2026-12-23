@@ -4,6 +4,56 @@
 def _site_guide(row):
     sites = {n: index for n, (_, index) in row.sites.items()}
     kind = row.mechanism
+    if "ether_capture" in row.changes or "cation_shift" in row.changes:
+        return row.selectivity
+    if "enol_tautomer" in row.changes:
+        return (f"Protonate C[{sites[3]}] while O[{sites[1]}] forms a double bond to C[{sites[2]}]. "
+                "Water then removes the oxygen proton.")
+    if "self_aldol" in row.changes:
+        return (f"Remove an alpha H from C[{sites[1]}] of copy one. Its enolate attacks "
+                f"C[{sites[4]}] of copy two. The pi pair moves to O[{sites[5]}]. "
+                f"After protonation: {row.changes['aldol']}. Indices here restart for each copy.")
+    if row.template in {"complete ester saponification", "acidified ester saponification"}:
+        pairs = ", ".join(f"C[{c}]–O[{o}]" for c, o in row.changes["broken_bonds"])
+        workup = (" Acidification then protonates each carboxylate."
+                  if row.template == "acidified ester saponification" else "")
+        return (f"Hydroxide attacks each acyl carbon. Collapse breaks {pairs}. "
+                f"Proton transfer gives an alcohol and leaves the carboxylate.{workup}")
+    if "acyl_exchange" in row.changes and row.template in {
+            "methyl ester formation", "ethyl ester formation", "primary alkyl ester formation", "ester hydrolysis"}:
+        incoming, leaving = ("water", "alcohol") if row.template == "ester hydrolysis" else ("alcohol", "water")
+        c, o, x = row.changes["acyl_exchange"]
+        return (f"Protonate O[{o}] so {incoming} can attack C[{c}]. After proton transfer, "
+                f"O[{x}] leaves as part of {leaving}. The acid catalyst is regenerated.")
+    if "internal_capture" in row.changes:
+        return (f"Atom [{sites[1]}] attacks C[{sites[2]}] from behind. The bond to "
+                f"atom [{sites[3]}] breaks as the ring closes.")
+    if {"proton_site", "cyanide_stages", "aryne", "ionic_carbon", "heck", "exhaustive_hydride", "condensation_partner",
+            "dual_hydrolysis", "iminium_closure", "diol_trap", "dipolar_capture",
+            "aryl_sequence", "organometal_stages", "carbon_transfer", "metal_sequence", "ylide_transfer",
+            "ketal_cleavage", "aluminate_event", "ionic_event", "amide_tautomer", "carbonyl_donor",
+            "diester_closure", "cuprate_preparation"}.intersection(row.changes):
+        return row.selectivity
+    if "base_equilibria" in row.changes:
+        if row.changes["outcome"] == "cleave":
+            return (f"O[{sites[5]}] forms a carbonyl at C[{sites[4]}]. Break the bond to "
+                    f"C[{sites[3]}] and protonate the resulting enolate.")
+        return (f"Compare carbonyls at C[{sites[1]}] and C[{sites[3]}]. "
+                "Protonation of a planar intermediate can change configuration.")
+    if "nitrogen_stages" in row.changes:
+        if "Hofmann" in row.template:
+            return (f"Methylate N[{sites[1]}]. After counterion exchange, remove an anti H "
+                    f"from C[{sites[3]}] as C[{sites[2]}] loses the amine.")
+        return row.selectivity
+    if "carbon_substitution" in row.changes:
+        if kind == "SN2":
+            return (f"Amide removes H from terminal C[{sites[1]}]. The acetylide attacks partner "
+                    f"C[{sites[3]}] as halide [{sites[4]}] leaves.")
+        position = "ring" if row.changes.get("cyclic_epoxide") else "terminal"
+        return (f"Partner C[{sites[3]}] attacks {position} C[{sites[1]}] from behind. "
+                f"The bond to O[{sites[2]}] breaks; workup protonates that oxygen.")
+    if "diazonium" in row.changes:
+        return f"Nitrogen gas leaves from aromatic C[{sites[1]}]. Water supplies the phenolic oxygen."
     if "allylic_path" in row.changes:
         x, a, b, c = (sites[i] for i in range(1, 5))
         if kind == "SN2":

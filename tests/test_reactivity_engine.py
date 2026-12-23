@@ -51,6 +51,22 @@ def test_quench_precedes_addition(s, medium):
     assert not report["favored_groups"]
 
 
+@pytest.mark.parametrize("reagent", ["NaOH", "NaOMe", "NaOEt", "KOtBu", "CCCC[O-]"])
+@pytest.mark.parametrize("substrate", ["CC(Br)C(=O)Cl", "BrCCCC(=O)Cl", "CC(Cl)CC(=O)Br"])
+def test_alkyl_site_profile_cannot_presume_an_acyl_halide_survives(substrate, reagent):
+    result = kit.predict_reaction(substrate, reagent, temperature=80)
+    assert not result["favored_groups"]
+    assert any("acyl" in note.lower() for note in result["reactivity"]["blocked"])
+    assert not result["candidates"].shape[0]
+
+
+def test_elimination_plan_checks_base_compatibility_before_replay():
+    options = dict(max_steps=1, carbon_stock=True, stock_only=True, show=False,
+                   final_reaction="dehydrohalogenation")
+    assert not kit.plan_retrosynthesis("C=CC(=O)Cl", ["CC(Br)C(=O)Cl"], **options)["found"]
+    assert kit.plan_retrosynthesis("C=CC(=O)OC", ["CC(Br)C(=O)OC"], **options)["found"]
+
+
 def test_chemical_context_not_just_a_substructure_hit():
     keto_acid = kit.predict_reaction("O=C(O)CCCC(C)=O", "NaBH4", enumerate_faces=True)
     assert len(keto_acid["candidates"]) == 2 and not keto_acid["favored_groups"]

@@ -6,6 +6,10 @@ from ._advanced_cuts import _AROMATIZATION, _ADVANCED_CUTS
 from ._families import _families
 from ._pericyclic_selectivity import _da_single_end
 
+# The electron-poor carbon between two pyridine-like nitrogens is not
+# a generic electrophilic halogenation site. Keep other rings available.
+_HALOGENATION_SITE = "[cH;!$(c1[nH0]aaa[nH0]1):1]>>[c:1]"
+
 synthesis_library.update(
     {
         # Organometallic chemistry
@@ -13,11 +17,11 @@ synthesis_library.update(
         "Grignard carboxylation": "[#6:1][Mg][Cl,Br,I]>>[#6:1]C(=O)O",
         "Grignard formaldehyde addition": "[#6:1][Mg][Cl,Br,I]>>[#6:1]CO",
         # Alcohol chemistry
-        "alcohol to chloride": "[CX4:1][OH]>>[C:1]Cl",
+        "alcohol to chloride": "[C@;X4;!H0;+0:1][OH]>>[C@@:1]Cl",
         "alcohol to iodide": "[CX4:1][OH]>>[C:1]I",
         # Nitrile chemistry
-        "nitrile hydrolysis": "[C:1]#N>>[C:1](=O)O",
-        "nitrile partial hydrolysis": "[C:1]#N>>[C:1](=O)N",
+        "nitrile hydrolysis": "[C;+0:1]#[N;+0]>>[C:1](=O)O",
+        "nitrile partial hydrolysis": "[C;+0:1]#[N;+0:2]>>[C:1](=O)[NH2:2]",
         # Carboxylic acid derivatives
         "methyl ester formation": "[C:1](=[O:2])[OH:3]>>[C:1](=[O:2])[O:3]C",
         "ethyl ester formation": "[C:1](=[O:2])[OH:3]>>[C:1](=[O:2])[O:3]CC",
@@ -29,8 +33,8 @@ synthesis_library.update(
         "alkyne partial hydrogenation": "[C:1]#[C:2]>>[C:1]=[C:2]",
         # Aromatic chemistry
         "aromatic nitration": "[cH:1]>>[c:1][N+](=O)[O-]",
-        "aromatic bromination": "[cH:1]>>[c:1]Br",
-        "aromatic chlorination": "[cH:1]>>[c:1]Cl",
+        "aromatic bromination": _HALOGENATION_SITE + "Br",
+        "aromatic chlorination": _HALOGENATION_SITE + "Cl",
         "aromatic nitro reduction": "[c:1][N+](=O)[O-]>>[c:1]N",
         "aromatic dehalogenation": "[c:1][Cl,Br,I]>>[cH:1]",
         # Alkene chemistry
@@ -85,10 +89,10 @@ synthesis_library.update(
         "NaBH4 aldehyde reduction": "[CH;$(C(=O)[#6]):1]=[O:2]>>[CH2:1][OH:2]",
         "NaBH4 ketone reduction": "[#6:1][C:2](=[O:3])[#6:4]>>[#6:1][CH:2]([OH:3])[#6:4]",
         "LiAlH4 ester reduction": "[CX3;!$(C(=O)[N,S]);!$(C(=O)(O)O):1](=[O:2])!@[OX2:3][#6;!$(C=O):4]>>[CH2:1][OH:2].[OH:3][#6:4]",
-        "LiAlH4 amide reduction": "[C:1](=O)[N:2]>>[CH2:1][N:2]",
-        "LiAlH4 nitrile reduction": "[C:1]#[N:2]>>[CH2:1][NH2:2]",
+        "LiAlH4 amide reduction": "[CX3;$(C-[#6]):1](=O)[NX3:2]>>[CH2:1][N:2]",
+        "LiAlH4 nitrile reduction": synthesis_library["nitrile reduction"],
         "DIBAL-H ester reduction": "[CX3;!$(C(=O)[N,S]);!$(C(=O)(O)O):1](=[O:2])!@[OX2][#6;!$(C=O)]>>[CH:1]=[O:2]",
-        "DIBAL-H nitrile reduction": "[C:1]#N>>[CH:1]=O",
+        "DIBAL-H nitrile reduction": "[C;+0;$([C][#6]):1]#[N;+0]>>[CH:1]=O",
         "borane carboxylic acid reduction": "[C:1](=O)[OH]>>[CH2:1]O",
         "imine reduction": "[C:1]=[N:2]>>[C:1][N:2]",
         "Clemmensen reduction": "[#6:1][C:2](=O)[#6:3]>>[#6:1][CH2:2][#6:3]",
@@ -101,7 +105,8 @@ synthesis_library.update(
         "ketone alpha methylation": "[CX4;!H0:1][C:2](=[O:3])[#6:4]>>[C:1](C)[C:2](=[O:3])[#6:4]",
         "ketone alpha ethylation": "[CX4;!H0:1][C:2](=[O:3])[#6:4]>>[C:1](CC)[C:2](=[O:3])[#6:4]",
         "ketone alpha bromination": "[CX4;!H0:1][C:2](=[O:3])[#6:4]>>[C:1](Br)[C:2](=[O:3])[#6:4]",
-        "aldol dehydration": "[C:1](=[O:2])[CX4;!H0:3][CX4:4][OH]>>[C:1](=[O:2])[C:3]=[C:4]",
+        # A separately drawn isotope (e.g. D) cannot be silently discarded.
+        "aldol dehydration": "[C:1](=[O:2])[CX4;!H0;!D4:3][CX4:4][OH]>>[C:1](=[O:2])[C:3]=[C:4]",
         "beta-keto acid decarboxylation": "[C:1](=[O:2])[C:3]C(=O)[OH]>>[C:1](=[O:2])[C:3]",
         "malonic acid derivative decarboxylation": "[C:1](=[O:2])([OH:3])[C:4]C(=O)[OH]>>[C:1](=[O:2])([OH:3])[C:4]",
         "Hell-Volhard-Zelinsky reaction": "[CX4;!H0:1][C:2](=[O:3])[OH:4]>>[C:1](Br)[C:2](=[O:3])[OH:4]",
@@ -123,6 +128,10 @@ synthesis_library.update(protection_library)
 
 coupling_library.update(
     {
+        "Grignard addition to CO2": (
+            "[#6:1][Mg;D2;+0][Cl,Br,I;D1;+0].[O;D1;+0:3]=[C;D2;+0:2]=[O;D1;+0:4]"
+            ">>[#6:1][C:2](=[O:3])[OH:4]"
+        ),
         "acetylide alkylation": (
             "[CH;D1;+0:1]#[C;+0:2].[CX4;H2,H3;!$(C[!#6;!Cl;!Br;!I]);!$(C([Cl,Br,I])[Cl,Br,I]);"
             "!$([CH2][CX4;H0]):3][Br,Cl,I]>>[C:1]([C:3])#[C:2]"
@@ -157,7 +166,9 @@ synthesis_library.update(
         "sulfonate to bromide": "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]Br",
         "sulfonate to nitrile": "[C@;X4;!H0;+0:1]OS(=O)(=O)[#6]>>[C@@:1]C#N",
         "epoxide hydrolysis": "[O:3]1[C@:1][C:2]1>>[C@@:1](O)[C:2][OH:3]",
-        "epoxide methanol opening": "[C:1]1[C:2][O:3]1>>[C:1](OC)[C:2][OH:3]",
+        # Ring closure and the incoming methoxy branch exchange neighbor
+        # order, so matching @ tags encode spatial inversion here.
+        "epoxide methanol opening": "[C@:1]1[C:2][O:3]1>>[C@:1](OC)[C:2][OH:3]",
         # Keep O then C in the attacked atom's neighbor order; @ -> @@
         # inverts as the new Br replaces the broken C–O bond.
         "epoxide bromide opening": "[O:3]1[C@:1][C:2]1>>[C@@:1](Br)[C:2][OH:3]",
@@ -175,7 +186,7 @@ synthesis_library.update(
         "acid chloride to ethyl ester": "[C:1](=[O:2])Cl>>[C:1](=[O:2])OCC",
         "acid chloride hydrolysis": "[C:1](=[O:2])Cl>>[C:1](=[O:2])O",
         "ester ammonolysis": "[CX3;!$(C(=O)[N,S]);!$(C(=O)(O)O):1](=[O:2])!@[OX2][#6;!$(C=O)]>>[C:1](=[O:2])N",
-        "amide dehydration": "[C:1](=O)[NH2:2]>>[C:1]#[N:2]",
+        "amide dehydration": "[C:1](=O)[NH2:2]>>[C:1]#[NH0:2]",
         "Hofmann rearrangement": "[#6:1]C(=O)[NH2:2]>>[#6:1][NH2:2]",
         "Rosenmund reduction": "[C:1](=[O:2])Cl>>[CH:1]=[O:2]",
         "methyl ester to ethyl ester": "[C:1](=[O:2])O[CH3]>>[C:1](=[O:2])OCC",
@@ -210,7 +221,7 @@ synthesis_library.update(
         "cyanohydrin hydrolysis": "[CX4:1]([OH:2])[C:3]#N>>[C:1]([OH:2])[C:3](=O)O",
         "oxime formation": "[CX3;!$(C(=O)[!#6;!#1]):1]=O>>[C:1]=NO",
         "hydrazone formation": "[CX3;!$(C(=O)[!#6;!#1]):1]=O>>[C:1]=NN",
-        "aldehyde to nitrile": "[CH;$(C(=O)[#6]):1]=O>>[C:1]#N",
+        "aldehyde to nitrile": "[CH;$(C(=O)[#6]):1]=O>>[CH0:1]#N",
         "aldehyde methyl addition": "[CH;$(C(=O)[#6]):1]=[O:2]>>[CH:1]([OH:2])C",
         "ketone methyl addition": "[#6:1][C:2](=[O:3])[#6:4]>>[#6:1][C:2]([OH:3])(C)[#6:4]",
         "ketone ethyl addition": "[#6:1][C:2](=[O:3])[#6:4]>>[#6:1][C:2]([OH:3])(CC)[#6:4]",
@@ -221,11 +232,10 @@ synthesis_library.update(
 protection_library.update(
     {
         "THP alcohol protection": "[CX4:1][OH:2]>>[C:1][O:2]C1CCCCO1",
-        "THP alcohol deprotection": "[CX4:1][O:2]C1CCCCO1>>[C:1][OH:2]",
         "benzoyl alcohol protection": "[CX4:1][OH:2]>>[C:1][O:2]C(=O)c1ccccc1",
         "benzoyl alcohol deprotection": "[CX4:1][O:2]C(=O)c1ccccc1>>[C:1][OH:2]",
-        "Cbz amine protection": "[NH2:1][#6:2]>>[NH:1](C(=O)OCc1ccccc1)[#6:2]",
-        "Cbz amine deprotection": "[NX3;H0,H1;+0:1](!@C(=O)OCc1ccccc1)[#6:2]>>[N:1][#6:2]",
+        "Cbz amine protection": "[NX3;H1,H2;+0;!$(N[C,S,P]=[O,S]);!$(N[!#6]):1]>>[N:1]C(=O)OCc1ccccc1",
+        "Cbz amine deprotection": "[NX3;H0,H1;+0:1](!@C(=O)O[CH2]c1[cH][cH][cH][cH][cH]1)[#6:2]>>[N:1][#6:2]",
         "benzyl ester protection": "[C:1](=[O:2])[OH:3]>>[C:1](=[O:2])[O:3]Cc1ccccc1",
         "benzyl ester deprotection": "[C:1](=[O:2])[O:3]Cc1ccccc1>>[C:1](=[O:2])[OH:3]",
     }
@@ -285,6 +295,7 @@ reaction_conditions = {
     "Grignard addition": "1. RMgX, dry ether/THF; 2. H3O+ workup",
     "Grignard epoxide opening": "1. RMgX, dry ether/THF; 2. H3O+ workup",
     "Grignard carboxylation": "1. CO2 (dry ice); 2. H3O+",
+    "Grignard addition to CO2": "1. Stock CO2 in dry ether; 2. H3O+ workup",
     "aldol addition": "NaOH or LDA, low temperature",
     "aldol dehydration": "NaOH, heat (or catalytic acid, heat)",
     "Michael addition": "Base (e.g. NaOEt/EtOH) or catalytic amine",
@@ -295,8 +306,8 @@ reaction_conditions = {
     "acetylide carbonyl addition": "Prepare or supply the acetylide. Add an aldehyde or ketone, then protonate the alkoxide.",
     "halide to alcohol": "NaOH or H2O (SN2)",
     "halide to nitrile": "NaCN or KCN, DMSO/DMF (SN2)",
-    "alcohol to bromide": "PBr3 or HBr",
-    "alcohol to chloride": "SOCl2, pyridine (or HCl)",
+    "alcohol to bromide": "PBr3; backside displacement at nontertiary carbon",
+    "alcohol to chloride": "SOCl2, pyridine; backside displacement at nontertiary carbon",
     "alcohol to iodide": "PI3 (or TsCl then NaI)",
     "dehydrohalogenation": "Strong base (NaOEt or KOtBu), heat",
     "alcohol dehydration": "H2SO4 or H3PO4, heat",
@@ -336,7 +347,17 @@ _ACID_SENSITIVE_GROUPS = {
     "acid-sensitive TBS ether": "[OX2][Si](C)(C)C(C)(C)C",
 }
 
+_LAH_COMPETITORS = {
+    "nitrile": "C#N", "amide": "C(=O)N", "acyl halide": "C(=O)[Cl,Br]",
+    "reducible alkyl bromide or iodide": "[CX4;H1,H2,H3][Br,I]",
+}
 _FRIEDEL_CRAFTS_BLOCKS = {
+    "pyridine-like ring nitrogen (binds Lewis acid)": "[nH0;+0;X2]",
+    "electron-poor cationic azaarene": "[n+]",
+    "multiple deactivating halides on one ring": (
+        "[$(c1([F,Cl,Br,I])c([F,Cl,Br,I])cccc1),"
+        "$(c1([F,Cl,Br,I])cc([F,Cl,Br,I])ccc1),$(c1([F,Cl,Br,I])ccc([F,Cl,Br,I])cc1)]"
+    ),
     "strongly deactivating nitro group": "[c][N+](=O)[O-]",
     "deactivating cyano group": "[c]C#N",
     "deactivating sulfonic acid": "[c]S(=O)(=O)[OH]",
@@ -346,7 +367,11 @@ _FRIEDEL_CRAFTS_BLOCKS = {
 }
 
 reaction_restrictions = {
+    **{name: {"oxidation-sensitive hydrazine": "[NH,NH2][NH2]"}
+       for name in ("aromatic bromination", "aromatic chlorination", "aromatic iodination",
+                    "aromatic nitration", "aniline diazotization")},
     "LiAlH4 ester reduction": {
+        **_LAH_COMPETITORS, "acid": "C(=O)[OH]",
         "aldehyde": "[CX3H1](=O)[#6]",
         "ketone": "[#6][CX3](=O)[#6]",
     },
@@ -374,6 +399,7 @@ reaction_restrictions = {
     "Grignard acetaldehyde addition": _PROTIC_GROUPS,
     "Grignard acetone addition": _PROTIC_GROUPS,
     "Grignard carboxylation": _PROTIC_GROUPS,
+    "Grignard addition to CO2": _PROTIC_GROUPS,
     "Grignard addition": _PROTIC_GROUPS,
     "Grignard epoxide opening": _PROTIC_GROUPS,
     "terminal acetylide formation": {
@@ -391,13 +417,18 @@ reaction_restrictions = {
     "Clemmensen reduction": _ACID_SENSITIVE_GROUPS,
     "Jones primary alcohol oxidation": _ACID_SENSITIVE_GROUPS,
     "nitrile hydrolysis": _ACID_SENSITIVE_GROUPS,
-    "alcohol dehydration": _ACID_SENSITIVE_GROUPS,
+    "alcohol dehydration": {**_ACID_SENSITIVE_GROUPS, "water-sensitive acyl halide": "C(=O)[Cl,Br]"},
+    "acid chloride formation": {"unprotected alcohol susceptible to chlorination or lactonization": "[CX4][OH]"},
     "Friedel-Crafts methylation": _FRIEDEL_CRAFTS_BLOCKS,
     "Friedel-Crafts ethylation": _FRIEDEL_CRAFTS_BLOCKS,
     "Friedel-Crafts acetylation": _FRIEDEL_CRAFTS_BLOCKS,
 }
 
 reaction_stereochemistry = {
+    "alcohol to chloride": (
+        "SOCl2 with pyridine: spatial inversion at the reacting carbon. Reassign CIP priorities. "
+        "For ionization or rearrangement, use the HCl reagent profile instead."
+    ),
     "alkene hydrogenation": "Syn addition (cis from the same face)",
         "Lindlar reduction": "Syn addition giving a Z alkene for internal alkynes. A terminal CH2 has no E/Z label.",
     "dissolving metal reduction": "Anti addition giving (E)-alkene",
@@ -412,6 +443,7 @@ reaction_stereochemistry = {
     "terminal alkene isomerization": "E and Z candidates; no stereochemical preference assigned.",
     "halide to alcohol": "Inversion of configuration under SN2 conditions",
     "halide to nitrile": "Inversion of configuration under SN2 conditions",
+    "alcohol to bromide": "Bromide displaces the activated alcohol with inversion.",
     "sulfonate to bromide": "Inversion of configuration (SN2)",
     "sulfonate to nitrile": "Inversion of configuration (SN2)",
     "Williamson ether synthesis": "Inversion at alkyl halide carbon (SN2)",
@@ -429,7 +461,7 @@ reaction_selectivity_notes = {
     "alkene hydrohalogenation": "Markovnikov regioselectivity favors more substituted carbon",
     "dehydrohalogenation": "Zaitsev rule favors more substituted alkene (unless bulky base)",
     "alcohol dehydration": "Zaitsev rule favors more substituted alkene",
-    "Baeyer-Villiger oxidation": "Ketones: 3° > 2° ≈ aryl > 1° > Me. With an aryl aldehyde, acid and aryl formate pathways are unranked.",
+    "Baeyer-Villiger oxidation": "Ketones: 3° > 2° ≈ aryl > 1° > Me. Vinyl ketone migrations and aryl aldehyde acid/formate pathways are unranked. Check competing alkene epoxidation.",
     "Friedel-Crafts acetylation": "A single branched alkyl group on benzene favors para acetylation over crowded ortho sites.",
     "ketone alpha bromination": "Acidic conditions favor the more substituted alpha carbon",
     "epoxide bromide opening": "Acidic HBr opening favors halide attack at the more substituted epoxide carbon",
@@ -535,7 +567,7 @@ def _extend_transformations():
     add(
         "internal alkyne hydrobromination",
         "[C:1](#[C:2][#6:3])[#6:4]>>[C:1](Br)(=[CH:2][#6:3])[#6:4]",
-        "One equivalent HBr; no regioisomer or E/Z preference assigned.",
+        "One equivalent HBr without peroxides; regioisomers are not ranked against each other.",
     )
     add(
         "terminal alkyne hydrochlorination",
@@ -920,11 +952,6 @@ def _extend_transformations():
         "[CX4;H2,H3,$([CH][C]=C):1][Br,I]>>[C:1]C",
         "Methylcuprate; primary or allylic substitution model",
     )
-    add(
-        "intramolecular aryl acylation",
-        "[cH:1]:[c:2][CH2:3][CH2:4][CH2:5][C:6](=[O:7])Cl>>[c:1]1:[c:2][C:3][C:4][C:5][C:6]1=[O:7]",
-        "Intramolecular Friedel-Crafts acylation, six-membered ring",
-    )
     add("benzylic bromination", "[c:1][CX4;!H0:2]>>[c:1][C:2]Br", "Benzylic radical bromination")
     add(
         "benzhydryl acetylide substitution",
@@ -963,6 +990,12 @@ def _extend_transformations():
         "([#6:1][C:2](=[O:3])[O:4][C:5].[OH:6][C:7])",
         "Alcohol opens a lactone at the acyl carbon; neutral product, equilibrium unresolved.",
     )
+    # Neither the ester nor its incoming nucleophile can carry an intact
+    # acid chloride through these conditions. Check both inputs before replay.
+    for name in ("ester aminolysis", "ester ammonolysis", "transesterification",
+                 "methyl ester to ethyl ester", "ethyl ester to methyl ester",
+                 "lactone alcoholysis"):
+        reaction_restrictions[name] = {"competing acid chloride": "[CX3](=O)Cl"}
     add(
         "ester enolate acylation",
         "[CX4;!H0:1][C:2](=[O:3])O[#6:4].[#6:5][C:6](=[O:7])Cl>>"
@@ -1169,7 +1202,7 @@ def _course_templates():
         synthesis_library[name] = rule
         reaction_conditions[name] = conditions
         reaction_selectivity_notes[name] = (
-            "Open-chain aldehydes and ketones or selected activated Michael adducts. "
+            "Open-chain carbonyls, selected fused or spiro closures and activated Michael adducts. "
             "Compare five- or six-membered closures; no major isomer assigned. "
             "For ester-bearing adducts assume nonhydrolytic conditions instead of aqueous base.")
         reaction_stereochemistry[name] = "Enolization erases donor configuration; no face assigned."
@@ -1203,9 +1236,9 @@ def _course_templates():
     )
     add(
         "aza-Michael addition",
-        "[CX3:1]=[CX3:2]-[CX3:3](=[O:4])[#6:5].[NX3;H1,H2;+0:6]>>[N:6][C:1][C:2][C:3](=[O:4])[#6:5]",
-        "Free primary or secondary alkylamine with one enone; proton transfer",
-        "One beta addition. No facial ranking, repeated addition or imine equilibrium.",
+        "[CX3:1]=[CX3:2]-[CX3:3](=[O:4])[#6,O:5].[NX3;H1,H2;+0:6]>>[N:6][C:1][C:2][C:3](=[O:4])[*:5]",
+        "Free primary or secondary alkylamine with one enone, or secondary alkylamine with an alkyl acrylate; proton transfer",
+        "One beta addition. No facial ranking or repeated addition. Check competing carbonyl attack.",
     )
     add(
         "Gilman conjugate addition",
@@ -1374,9 +1407,37 @@ for _element, _prefix in (("Cl", "chloro"), ("Br", "bromo")):
 
 def _paired_rules():
     """Install matched transformations in the same registries as the course rules."""
+    # A single template match is not evidence for a selective reduction.
+    # Even two symmetry-equivalent sites can collapse into one mono-product.
+    for name in ("LiAlH4 acid chloride reduction", "DIBAL-H acid chloride reduction",
+                 "Rosenmund reduction"):
+        reaction_restrictions.setdefault(name, {}).update({
+            "multiple acyl halides": "C(=O)[Cl,Br].C(=O)[Cl,Br]",
+        })
+    reaction_restrictions["LiAlH4 acid chloride reduction"].update({
+        "additional reducible carbonyl": "C(=O)Cl.C=O",
+        "nitrile": "C#N", "epoxide": "[O;r3]", "nitro": "[N+](=O)[O-]",
+    })
     # This acid reduction uses LiAlH4, not a chemoselective borane model.
-    reaction_restrictions["carboxylic acid reduction"] = {
+    acid_competitors = {
         "aldehyde": "[CH](=O)[#6]", "ketone": "[#6]C(=O)[#6]", "ester": "C(=O)O[#6]",
+        **_LAH_COMPETITORS,
+    }
+    reaction_restrictions["carboxylic acid reduction"] = {
+        **acid_competitors,
+        "multiple free acids": "C(=O)[OH].C(=O)[OH]",
+    }
+    name = "LiAlH4 diacid reduction"
+    synthesis_library[name] = (
+        "([CX3;$(C-[#6]):1](=[O:2])[OH].[CX3;$(C-[#6]):3](=[O:4])[OH])"
+        ">>([CH2:1][OH:2].[CH2:3][OH:4])")
+    reaction_conditions[name] = (
+        "Excess LiAlH4, dry ether, then aqueous workup. Reduce both free acids together; "
+        "formal carbonyl oxygen mapping neglects exchange.")
+    reaction_restrictions[name] = {
+        **acid_competitors,
+        "additional acid": "C(=O)[OH].C(=O)[OH].C(=O)[OH]",
+        "epoxide": "[O;r3]", "nitro": "[N+](=O)[O-]",
     }
     for label, tail, pattern in (
         ("propionylation", "CC", "[CH2][CH3]"),
@@ -1397,7 +1458,11 @@ def _paired_rules():
     for name, rule, inverse, conditions, family in (
         ("Gattermann-Koch formylation", "[cH:1]>>[c:1]C=O",
          "[c:1][CH]=O>>[cH:1]", "CO/HCl, Lewis acid; simple arenes only", "Aromatic"),
-        ("aromatic iodination", "[cH:1]>>[c:1]I",
+        ("Gattermann-Koch formylation with CO",
+         "[cH:1].[C-;D1:2]#[O+;D1:3]>>[c:1][CH+0:2]=[O+0:3]",
+         "[c:1][CH+0:2]=[O+0:3]>>[cH:1].[CH0-:2]#[O+:3]",
+         "Stock CO, HCl, AlCl3/CuCl; aqueous workup; simple arenes only", "Aromatic"),
+        ("aromatic iodination", _HALOGENATION_SITE + "I",
          "[c:1]I>>[cH:1]", "Iodine with oxidant; electrophilic substitution", "Aromatic"),
         ("aryl halide cyanation", "[c:1][Br,I]>>[c:1]C#N",
          "[c:1]C#N>>[c:1]Br", "CuCN; aryl bromide or iodide", "Aromatic"),
@@ -1437,7 +1502,7 @@ def _paired_rules():
          "[C@;X4;!H0;+0:1]Br>>[C@@:1]O", "PBr3; backside displacement with inversion", "FGI"),
         ("primary alcohol to azide", "[CX4;H2,H3:1][OH]>>[C:1]N=[N+]=[N-]",
          "[CX4;H2,H3:1]N=[N+]=[N-]>>[C:1]O", "DPPA/DBU; primary alcohol substitution", "FGI"),
-        ("oxime dehydration", "[#6:1][CH:2]=[N:3][OH]>>[#6:1][C:2]#[N:3]",
+        ("oxime dehydration", "[#6:1][CH:2]=[N:3][OH]>>[#6:1][CH0:2]#[N:3]",
          "[#6:1][C:2]#[N:3]>>[#6:1][CH:2]=[N:3]O", "Aldoxime dehydration; acetic anhydride", "Elimination"),
         ("benzyl alcohol oxidation", "[c:1][CH2:2][OH:3]>>[c:1][CH:2]=[O:3]",
          "[c:1][CH:2]=[O:3]>>[c:1][CH2:2][OH:3]", "Activated MnO2; benzylic alcohol", "Oxidation"),
@@ -1449,9 +1514,12 @@ def _paired_rules():
         library[name] = rule
         reaction_conditions[name] = conditions
         _RETRO_TEMPLATES.append((f"Trace back through {name}", inverse, name, family))
-    reaction_restrictions["Gattermann-Koch formylation"] = {
-        **_FRIEDEL_CRAFTS_BLOCKS, "phenol or aryl ether": "cO",
-    }
+    for name in ("Gattermann-Koch formylation", "Gattermann-Koch formylation with CO"):
+        reaction_restrictions[name] = {
+            **_FRIEDEL_CRAFTS_BLOCKS, "phenol or aryl ether": "cO",
+            "heteroarene": "[n,o,s]",
+            "CO mixed with additional atoms": "[C-]#[O+].[*]",
+        }
     reaction_restrictions["terminal alkyne deuteration"] = _PROTIC_GROUPS
     reaction_stereochemistry["PBr3 alcohol substitution"] = "Backside displacement inverts the reacting center."
     reaction_restrictions["Weinreb Grignard addition"] = reaction_restrictions["organolithium formation"]
@@ -1475,8 +1543,21 @@ _paired_rules()
 
 
 def _family_rules():
-    from ._advanced_families import _advanced_restrictions
+    from ._advanced_families import _CN_ALKYL, _CN_SULFONATE, _advanced_restrictions
+    reaction_stereochemistry[_CN_ALKYL] = reaction_stereochemistry["halide to nitrile"]
+    reaction_stereochemistry[_CN_SULFONATE] = reaction_stereochemistry["sulfonate to nitrile"]
     reaction_restrictions.update(_advanced_restrictions())
+    # A competing acyl substitution or aqueous workup consumes an acid
+    # halide before the nominal endpoint can be isolated.
+    for name in ("Williamson ether synthesis", "phenol Williamson synthesis",
+                 "Clemmensen reduction", "Wolff-Kishner reduction",
+                 "dimethyl acetal hydrolysis", "diethyl acetal hydrolysis"):
+        reaction_restrictions.setdefault(name, {})["competing acyl halide"] = "C(=O)[Cl,Br]"
+    for name in ("benzylic bromination", "radical bromination", "radical chlorination"):
+        reaction_restrictions.setdefault(name, {}).update({
+            "free amine susceptible to halogenation": "[NX3;H1,H2;!$(N[C,S,P]=[O,S])]",
+            "free thiol": "[SH]",
+        })
     for name, rule, inverse, conditions, inputs, _ in _families():
         library = coupling_library if len(inputs) == 2 else synthesis_library
         library[name] = rule
@@ -1570,6 +1651,12 @@ def _compatibility_rules():
             }
     for name in ("Grignard formation", "organolithium formation"):
         reaction_restrictions[name].update(quench)
+    # These unary shortcuts omit RMgX from the reactant SMARTS. They
+    # still need the same acid/base screen as the explicit two-input step.
+    for name in ("aldehyde methyl addition", "ketone methyl addition",
+                 "ketone ethyl addition", "ketone phenyl addition"):
+        reaction_restrictions[name] = {**reaction_restrictions.get(name, {}),
+                                       **reaction_restrictions["Grignard addition"]}
     for name in ("Grignard nitrile addition", "organolithium nitrile addition"):
         reaction_restrictions[name]["competing carbonyl"] = "[CX3]=O"
     reaction_restrictions["acetylide alkylation"] = {
@@ -1674,10 +1761,31 @@ def _cycle_variants(name, mols, product):
     from itertools import product as face_choices
 
     choices = [(1, -1)] * len(plans)
-    single = _da_single_end(first, last, pair) if da else None
+    single = _da_single_end(first, last) if da else None
+    if single and not pair:
+        # A terminal dienophile has no E/Z label. Its substituted carbon
+        # can still become stereogenic relative to a single defined diene end.
+        free = source(4 if first else 1)
+        if (mols[0].GetAtomWithIdx(free).GetTotalNumHs() != 2
+                or not any(mols[1].GetAtomWithIdx(source(i)).GetTotalNumHs() == 2 for i in (5, 6))):
+            single = None
+        else:
+            for k, other in ((5, 6), (6, 5)):
+                atom = mols[1].GetAtomWithIdx(source(k))
+                if mols[1].GetAtomWithIdx(source(other)).GetTotalNumHs() != 2:
+                    continue
+                refs = [n.GetIdx() for n in atom.GetNeighbors() if n.GetIdx() != source(other)]
+                if refs:
+                    plans.append((1, k, k, refs[0], refs[0], 1))
+                    choices.append((1, -1))
+                    break
+            # Keep the original unassigned graph for structural route matching.
+            witness = Chem.Mol(product)
+            witness.SetBoolProp("_daWitness", True)
+            yield (witness,)
     if single:
         plans.append(single)
-        choices.append((None, 1, -1))
+        choices.append((None, 1, -1) if pair else (1, -1))
     for faces in face_choices(*choices):
         variant = Chem.Mol(product)
         for face, (which, left, right, r1, r2, relative) in zip(faces, plans):
@@ -1711,4 +1819,6 @@ def _cycle_variants(name, mols, product):
                     else Chem.ChiralType.CHI_TETRAHEDRAL_CW
                 )
         Chem.AssignStereochemistry(variant, cleanIt=True, force=True)
+        if single and None in faces:
+            variant.SetBoolProp("_daWitness", True)
         yield (variant,)

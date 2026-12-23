@@ -15,7 +15,27 @@ _ALIASES.update({"dmso-d6, c2d6so": "DMSO-d6", "(cd3)2so": "DMSO-d6",
 
 
 def _solvent(text):
-    return _ALIASES.get(text.strip().rstrip("\\").lower(), "")
+    import unicodedata
+
+    label = unicodedata.normalize("NFKC", text).strip().rstrip("\\").lower()
+    return _ALIASES.get(label.replace("‐", "-").replace("–", "-"), "")
+
+
+def _exchange_keys(mol, solvent):
+    """Prefer specific N/O environments; never pool different charge or H counts."""
+    from ._local_shifts import _keys
+
+    atoms = [a for a in mol.GetAtoms() if a.GetAtomicNum() in (7, 8) and a.GetTotalNumHs()]
+    if not atoms:
+        return {}
+    shells = _keys(mol)
+    result = {}
+    for a in atoms:
+        i = a.GetIdx()
+        prefix = f"{a.GetSymbol()}:{a.GetFormalCharge()}:{a.GetTotalNumHs()}:"
+        keys = [prefix + k for k in shells[i]]
+        result[i] = (["sol:" + solvent + ":" + k for k in keys] if solvent else []) + keys
+    return result
 
 
 def _contexts(mol):
@@ -141,10 +161,10 @@ def _estimate(context, estimates, solvent):
     return value, support, method
 
 
-def _refine_v2(mol, table, filename, solvent=""):
+def _refine_v2(mol, table, filename, solvent="", *, split_pairs=True):
     path = Path(filename).expanduser().resolve()
     model = _load(path, path.stat().st_mtime_ns)
-    return _apply_v2(mol, table, model, solvent)
+    return _apply_v2(mol, table, model, solvent, split_pairs=split_pairs)
 
 
 def _path_features(mol, contexts):
@@ -172,21 +192,67 @@ def _path_features(mol, contexts):
         yield i, keys
 
 
-def _apply_v2(mol, table, model, solvent):
+def _neighborhoods(mol, solvent):
+    """Partial substituent environments by bond distance, including NH and OH."""
+    out = fp.AdditionalOutput()
+    out.AllocateBitInfoMap()
+    fp.GetMorganGenerator(radius=2, includeRedundantEnvironments=True).GetSparseCountFingerprint(
+        mol, additionalOutput=out)
+    shells = [[0, 0, 0] for _ in mol.GetAtoms()]
+    for code, locations in out.GetBitInfoMap().items():
+        for i, radius in locations:
+            shells[i][radius] = code
+    neighbors = [{n.GetIdx() for n in a.GetNeighbors()} for a in mol.GetAtoms()]
+    for atom in mol.GetAtoms():
+        if not atom.GetTotalNumHs() or atom.GetAtomicNum() not in (6, 7, 8):
+            continue
+        i = atom.GetIdx()
+        center = f"{atom.GetSymbol()}{atom.GetTotalNumHs()}:{atom.GetHybridization()}:{int(atom.GetIsAromatic())}"
+        first = str(shells[i][1])
+        keys = [center, first, "r2:" + str(shells[i][2])]
+        if solvent:
+            keys.extend((solvent + center, solvent + first))
+        layer = seen = {i}
+        for d in range(1, 6):
+            layer = set().union(*(neighbors[j] for j in layer)) - seen
+            if not layer:
+                break
+            seen = seen | layer
+            for j in sorted(layer):
+                for radius, code in enumerate(shells[j]):
+                    suffix = f":{d}:{radius}:{code}"
+                    keys.append(center + suffix)
+                    if radius == 1:
+                        keys.append(first + suffix)
+        yield i, sorted(keys)
+
+
+def _apply_v2(mol, table, model, solvent, *, split_pairs=True):
     import pandas as pd
 
     solvent = _solvent(solvent)
     kind = "H" if "H" in table else "C"
     backoff = model.get("backoff", {}).get(kind, {})
-    sites = set(_pair_sites(mol)) if kind == "H" else set()
+    sites = set(_pair_sites(mol)) if kind == "H" and split_pairs else set()
+    exchange = model.get("exchange", {}) if kind == "H" and solvent not in ("D2O", "CD3OD") else {}
+    keys = _exchange_keys(mol, solvent) if exchange else {}
     contexts = _contexts(mol)
     corrections = model.get("paths", {}).get(kind, {})
     features = dict(_path_features(mol, contexts)) if corrections else {}
+    offsets = model.get("neighborhoods", {}) if kind == "H" else {}
+    neighborhoods = dict(_neighborhoods(mol, solvent)) if offsets else {}
     rows = []
     for row in table.to_dict("records"):
         ids = row["atoms"]
         i = ids[0]
         row.update(method="rule", support=0)
+        if i in keys and all(keys.get(j) == keys[i] for j in ids):
+            for key in keys[i]:
+                if key in exchange:
+                    value, support = exchange[key]
+                    medium = solvent if key.startswith("sol:") else "pooled"
+                    row.update(ppm=value, support=support, method="local NH/OH " + medium)
+                    break
         if i in contexts and all(contexts.get(j) == contexts[i] for j in ids):
             result = _estimate(contexts[i], model[kind], solvent)
             if result is None and backoff:
@@ -203,18 +269,29 @@ def _apply_v2(mol, table, model, solvent):
                     support = min(support, *(n for _, n in terms))
                     method += " + paths"
                 row.update(ppm=value, support=support, method=method)
-                if len(ids) == 1 and i in sites and (row["H"] == 2 or " · face " in row["environment"]):
-                    prefix = _pair_class(mol.GetAtomWithIdx(i)) + ":"
-                    pair = next((model["P"][prefix + k] for k in
-                                 (contexts[i][4], contexts[i][0], "*") if prefix + k in model["P"]), None)
-                    if pair and pair[0] >= .02:
-                        from ._local_shifts import _pair_shifts
+        if (i in neighborhoods and row["method"] != "rule"
+                and all(neighborhoods.get(j) == neighborhoods[i] for j in ids)):
+            hits = [k for k in neighborhoods[i] if k in offsets]
+            terms = [offsets[k] for k in hits]
+            if terms:
+                row["ppm"] += sum(v for v, _ in terms)
+                row["support"] = min(row["support"], *(n for _, n in terms))
+                row["method"] += " + neighbors"
+                if solvent and solvent not in row["method"] and any(k.startswith(solvent) for k in hits):
+                    row["method"] += " + " + solvent
+        if (len(ids) == 1 and i in sites and row["method"] != "rule"
+                and (row["H"] == 2 or " · face " in row["environment"])):
+            prefix = _pair_class(mol.GetAtomWithIdx(i)) + ":"
+            pair = next((model["P"][prefix + k] for k in
+                         (contexts[i][4], contexts[i][0], "*") if prefix + k in model["P"]), None)
+            if pair and pair[0] >= .02:
+                from ._local_shifts import _pair_shifts
 
-                        gap, n = pair
-                        for shift in _pair_shifts(row, value - gap / 2, value + gap / 2):
-                            rows.append(dict(row, ppm=shift, H=1, splitting="m",
-                                             method=method + " CH₂ pair", support=min(n, support)))
-                        continue
+                gap, n = pair
+                for shift in _pair_shifts(row, row["ppm"] - gap / 2, row["ppm"] + gap / 2):
+                    rows.append(dict(row, ppm=shift, H=1, splitting="m",
+                                     method=row["method"] + " CH₂ pair", support=min(n, row["support"])))
+                continue
         rows.append(row)
     if not rows:
         return table.copy()

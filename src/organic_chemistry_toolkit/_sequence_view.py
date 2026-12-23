@@ -5,13 +5,13 @@ from html import escape
 from rdkit import Chem
 
 from ._reaction_view import _drawing
-from ._sequence_engine import _EXAMPLES, _EXPLICIT, _NET_GRIGNARD, _simulate_sequence
+from ._sequence_engine import _EXAMPLES, _EXPLICIT, _ISOLATE, _NET_GRIGNARD, _simulate_sequence
 from .prediction import reagent_reference
 
 
 def _sequence_view(w, shared, field, button, line):
     profiles = reagent_reference().set_index("reagent")
-    options = [*_EXPLICIT, _NET_GRIGNARD, *sorted(set(profiles.index) - {"Grignard"})]
+    options = [*_EXPLICIT, _NET_GRIGNARD, _ISOLATE, *sorted(set(profiles.index) - {"Grignard"})]
     start = field(w.Text, "Starting SMILES")
     example = field(w.Dropdown, "Sequence example", options=list(_EXAMPLES))
     limit = field(w.BoundedIntText, "Branch limit", min=1, max=32, value=12)
@@ -39,7 +39,8 @@ def _sequence_view(w, shared, field, button, line):
 
     def append(data):
         controls = {
-            "reagent": field(w.Dropdown, "Reagent", options=options, value=data["reagent"]),
+            "reagent": field(w.Combobox, "Reagent", options=options, value=data["reagent"],
+                             ensure_option=False, continuous_update=False),
             "partner": field(w.Text, "Partner SMILES", value=data.get("partner", "")),
             "solvent": field(w.Text, "Solvent", value=data.get("solvent", "")),
             "temperature": field(w.Text, "Temperature (°C)", value=str(data.get("temperature", ""))),
@@ -48,23 +49,35 @@ def _sequence_view(w, shared, field, button, line):
         hint = w.HTML()
         partner = w.VBox([controls["partner"], shared["structure_picker"](controls["partner"])])
 
-        def refresh(_=None):
+        def refresh(change=None):
             key = controls["reagent"].value
             net = "Grignard" if key == _NET_GRIGNARD else key
+            isolation = key == _ISOLATE
             needs = net in profiles.index and bool(profiles.loc[net, "second"])
-            if not needs:
+            if change and (change["old"] == _ISOLATE or isolation):
                 controls["partner"].value = ""
-            partner.layout.display = "" if needs else "none"
+            controls["partner"].description = "Isolate SMILES" if isolation else "Partner SMILES"
+            for name in ("solvent", "temperature"):
+                if isolation:
+                    controls[name].value = ""
+                controls[name].layout.display = "none" if isolation else ""
+            if not needs and not isolation:
+                controls["partner"].value = ""
+            partner.layout.display = "" if needs or isolation else "none"
             explicit = key in _EXPLICIT
             eq = controls["equivalents"]
             if not explicit:
                 eq.value = ""
             eq.layout.display = "" if explicit else "none"
-            if explicit:
+            if isolation:
+                text = "Copy one neutral organic product from the preceding step, including its stereochemistry."
+            elif explicit:
                 text = ("Aqueous protonation of the tracked alkoxide." if key == "H3O+" else
                         "Dry ether or THF. Simple aldehyde or ketone → alkoxide; add H3O+ separately.")
-            else:
+            elif net in profiles.index:
                 text = "Net profile · " + profiles.loc[net, "limits"]
+            else:
+                text = "Typed conditions · Use ‘then’ for separate stages. Include each donor in the text."
             if needs:
                 text += " Partner example: " + profiles.loc[net, "second"]
             hint.value = escape(text)
@@ -129,12 +142,15 @@ def _sequence_view(w, shared, field, button, line):
                 if event["kind"] == "net":
                     if event["assessment"] != "not assessed":
                         notes.append(f"{event['assessment']}: {event['assessment_reason']}")
-                else:
+                elif "required_equivalents" in event:
                     notes.append(f"Required for this step: {event['required_equivalents']:g} eq.")
                 cards.append(w.HTML(f"<h4>{escape(title)}</h4>" +
                                     escape(" · ".join(filter(None, detail))) + "<br>" +
                                     "<br>".join(map(escape, notes))))
-                if conditions["partner"]:
+                if "role_plan" in event.get("changes", {}):
+                    for stage in event["changes"]["steps"][:-1]:
+                        cards.append(structure(stage["product"], stage["template"]))
+                if conditions["partner"] and event["kind"] != "isolation":
                     cards.append(structure(conditions["partner"], "Partner"))
                 cards.append(line(*(structure(p, f"{formula} | charge {charge:+d}")
                                     for p, formula, charge in zip(event["products"], event["formulas"],

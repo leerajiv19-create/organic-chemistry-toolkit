@@ -96,6 +96,15 @@ def test_live_transforms_and_inline_output(controls, monkeypatch):
     form.children[-1].value = "1C4"
     assert "C1: up axial" in status.value
     assert len(images) == 4 and all(img.data.startswith(b"\x89PNG") for img in images)
+    sugar, anomer, chair = form.children[-3:]
+    sugar.value = "D-fructose"
+    assert chair.layout.display == "none" and "Anomeric C2: OH up" in status.value
+    anomer.value = "alpha"
+    assert "Anomeric C2: OH down" in status.value
+    sugar.value = "L-fructose"
+    assert "Anomeric C2: OH up" in status.value and "RLL" in status.value
+    sugar.value = "D-glucose"
+    assert chair.layout.display != "none" and "C1: down equatorial" in status.value
 
 
 def test_sampled_chair_and_butane(controls, monkeypatch):

@@ -55,8 +55,9 @@ class _Part:
             else:
                 report, text, drawings = _solve(data)
                 task = data["task"].lower()
-            limited = (task == "products" and report["candidates"].empty
-                       or task == "products" and "request" in data and not report.get("major_answer")
+            limited = (task == "products" and report.get("status") != "no reaction"
+                       and (report["candidates"].empty or data.get("request", "").lower() == "major product"
+                            and not report.get("major_answer"))
                        or report.get("mechanism_status") == "partial"
                        or task in {"mechanism", "synthesis"} and report["steps"].empty
                        or report.get("limited", False) or report.get("status") in ("partial", "incomplete")
@@ -95,26 +96,63 @@ def _inputs(draft):
     return destination, data
 
 
-def _arrow_panel(step):
+def _cation_migration(step):
+    """Identify a hydride or methyl group migrating to an adjacent carbocation."""
+    from ._arrow_editor import _ledger_mol
+
+    for source, sink in getattr(step, "transfers", ()):
+        if not isinstance(source, tuple) or not isinstance(sink, tuple):
+            continue
+        shared = set(source) & set(sink)
+        if len(shared) != 1:
+            continue
+        group, = shared
+        donor, = set(source) - shared
+        acceptor, = set(sink) - shared
+        before = _ledger_mol(step.mapped_before)
+        atom = before.GetAtomWithIdx(group)
+        if ((atom.GetAtomicNum() == 1 or (atom.GetAtomicNum() == 6 and atom.GetTotalNumHs() == 3))
+                and before.GetAtomWithIdx(donor).GetAtomicNum() == 6
+                and before.GetAtomWithIdx(acceptor).GetAtomicNum() == 6
+                and before.GetAtomWithIdx(acceptor).GetFormalCharge() == 1
+                and before.GetBondBetweenAtoms(donor, acceptor)):
+            after = _ledger_mol(step.mapped_after)
+            if (before.GetBondBetweenAtoms(donor, group) and after.GetBondBetweenAtoms(acceptor, group)
+                    and not after.GetBondBetweenAtoms(donor, group)
+                    and after.GetAtomWithIdx(donor).GetFormalCharge() == 1):
+                return donor, group, acceptor, "H" if atom.GetAtomicNum() == 1 else "CH₃"
+
+
+def _arrow_panel(step, *, after=False, full=False):
     """Recover ledger atom order, including explicit transferred hydrogens."""
     from matplotlib.figure import Figure
     from .mechanisms import _mechanism_figure
+    from ._reaction_focus import _mark, _step_focus
 
-    params = Chem.SmilesParserParams()
-    params.removeHs = False
-    mol = Chem.MolFromSmiles(step.mapped_before, params)
-    if mol is None:
-        raise ValueError("Unreadable intermediate.")
-    indices = {a.GetAtomMapNum(): a.GetIdx() for a in mol.GetAtoms()}
-    mol = Chem.RenumberAtoms(mol, [indices[i+1] for i in range(mol.GetNumAtoms())])
-    for atom in mol.GetAtoms():
-        atom.SetAtomMapNum(0)
-    if step.mechanism in {"hydroboration", "deuteroboration–oxidation"}:
+    from ._arrow_editor import _ledger_mol
+
+    mol = _ledger_mol(step.mapped_after if after else step.mapped_before)
+    if not full and step.mechanism in {"hydroboration", "deuteroboration–oxidation"}:
         mol.SetBoolProp("_focus_arrows", True)
     radical = step.electrons_per_arrow == 1
     title = f"Path {step.path}, step {step.step} · {step.electrons_per_arrow} electron(s) per arrow"
     size = (9, 5)
-    fig = _mechanism_figure(mol, step.drawing_arrows, True, title, size, radical, figure=Figure(figsize=size))
+    if after:
+        title = f"Path {step.path}, step {step.step} · After transfer"
+    migration = _cation_migration(step)
+    if migration:
+        donor, group, acceptor, label = migration
+        _mark(mol, [group], [(acceptor if after else donor, group)])
+        if label == "CH₃":
+            mol.GetAtomWithIdx(group).SetBoolProp("_migrating_methyl", True)
+        mol.GetAtomWithIdx(acceptor).SetBoolProp("_migration_acceptor", True)
+        kind = "Hydride" if label == "H" else "Methyl"
+        title = (f"After shift: {label}({group}) on C({acceptor}), C({donor}) now positive" if after else
+                 f"{kind} shift: C({donor})–{label}({group}) bond pair to C({acceptor})")
+    elif full:
+        _step_focus(mol, step.transfers, after)
+    fig = _mechanism_figure(mol, None if after else step.drawing_arrows, True, title, size, radical,
+                            figure=Figure(figsize=size), route_arrows=True)
     out = BytesIO()
     fig.savefig(out, format="png", dpi=115)
     fig.clear()

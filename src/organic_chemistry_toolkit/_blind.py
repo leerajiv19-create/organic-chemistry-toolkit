@@ -35,7 +35,8 @@ def _json(value):
 
 def _replays(args, prediction):
     """Check actual matching paths, not the existence of a mechanism label."""
-    if prediction["reagent"] not in _donors or prediction["candidates"].empty:
+    from ._role_flow import _available
+    if (prediction["reagent"] not in _donors and not _available(prediction)) or prediction["candidates"].empty:
         return {}
     try:
         flow = generate_mechanism(**args, show=False)

@@ -6,6 +6,7 @@ from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from .electron_flow import _donors, generate_mechanism
+from ._stereo_analysis import _chiral_centers
 from ._path_assessment import _product_label
 from ._plots import _inline_plots
 from ._practice_reactions import _reaction_library, _comparison
@@ -13,7 +14,10 @@ from .prediction import predict_reaction, reagent_reference
 from ._reaction_sites import _site_guide
 from ._reagent_interpreter import _LDA
 
-_FACE_PROFILES = ("NaBH4", "NaBH4 (excess)", "LiAlH4", _LDA)
+_FACE_PROFILES = ("NaBH4", "NaBH4 (excess)", "LiAlH4", "LiAlH4 (first addition)", _LDA, "HBr", "HCl", "H2O/H+",
+                  "acetylide then aqueous workup", "HCN", "Grignard", "RLi", "malonate anion addition",
+                  "RCOCl then H3O+ (enamine)", "MeOH/H+", "EtOH/H+", "H2SO4/heat", "H3PO4/heat",
+                  "mCPBA", "Jones", "PCC")
 
 
 def _parse(text, label):
@@ -43,9 +47,14 @@ def _answer_summary(report):
     """Describe what the picker shows without inferring selectivity from a lone candidate."""
     groups = list(dict.fromkeys(report["candidates"].products))
     chosen = list(dict.fromkeys(report["favored_groups"]))
+    # A partial picker cannot establish a complete favored set.
+    if not set(chosen).issubset(groups):
+        chosen = []
     report["major_answer"] = chosen
     report["displayed_groups"] = chosen or groups
     if not groups:
+        if report.get("status") == "no reaction":
+            return "<h4>No reaction expected under the stated conditions</h4>"
         return "<h4>No supported answer</h4>Check the substrate and conditions."
     if chosen:
         answer = "<br>".join("<code>" + escape(" + ".join(g)) + "</code>" for g in chosen)
@@ -57,6 +66,10 @@ def _answer_summary(report):
         return message
     if report["status"] == "incomplete":
         return "<h4>Major product unresolved</h4>Only a partial candidate list is available."
+    if preferred := report.get("preferred_elimination"):
+        answer = "<br>".join("<code>" + escape(" + ".join(g)) + "</code>" for g in preferred)
+        return (f"<h4>Preferred within elimination only</h4>{answer}"
+                "<br>The overall major product is unresolved. Other pathways can compete.")
     if len(groups) == 1:
         return ("<h4>One candidate group</h4>The model has no second group to compare. "
                 "This does not establish that the reaction gives only this product.")
@@ -96,7 +109,7 @@ def _reaction_view(w, shared, use_structure, send_to):
     picker = shared["structure_picker"]
     substrate_picker = picker(substrate)
     partner_box = w.VBox([partner, picker(partner)])
-    solvent = w.Text(description="Solvent", placeholder="Optional reaction medium")
+    solvent = w.Text(description="Solvent", placeholder="e.g. THF, 0.5 M, 2 h")
     temperature = w.Text(description="Temp (°C)", placeholder="Optional, e.g. -78")
     formula = w.Text(description="Product formula", placeholder="Optional neutral formula, e.g. C5H9BrO", **wide)
     faces = w.Checkbox(description="Compare ketone faces", indent=False)
@@ -108,9 +121,21 @@ def _reaction_view(w, shared, use_structure, send_to):
     detail = w.HTML()
     start, other, product = (w.Image(format="png") for _ in range(3))
     replay = w.HTML()
+    player = w.VBox()
     arrows = w.Output()
 
+    def clear_player():
+        if player.children:
+            def dispose(widget):
+                for child in getattr(widget, "children", ()):
+                    dispose(child)
+                widget.close()
+
+            dispose(player.children[0])
+            player.children = ()
+
     def reset(*_):
+        clear_player()
         reference.children = ()
         results.layout.display = "none"
         selection.options = ()
@@ -120,6 +145,8 @@ def _reaction_view(w, shared, use_structure, send_to):
 
     def configure(*_):
         profile = profiles.loc[reagent.value]
+        general = reagent.value in _FACE_PROFILES and reagent.value not in {"NaBH4", "NaBH4 (excess)", "LiAlH4"}
+        faces.description = "Compare stereochemistry" if typed.value.strip() or general else "Compare ketone faces"
         if typed.value.strip():
             partner_box.layout.display = faces.layout.display = ""
             hint.value = "Typed reagent overrides the list. Clear Partner if the reagent already specifies it."
@@ -161,12 +188,13 @@ def _reaction_view(w, shared, use_structure, send_to):
         if change["new"] is None:
             return
         if replay.value and not mechanism.disabled:
+            clear_player()
             arrows.clear_output()
             replay.value = ""
         path, smiles = change["new"]
         candidate = report["candidates"].iloc[path - 1]
         mol = _parse(smiles, "product")
-        centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True, useLegacyImplementation=False)
+        centers = _chiral_centers(mol)
         label = _product_label(candidate, report["minor_groups"])
         product.value = _drawing(mol, f"Path {path} · {label}", numbered=bool(centers))
         detail.value = (
@@ -221,7 +249,11 @@ def _reaction_view(w, shared, use_structure, send_to):
             detail.value += "<br>Unranked geometries: " + escape(", ".join(candidate.geometry_options))
         if candidate.changes.get("steps"):
             detail.value += "<br><b>Ordered steps</b><ol>" + "".join(
-                f"<li>{escape(step['template'])}: <code>{escape(step['product'])}</code></li>"
+                f"<li>{escape(step['template'])}: <code>{escape(step['product'])}</code>"
+                + (f"<br>{escape(step['reason'])}<details><summary>Atom tracking and other products</summary>"
+                   f"<code>{escape(step['mapped_before'])} → {escape(step['mapped_after'])}</code>"
+                   f"<br>Other products: {escape(' + '.join(step['coproducts']))}</details>"
+                   if "role_plan" in candidate.changes else "") + "</li>"
                 for step in candidate.changes["steps"]
             ) + "</ol>"
         message.value = ""
@@ -235,6 +267,8 @@ def _reaction_view(w, shared, use_structure, send_to):
             args = inputs()
             second = args["second"]
             report = predict_reaction(**args)
+            if report.get("named_substrate"):
+                second, args["substrate"] = args["substrate"], Chem.MolFromSmiles(report["named_substrate"])
             if second is None and report["resolved_partner"]:
                 second = Chem.MolFromSmiles(report["resolved_partner"])
             if typed.value.strip():
@@ -256,6 +290,25 @@ def _reaction_view(w, shared, use_structure, send_to):
                 f"{escape(report['reasoning'])}{_notes(report)}"
             )
             summary.value = answer + summary.value
+            if context := report.get("context"):
+                conditions = [context["solvent"] or "Solvent unspecified",
+                              {True: "protic", False: "aprotic", None: "proticity unknown"}[context["protic"]]]
+                if context["temperature_c"] is not None:
+                    conditions.append(f"{context['temperature_c']} °C")
+                elif program := context.get("temperature_program"):
+                    from ._condition_stages import _program_text
+                    conditions.append(_program_text(program))
+                conditions.extend(context[k] for k in ("duration", "concentration") if context[k])
+                summary.value += ("<details><summary>Conditions and evidence</summary>"
+                                  + escape(" · ".join(conditions)) + "<br>Rule-based: "
+                                  + escape(report["evidence"]["outcome"])
+                                  + ". Formal checks do not establish experimental preference.</details>")
+            parts = report["reactivity"].get("components", [])
+            if any(p["role"] for p in parts):
+                labels = [f"Stage {p['stage']} · {p['component']}: {p['role'] or 'role not assigned'}"
+                          for p in parts]
+                summary.value += ("<details><summary>Possible roles in the printed conditions</summary>"
+                                  + "<br>".join(map(escape, labels)) + "</details>")
             if minors := report["minor_groups"]:
                 summary.value += ("<b>Predicted minor:</b> "
                                   + " or ".join("<code>" + escape(" + ".join(g)) + "</code>" for g in minors)
@@ -273,11 +326,12 @@ def _reaction_view(w, shared, use_structure, send_to):
             if plan := report.get("carbonyl_selectivity"):
                 labels = [("Aldehydes", "aldehydes"), ("Ketones", "ketones"),
                           ("Esters", "esters"), ("Ester sites retained", "retained_esters"),
+                          ("Acetal sites retained", "retained_acetals"),
                           ("Reduction sites" if plan["extent"] == "complete" else "Preferred initial sites",
                            "preferred_sites")]
                 summary.value += "<br><b>Carbonyl comparison · input indices</b><br>" + "<br>".join(
                     title + ": " + ", ".join(f"C[{i}]" for i in plan[field])
-                    for title, field in labels if plan[field])
+                    for title, field in labels if plan.get(field))
             orbital = [f"Input {j}, atom {s['atom']} · {s['role']}: {s['reason']}"
                        for j, sites in enumerate(report["reactivity"]["orbitals"], 1) for s in sites]
             if orbital:
@@ -286,6 +340,12 @@ def _reaction_view(w, shared, use_structure, send_to):
             if sites := report.get("audit", {}).get("sites"):
                 summary.value += ("<details><summary>Inspect reactive sites before reaction</summary>"
                                   + "<br>".join(map(escape, sites)) + "</details>")
+            for j, (sites, choices) in enumerate(zip(report["reactivity"].get("sites", []),
+                                                     report["reactivity"].get("competition", [])), 1):
+                if sites:
+                    evidence = [f"Atom {s['atom']} · {s['role']} ({s['kind']}): {s['evidence']}" for s in sites]
+                    summary.value += (f"<details><summary>Input {j} · site roles and possible competition</summary>"
+                                      + "<br>".join(map(escape, [*choices, *evidence])) + "</details>")
             if relationships := report.get("audit", {}).get("stereo"):
                 summary.value += "<br>" + "<br>".join(map(escape, relationships))
             if not unfavorable.empty:
@@ -325,10 +385,11 @@ def _reaction_view(w, shared, use_structure, send_to):
                 ) + "</ol>"
                 summary.value += ("<details><summary>Compare all paths</summary>" + paths + "</details>"
                                   if report.get("major_answer") else paths)
-            mechanism.disabled = (report["reagent"] not in _donors
+            from ._role_flow import _available
+            mechanism.disabled = ((report["reagent"] not in _donors and not _available(report))
+                                  or "acidic epoxide opening" in candidates.mechanism.values
                                   or (report["reagent"] == "RLi"
-                                      and "epoxide opening then ether closure" not in candidates.template.values)
-                                  or "complete ester saponification" in candidates.template.values)
+                                      and "epoxide opening then ether closure" not in candidates.template.values))
             selected_steps.disabled = mechanism.disabled
             if mechanism.disabled:
                 replay.value = "Arrow replay is unavailable for this reaction."
@@ -337,6 +398,7 @@ def _reaction_view(w, shared, use_structure, send_to):
             message.value = escape(str(exc))
 
     def show_steps(action):
+        clear_player()
         arrows.clear_output()
         number = selection.value[0] if action is selected_steps else None
         with arrows, _inline_plots():
@@ -348,6 +410,9 @@ def _reaction_view(w, shared, use_structure, send_to):
         shared["result_callback"](flow)
         replay.value = f"<b>Arrow replay · {escape(flow['status'])}</b>" + _notes(flow)
         if not flow["steps"].empty:
+            from ._mechanism_player import _player
+
+            player.children = (_player(w, flow, selection.value[0]),)
             replay.value += "<ol>" + "".join(
                 f"<li>Path {step.path}, step {step.step}: {escape(step.action)}"
                 f"<br><small>{escape(step.arrow_guide)} · Independent electron count: "
@@ -378,13 +443,16 @@ def _reaction_view(w, shared, use_structure, send_to):
         typed.value = ""
         if not loading:
             practice.value = -1
-        reagent.value = data["reagent"]
+        if data["reagent"] in profiles.index:
+            reagent.value = data["reagent"]
+        else:
+            typed.value = data["reagent"]
         substrate.value = data["substrate"]
         partner.value = data.get("partner", "")
         temperature.value = data.get("temperature", "")
         solvent.value = data.get("solvent", "")
         formula.value = data.get("product formula", "")
-        major.value = "request" in data
+        major.value = data.get("request", "").lower() == "major product"
         faces.value = False
         reset()
 
@@ -437,7 +505,7 @@ def _reaction_view(w, shared, use_structure, send_to):
         detail,
         row(next_step, save, *destinations),
         row(selected_steps, mechanism, w.HTML("Show mechanisms replays all supported paths.")),
-        replay,
+        player, replay,
         arrows,
     ])
     selection.observe(inspect, "value")

@@ -3,6 +3,10 @@
 from .prediction import _profiles, predict_reaction
 
 
+def _resolve_geometry(reagent, target):
+    return reagent in {"H2SO4/heat", "H3PO4/heat"} and any(mark in target for mark in "/\\")
+
+
 def _inputs(step, reagent):
     args = dict(substrate=step["inputs"][0], reagent=reagent)
     if len(step["inputs"]) == 2:
@@ -11,8 +15,12 @@ def _inputs(step, reagent):
         args.update(step["settings"])
     elif reagent == "NaOH":
         args.update(solvent="water", temperature=20)
+    elif reagent == "NaCN" and step["reaction"] == "halide to nitrile":
+        args.update(temperature=20)
     elif step["reaction"] in ("dehydrohalogenation", "sulfonate elimination"):
         args.update(temperature=80)
+    if _resolve_geometry(reagent, step["forward_product"]):
+        args["enumerate_faces"] = True
     return args
 
 

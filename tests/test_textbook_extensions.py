@@ -38,7 +38,12 @@ def test_hydride_ledger(substrate, reagent, product):
     assert steps.charge.tolist() == [-1, -1] and steps.electrons.nunique() == 1
     assert steps.after.iloc[0] == steps.before.iloc[1]
     assert Chem.CanonSmiles(product) in Chem.CanonSmiles(steps.after.iloc[-1]).split(".")
-    assert kit.generate_mechanism("CC(=O)OC", reagent, show=False)["steps"].empty
+    ester = kit.generate_mechanism("CC(=O)OC", reagent, show=False)["steps"]
+    if reagent == "NaBH4":
+        assert ester.empty
+    else:
+        assert len(ester) == 5 and ester.independent_electrons.eq("pass").all()
+        assert {"CCO", "CO"} <= set(Chem.CanonSmiles(ester.after.iloc[-1]).split("."))
 
 
 def test_polar_addition_ties_and_competition():

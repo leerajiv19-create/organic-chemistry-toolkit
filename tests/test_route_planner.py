@@ -116,7 +116,10 @@ def test_ranking_and_suggestions():
     r = plan_retrosynthesis("CCOC(C)=O", ["CCO"], top=1, max_steps=1, show=False)
     assert r["status"] == "materials needed"
     assert r["routes"].missing[0] == ("CC(=O)O",)
-    assert r["found"] == 2
+    assert r["found"] == 3 and len(r["routes"]) == 1
+    all_routes = plan_retrosynthesis("CCOC(C)=O", ["CCO"], top=3, max_steps=1, show=False)
+    assert all_routes["steps"].reaction.tolist() == [
+        "esterification", "alcohol acetylation with acetic anhydride", "Baeyer-Villiger oxidation"]
     assert stock("OCC", ["CCO"])["status"] == "already in stock"
 
 
@@ -127,6 +130,44 @@ def test_geometry(target, rx):
     r = stock(target, ["CC#CC"], max_steps=1)
     assert r["steps"].reaction.tolist() == [rx]
     assert r["steps"].forward_product[0] == target
+
+
+@pytest.mark.parametrize("metal", ["CC[Mg]Br", "CC[Li]"])
+@pytest.mark.parametrize("depth", [0, 1, 2])
+def test_ketone_attack_requires_mask_but_aldehyde_attack_can_compete(metal, depth):
+    inventory = ["CC(=O)CCCCC=O", metal]
+    opts = dict(forward_depth=depth, carbon_stock=True, max_nodes=24, show=False)
+    target = "CCC(C)(O)CCCCC=O"
+    assert not plan_retrosynthesis(target, inventory, max_steps=1, **opts)["found"]
+    result = plan_retrosynthesis(target, inventory, max_steps=3, **opts)
+    path = result["steps"].query("route == 1")
+    assert path.reaction.tolist()[::2] == ["cyclic acetal protection", "cyclic acetal deprotection"]
+    assert path.check.eq("exact_match").all()
+    assert {ref[1] for ref in path.iloc[-1].route_origins.values()} == set(map(Chem.CanonSmiles, inventory))
+    other = plan_retrosynthesis("CC(=O)CCCCC(O)CC", inventory, max_steps=1, **opts)
+    assert any("ketone" in note for note in other["steps"].iloc[0].cautions)
+
+
+def test_protected_addition_requires_compatible_profiles_and_release():
+    target, inventory = "CCC(C)(O)CCCCC=O", ["CC(=O)CCCCC=O", "CC[Mg]Br"]
+    keys = ["ethylene glycol/H+", "Grignard", "H2O/H+"]
+    opts = dict(max_steps=3, carbon_stock=True, show=False, max_nodes=24)
+    plan = plan_retrosynthesis(target, inventory, reagents=keys, **opts)
+    assert plan["steps"].reagent_profile.tolist() == keys
+    for control in (dict(protection=False), dict(exclude="cyclic acetal deprotection")):
+        assert not plan_retrosynthesis(target, inventory, reagents=keys, **opts, **control)["found"]
+    alternate = plan_retrosynthesis(target, inventory, exclude="cyclic acetal deprotection", **opts)
+    assert alternate["steps"].query("route == 1").reaction.tolist() == [
+        "six-membered acetal protection", "Grignard addition", "six-membered acetal deprotection"]
+
+
+def test_mask_alcohol_before_metal_insertion():
+    opts = dict(max_steps=4, carbon_stock=True, show=False, max_nodes=30,
+                final_reaction="TBDPS deprotection", exclude="TBS alcohol protection")
+    plan = plan_retrosynthesis("CC(O)CCCCO", ["OCCCCBr", "CC=O"], **opts)
+    assert plan["steps"].query("route == 1").reaction.tolist() == [
+        "TBDPS alcohol protection", "Grignard formation", "Grignard addition", "TBDPS deprotection"]
+    assert not plan_retrosynthesis("CC(O)CCCCO", ["OCCCC[Mg]Br", "CC=O"], **opts)["found"]
 
 
 def test_single_mask_does_not_resolve_two_aldehydes():

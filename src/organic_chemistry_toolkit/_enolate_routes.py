@@ -5,8 +5,9 @@ from rdkit import Chem
 
 def _activated_site(mol):
     """One saturated 1,3-diketone or beta-keto ester, without other handles."""
-    if any(a.GetAtomicNum() not in (6, 8) or a.GetFormalCharge() or a.GetIsotope()
-           for a in mol.GetAtoms()):
+    if len(Chem.GetMolFrags(mol)) != 1 or any(
+            a.GetAtomicNum() not in (6, 8) or a.GetFormalCharge() or a.GetIsotope()
+            or a.GetNumRadicalElectrons() for a in mol.GetAtoms()):
         return None
     if sum(b.GetBondType() != Chem.BondType.SINGLE for b in mol.GetBonds()) != 2:
         return None

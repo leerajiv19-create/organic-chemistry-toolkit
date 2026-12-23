@@ -4,6 +4,22 @@ from rdkit import Chem
 from rdkit.Chem import AllChem, rdMolTransforms
 
 
+def _equivalent_hydrides(atom):
+    """RDKit can flag [AlH3-] as tetrahedral despite three identical ligands."""
+    return atom.GetAtomicNum() == 13 and atom.GetTotalNumHs() == 3
+
+
+def _stereo_sites(mol):
+    return [site for site in Chem.FindPotentialStereo(mol)
+            if site.type != Chem.StereoType.Atom_Tetrahedral
+            or not _equivalent_hydrides(mol.GetAtomWithIdx(site.centeredOn))]
+
+
+def _chiral_centers(mol):
+    centers = Chem.FindMolChiralCenters(mol, includeUnassigned=True, useLegacyImplementation=False)
+    return [(i, label) for i, label in centers if not _equivalent_hydrides(mol.GetAtomWithIdx(i))]
+
+
 def _clean_graph(mol):
     m = Chem.Mol(mol)
     for atom in m.GetAtoms():
@@ -18,7 +34,7 @@ def _stereo_issue(m):
     if any(g.GetGroupType() != Chem.StereoGroupType.STEREO_ABSOLUTE for g in m.GetStereoGroups()):
         return "Relative or mixed stereo groups need absolute configurations."
     missing = []
-    for site in Chem.FindPotentialStereo(m):
+    for site in _stereo_sites(m):
         i = site.centeredOn
         if site.type == Chem.StereoType.Atom_Tetrahedral:
             label = f"atom #{i}"
@@ -48,7 +64,7 @@ def _meso_report(mol):
     issue = _stereo_issue(m)
     if issue:
         return None, "Unresolved. " + issue
-    centers = Chem.FindMolChiralCenters(m, includeUnassigned=True, useLegacyImplementation=False)
+    centers = _chiral_centers(m)
     if any(label == "?" for _, label in centers):
         return None, "Unresolved. Some centers lack assignments."
     if sum(label in ("R", "S") for _, label in centers) < 2:

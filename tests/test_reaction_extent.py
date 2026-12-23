@@ -192,6 +192,16 @@ def test_syn_reduction_correlates_faces_without_inventing_initial_geometry():
     assert products(predict_reaction("C#CCC=C", "H2/Pd", product_formula="C5H12")) == {"CCCCC"}
 
 
+@pytest.mark.parametrize("metal", ["Pt", "Pd"])
+def test_ring_faces_survive_exocyclic_first_input_order(metal):
+    expected = {Chem.CanonSmiles(f"CC[C{face}H]1C[C@@H](C)[C@@H](C)C1") for face in ("@", "@@")}
+    assert len(expected) == 2
+    for start in ("CC=C1CC(C)=C(C)C1", "CC1=C(C)CC(=CC)C1"):
+        answer = predict_reaction(start, f"excess hydrogen, {metal}(0)")
+        assert products(answer) == expected
+        assert all(row["H2_equivalents"] == 2 for row in answer["candidates"].changes)
+
+
 def test_grignard_consumption_requires_explicit_scope():
     acid = "O=CCCC(=O)O"
     r = predict_reaction(acid, "1 equiv EtMgBr", "dry THF")

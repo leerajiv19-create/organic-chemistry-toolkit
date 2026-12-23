@@ -1,5 +1,460 @@
 # Changes
 
+## 1.11.7
+
+- Highlighted reaction sites, electron transfers and migrating groups in
+  gold in both lecture tabs. Added secondary alcohol rearrangement with
+  HBr and phenyl Grignard addition to methyl acetate. Corrected ether
+  cleavage, allylic resonance, halogenation and selected coproduct drawings.
+
+- Added forward and reverse N-benzylation of pyrroles and indoles with
+  primary benzyl chlorides, bromides and iodides, with exact stock tracing
+  and checks for competing sites.
+
+- Added solvent selection and optional local V2 models to `predict_h_nmr`
+  and the dashboard, with exchange warnings for D₂O and CD₃OD.
+- Improved offline ¹H NMR estimates for amines, amides, alcohols, phenols,
+  ethers, esters and methyl groups in different chemical environments.
+
+- Added exhaustive diester reduction, six-membered morpholinone
+  closure with inversion, and explicit isothiocyanate donors followed
+  by hydrazine capture.
+
+- Added joint ester/nitrile and alkyl carbamate reduction, phenol
+  substitution on activated haloazines and two-step 1,2,4-oxadiazole
+  formation through amidoximes. Extended fused lactam N-alkylation and
+  explicit Boc₂O transfer to amino alcohols. Route checks now guard
+  against forming free aminoaldehydes under generic oxidation conditions.
+
+- Keep existing amine and carbonyl protecting groups through compatible
+  couplings, then replay their removal. Added explicit Boc₂O transfer
+  and Boc carbamate N-alkylation, extended Cbz protection to secondary
+  amines and tightened partial hydride reduction and monoaddition checks.
+
+- Extended aza-Michael prediction, reverse search and three-step electron
+  replay to simple alkyl acrylates with secondary alkylamines. Fixed
+  bracketed alpha hydrogens in aldol dehydration. The planner checks
+  acid chloride survival before hydrolysis and can release phenols from
+  prepared aryl esters.
+
+- Added reverse amine alkylation with exact halide matching, including
+  prepared haloamides. Check competing acylation, sulfur capture and
+  activated chloroazine substitution. Recover the acid from a prepared
+  N-acyl aniline and connect prepared esters to hydrolysis and amidation.
+
+- Route planning checks competing carbonyls during acetylide addition
+  and reductive amination, short haloamine cyclizations and N/O competition
+  in phenol alkylation. It can protect aminophenols and recover a ketone
+  or aldehyde from a prepared cyclic mask with the actual diol coproduct.
+
+- Preserve alkene geometry when Baeyer–Villiger oxidation inserts
+  oxygen next to a double bond and when tracing that step backward.
+  Vinyl ketone migration alternatives remain unranked.
+
+- Added matched-solvent acetate removal and reverse search for ester
+  reduction to primary alcohols. Ether planning now checks the attacked
+  carbon for crowding, uses supplied halides and can protect a competing
+  amine before O-alkylation.
+
+- Added ester hydrolysis and aminolysis to electron-path discovery, with
+  explicit ammonia replay in synthesis. Added nine N-arylation rules for
+  pyrroles and azoles. Carry stock ester groups through reverse search and
+  check competing hydride and magnesium insertion sites. Open the Full
+  mechanism tab directly in CHMB41 and CHMB42.
+
+- Added **Reaction** and **Full mechanism** tabs to CHMB41 and CHMB42.
+  Reaction drawings include reagents and ordered workups above the arrow.
+  Switching replay paths updates the product. Illustrated walkthroughs
+  label each transition and keep alternative outcomes separate.
+
+- Added six net new reaction entries. Check tethered substitution and
+  fused aryl ketone formation against electron paths. Track ammonium
+  before workup, compare paired diamine condensations, and recover thiols
+  from supplied or prepared thioesters. Reject unsupported selective
+  reductions of diacyl halides and Lewis-acid alkylation or acylation
+  on pyridine-like rings.
+
+- Added 23 rules for fused nitrogen rings, explicit diol protection and
+  recovery, acid activation, thioesters and chloroazine amination. Share
+  site-specific activation checks across nucleophiles. Support checked
+  thiol addition, elimination and proton transfer in the acyl chloride
+  predictor. Correct hydrogen counts when tracing amines back to oximes.
+
+- Added eleven donor-aware couplings for pyrazoles, thiol substitution
+  on azines, activated aryl fluoride cyanation, terminal epoxidation,
+  acetates and carbonates. Prioritize exact one-step stock connections
+  when every remaining precursor has one. Screen enamine compatibility
+  before Lewis acid demethylation.
+
+- Added 15 reaction templates for joint diacid reduction, nitrile acylation, aminoisoxazoles,
+  substituted thiazoles, morpholinones, pyridine hydrogenation, secondary
+  alcohol inversion and explicit THP protection. Track THP hydrolysis
+  coproducts and replay the actual stock ester or haloamide.
+
+- Added mapped CO formylation, two activated aromatic substitution
+  templates, oxime formation from hydroxylamine and oxime reduction.
+  Reuse exact primary halides in phenol ether synthesis. Check acyl
+  chloride competition before ester exchange and reject unsupported
+  selective reductions and Friedel–Crafts reactions on polyhaloarenes.
+
+- Added experimental offline `search="hybrid"` in Retro. A graph model
+  prioritizes mapped product bonds in forward-checked steps. Inspect
+  `product_bond_edits` to see new and order-changed bonds.
+
+- Added **Stop at first exact stock match** (`first_match=True`) to Retro.
+  Stops once a route meets the requested constraints. `top=1` still
+  compares alternatives before selecting one.
+
+- Added experimental offline `search="learned"` in Retro and Python.
+  A bundled gradient-boosted model ranks pending precursors. Guided search
+  remains the default. No paid service or additional runtime dependency.
+
+- Added seven net templates for pyrazoles, isoindolines and their
+  precursors. Search now prioritizes prepared ring precursors when the
+  required coupling partner is available.
+
+- Made formal charges easier to read in CHMB41 and CHMB42 lecture
+  illustrations and arrow playback with high-contrast circled signs.
+
+- Added eight net templates covering hydroxypyrimidines, thiazoles,
+  thiophene annulation and ring bromination, primary alcohol chlorination,
+  thiol substitution and amine acylation. Search can retain a supplied
+  Cbz mask until another amine has reacted.
+
+- Added 13 net reaction templates for sulfamates, dimethylpyrrole masks,
+  uracils, aminopyrazoles, benzothiazoles, benzothiophenes and explicit
+  NBS side-chain bromination. Bounded search now prioritizes activated
+  cyanide or thiocyanate with matching partners and coupling products
+  ready for ring closure.
+
+- The planner can replace chlorine with hydrogen on Ar–CH₂Cl and Ar–CF₂Cl
+  while screening for competing hydrogenolysis, including aryl bromides.
+
+- Added aniline ortho methylthiomethylation with explicit dimethyl sulfide
+  and benzyl methyl sulfide desulfurization. The carbon trace distinguishes
+  the methyl group retained on the ring from the one removed with sulfur.
+
+- Added reductive cleavage of N-acyl oxazolidinones and hydrogenolysis
+  of N-benzhydryl amines. The planner tracks the recovered fragments
+  and can use repeated formaldehyde portions for N-methylation.
+  Enumerated enolate faces now share a replay-only unspecified drawing.
+
+- Added site-specific activated aryl fluoride substitution with an
+  explicit alcohol and chloroazine substitution with hydrazine.
+  Ordinary electrophilic substitutions now screen electron-poor azine
+  sites separately from other rings in the same molecule.
+- The planner can trace phenols through aryl methyl ether cleavage and
+  reduce supplied or prepared esters while retaining the alcohol coproduct.
+  It no longer assumes PCC stops after oxidizing one of several exposed
+  primary alcohols.
+
+- Added stock-aware sulfonyl chloride activation of alcohols, cyanide
+  displacement of alkyl sulfonates and terminal vinyl ether hydrolysis.
+  Route review flags competing hydroxyls and acid-sensitive groups.
+  A free aldehyde now blocks simple alkyl cyanation.
+- For haloacids, the net halide-to-nitrile template explains prior
+  neutralization and later acid workup. The planner does not count
+  that sequence as a single NaCN step.
+- Corrected inherited hydrogen counts and obsolete reacting-center
+  stereochemistry during Wittig ylide formation.
+- Recalculate the hydrogen added by alkene hydroboration or radical HBr
+  addition, including isotope-labelled carbons. Reverse proposals now
+  remove this hydrogen without assigning an unsupported configuration.
+
+- Added sulfonic acid activation with explicit thionyl chloride and
+  sulfonamide formation from ammonia or secondary amines. The primary
+  amine template now rejects amides. Added checks for free alcohols
+  during acid chloride formation and acyl halides during dehydration.
+- Omit stereo-erasing detours when an accepted shorter route already
+  includes the explicit isomer. Required intermediates still apply.
+
+- Added explicit HCN tracing for cyanohydrins and Strecker additions,
+  including NH imine formation with ammonia and coformed water. Alkyl
+  substitution and elimination models now flag competing acyl halides
+  under hydroxide, alkoxide and thiolate conditions.
+
+- Added Doebner condensation with explicit malonic acid, primary and
+  secondary amine substitution at activated chloroazines, and aryl
+  benzyl ether hydrogenolysis. Generic electrophilic halogenation now
+  excludes the carbon between two pyridine-like nitrogens in a six-membered ring.
+
+- Aromaticity keeps the editor coordinates and explicit double bonds
+  through Run tool. Separate structures get individual classifications.
+  Independent endpoint review now flags misplaced isotope labels even
+  when the isotope inventory matches.
+
+- Added two primary-alcohol Mitsunobu substitutions and explicit
+  phthalimide hydrazinolysis to synthesis planning. Predict distinguishes
+  amine and alkoxyamine products after hydrazine workup.
+
+- `aromaticity` now identifies interrupted conjugation in unsaturated
+  carbon ring systems when no cyclic path survives removal of sp³ carbons.
+- `acid_base` accepts successive pKas or `H2SO4`, plots every protonation
+  state and returns percentages when a pH is supplied.
+
+- Predict compares sulfur oxidation with alcohol oxidation or epoxidation
+  for Jones, PCC and mCPBA. Retro can review those competing sites.
+  Added sulfur oxidation templates, reductive amination with ammonia,
+  and thiophene-2-carboxylic acid protodecarboxylation with CO₂ tracking.
+  Optional stereo comparison includes sulfoxides and reductive amination.
+
+- Added 1,3,4-oxadiazole cyclodehydration and removal of one or both
+  N-benzyl groups. Retro flags competing free amines during acylation
+  and ring closure.
+
+- Trace explicit cyanide donors through alkyl and aryl cyanation. Neutral
+  HCN requires a separate activation step. Preserve carbon-13 and nitrogen-15
+  through amide and aldoxime dehydration and carbon-13 from aldehydes.
+
+- Added net Hantzsch 2-aminothiazole formation and lactam N-alkylation
+  to Named template and Retro. Search can also remove an aryl amino
+  group through two consecutive, forward-checked diazonium steps.
+
+- Retro can remove a stocked Cbz amine mask while retaining Boc on a
+  second nitrogen. Secondary amine reductive amination now traces
+  formaldehyde, including carbon-13, in both search directions.
+
+- Open-chain alcohol dehydration now supports exact E/Z route matching.
+  Compare both geometries under heated phosphoric or sulfuric acid, replay
+  the arrows, and transfer the selected target from Retro to Studio.
+
+- Sequences can now isolate and dry an exact neutral product from a
+  coproduct group. Added an editable ester-to-amide example and solvent
+  checks for thionyl chloride.
+- Added diethyl ketal formation and diethyl acetal hydrolysis, seven-step
+  tethered acetal opening, and mild borohydride recognition of protected
+  carbonyls. Initial aldehyde accessibility is distinguished from isolation.
+- CHMB41 and CHMB42 now offer 180 lecture mechanism examples with
+  numbered explanations, structural drawings and local lecture page lookup.
+  98 include arrow playback and a complete scrollable view of the selected path.
+  Ten new pairs compare reagents, substrates and reaction extent across
+  CHMB41 Chapters 6, 7 and 9 and CHMB42 Lectures 6–9.
+  Nine new CHMB42 Lecture 2 examples compare ortho, meta and para attack,
+  with position labels and a resonance guide that follows the selected path.
+- Added PBr₃ activation and backside displacement replay with an independent
+  inversion check. Improved site selection for mild excess borohydride and
+  double addition to branched esters with excess Grignard reagent.
+- Browse 38 editable exercises directly in Retro. Filter by four levels,
+  reveal hints and try 12 new problems including a six-step convergent ester.
+- Trace a stocked CO₂ carbon through Grignard carboxylation and acidic
+  workup, including carbon-13. Reverse search can recover the actual
+  magnesium halide from an available chloride or iodide.
+- Require protection before planning Grignard or organolithium addition
+  to a ketone while retaining a competing aldehyde. Protect halo alcohols
+  before magnesium insertion and try matched alternative masks when a
+  standard protection or release template is excluded.
+- Prioritize required starts and target fragments in bounded synthesis
+  searches. Join independently prepared esters and nucleophiles, and
+  replay couplings with the actual prepared halide. Try **Prepare both
+  amide partners** in Retro.
+- Use one Freeform board in Synthesis Studio. Older Linear projects open
+  on the same board. Select an arrow once to edit, insert or delete a step.
+- Search through ring hydroboration and oxidation using each exact alcohol
+  intermediate. Trace stock carbons for explicitly allowed final stereo
+  variants using their own atom order.
+- Choose any supported sugar in the `carbohydrate` form. Ring choices
+  follow the selection, and custom structure input remains available.
+- Complete the C3–C6 monosaccharide Fischer series with dihydroxyacetone,
+  erythrulose, ribulose and xylulose. Support pentose Haworth projections,
+  aldotetrose furanoses and aldohexofuranoses with C5 stereochemistry.
+  Stereo studio offers both ring sizes where the chain permits them.
+- Add linked Haworth drawings for sucrose, lactose, maltose, cellobiose
+  and trehalose in Stereo studio and the carbohydrate tools. Show free
+  reducing-end anomers and open chains where possible. Label hydrolysis
+  products separately for the two nonreducing sugars.
+- Draw D/L fructose, allulose (psicose), sorbose and tagatose as Fischer
+  projections and alpha/beta furanose or pyranose Haworth projections.
+  Stereo studio compares both ring sizes alongside the open chain.
+  Accept fully specified open-chain 2-ketohexose structures and compare
+  epimers using C3–C5 numbering.
+- Record first-stage warming to room temperature independently of a fixed
+  temperature and later workup. Show the program in Conditions and evidence.
+  For isolated dialkyl terminal alkenes with BH₃ in THF, favor primary
+  alcohol connectivity without selecting between mirror-related products.
+- Replay terminal epoxide reduction by aluminate followed by water.
+  Include released ethylene glycol in explicit aqueous acetal cleavage.
+  Keep cold isolation separate from heated ester cleavage. Recognize
+  selected remote C–F and aryl-halide spectators and heated iodide
+  exchange in dry acetone. Aqueous ammonia now displays an unranked
+  amide branch for supported acid chlorides instead of an empty set.
+- Read reagent-first and substrate-first additions, check the named
+  drawing against the structure, and keep output instructions separate
+  from reaction stages. Recognize an explicit organic peroxide initiator
+  in heated HBr addition.
+- Distinguish primary alcohol and aldehyde endpoints after 9-BBN and
+  alkaline peroxide on supported terminal alkenes and alkynes. Preserve
+  workup order in passive questions and validate sulfonate descriptions.
+- Read first-stage time and molarity alongside temperature and dose.
+  Preserve a later aqueous quench as a separate operation. Check for
+  competing groups before interpreting a single carbonyl addition.
+- Separate trailing product requests from ordered reagent stages in
+  `context["instructions"]` and `context["conditions"]`. Validate named
+  substrate classes against the drawing. Recognize aqueous ammonium
+  chloride notation and strongly acidic isolation after hot aqueous base.
+- Share a conservative check for remote aryl halides across ester
+  hydrolysis and acid chloride substitution.
+- Reuse the seven-step acetal cleavage for cyclic and dimethyl acetals.
+  Track both methanols in the ledger. Correct the attacked carbon in
+  methoxide epoxide replay and verify the retained oxygen independently.
+
+- Interpret common product requests and reaction instructions in the
+  reagent field. Check the stated substrate class, room-temperature
+  conflicts and workup descriptions. Reuse parsed registry stages while
+  checking which profiles are enabled on each call.
+
+- Reuse mapped acyl substitution for exhaustive N/O acetylation. Replay
+  mixed hydrolysis, fused epoxide alcoholysis and selected alkyne
+  cycloadditions. Compare diene capture sites and distinguish cold ester
+  reduction from unspecified conditions. Recognize named amino esters in
+  protected amino acid coupling.
+
+- Replay ester cleavage followed by acidification, including one workup
+  proton per carboxylate. Check acid chloride substitution against the
+  donor, leaving group and acid scavenger. Interpret excess ammonia,
+  supported catalysts, zinc/water after ozone and hot alcoholic hydroxide.
+- Share stage parsing across compact and written reagent labels. Recognize
+  lettered stages, additional solvent and catalyst names, ammonium workup
+  and selected pressure and quantity annotations. Extend separated-arene
+  hydration, terminal hydroboration and primary thiolate displacement.
+- Recognize abbreviated Lindlar catalyst labels and thermal alkane
+  bromination. Include hydride migration from a ring CH to an adjacent
+  external carbocation. Reject mislabeled migrations and inconsistent
+  alcohol-capture faces. Restore puzzle search across unrelated substrates.
+- Use bounded polar search for drawn carbocation migrations and alkene
+  capture by acidic methanol or ethanol. Show direct and rearranged paths.
+  Share enol protonation and carbonyl formation across hydration and
+  tautomerization. Compare the first charged intermediate with the endpoint.
+- Support explicit terminal alkyne borane oxidation and excess Pt hydrogenation.
+  Preserve ring-face alternatives across atom orderings and keep chemically
+  equivalent hydrogens from creating spurious stereo assignments.
+- Stop LiAlH4 reduction at the first ester or lactone addition on an
+  explicit first-step request. Check the O–Al bond, retained lithium and
+  both possible faces. Support backside opening at either secondary
+  site of specified cyclopentene and cyclohexene oxides.
+- Reuse the Wittig exchange for ordered phosphonium salt formation,
+  deprotonation and aldehyde addition. Retain E/Z alternatives and
+  withhold a general preference for semi-stabilized benzylidene ylides.
+- Use the drawing grammar for branched aldehydes, ketones and vinyl
+  halides in reaction requests. Check locants and specified configurations.
+  Support heated lactone aminolysis, ester-stabilized Wittig partners,
+  aralkyllithium transmetalation and acyclic vinyl coupling without E/Z ambiguity.
+- Track explicit complete acetal hydrolysis after Grignard transfer,
+  including ethylene glycol. Replay direct additions in the presence
+  of simple tertiary amines and ethers. Extend net enamine acylation
+  to selected benzofused rings; keep competing outcomes unranked.
+- Use one static arrow validator for drawing and library checks. Reject
+  nonexistent source bonds, repeated atoms and nonfinite curvature.
+- Share carbonyl partner names, carbon–metal bond queries and ordered
+  workup parsing across drawn and named inputs. Compare new Mg/Li alcohol
+  configurations while retaining specified remote stereochemistry.
+- Check net atoms and charge from declared inputs and coproducts rather
+  than maintaining separate lists of reaction names. Add immediate
+  malonate C-addition with replay, net malonic acid decarboxylation
+  and cyclic enamine acylation followed by hydrolysis.
+
+- Share solvent, proton sensitivity and local displacement constraints
+  across predictions, route checks and polar search. Withhold unsupported
+  mixtures, acid-neutralized base rankings and ring-constrained displacement.
+  Screen implicit Grignard additions for proton donors. Show competing
+  reagent outcomes alongside template alternatives on supported routes.
+- Check complete arrow sequences for continuity, electron transfers and
+  final product multiplicity. Preserve isotope labels when comparing
+  externally mapped inputs. Reject mislabeled epoxide openings in search replay.
+- Separate Arrhenius activation energies from standard reaction Gibbs energies
+  in `competing_reactions`; the function now returns both idealized limits
+  instead of `None`. Time and concentration in Predict are metadata only.
+
+- Compare magnesium addition faces through deprotection. Follow drawn
+  ylide olefination, imidic acid tautomerization, ketimine formation,
+  primary alcohol esterification, acetylide and cyanohydrin addition.
+  Added net diester closure, cuprate formation and cyclic vinyl coupling.
+  Corrected arrow destinations when a new bond lists its donor last.
+
+- In Problems, ask for the first step of ester hydrolysis. Replay
+  aluminate collapse, ester enolate formation, acidic amide hydrolysis,
+  ketal cleavage and terminal epoxide opening with carbon donors.
+  Follow isolated intermediates through protected magnesium additions.
+
+- Read complete space-separated reagent mixtures. Follow hydroxide addition
+  to an ester separately from full hydrolysis, or replay acidic mercury(II)
+  hydration of a monoalkyne. Check anti addition against the original E/Z
+  geometry and preserve equivalent groups in mapped radical intermediates.
+
+- Interpret solvent-first salts, charged cyanide, metal oxidation-state
+  zero and more light, heat and oxidative workup labels. Restore heated
+  diazonium hydrolysis. Replay alkane bromination, allylic resonance
+  and catalytic dehydration. Compare anti elimination in trans-fused rings.
+
+- Restart solvent capture from a supplied halonium or oxonium ion.
+  Compare substitution sites, track inversion after alcohol activation,
+  and follow reversible cyclopentadiene proton exchange through workup.
+
+- Predict immediate products for selected charged starting structures,
+  including proton transfer, iminium capture and methyl transfer. Follow
+  single-electron arrows in allylic and benzylic bromination and compare
+  competing ring closures in intramolecular Friedel–Crafts acylation.
+- Trace epoxidation followed by basic opening, compare ring expansion
+  with direct dehydration, and inspect capture versus elimination at
+  supported tertiary halides.
+- Use named or drawn carboxylate salts in staged substitutions. Follow
+  the retained nitrogen and N₂ loss in a formal azide reduction replay.
+- Find stock-based routes through activated alcohols and esters or
+  azides. Correct the old alcohol-to-bromide template that could retain
+  configuration and falsely count two substitutions as one inversion.
+- Step through generated mechanisms, compare mapped structures before and
+  after each transfer and export a selected path as editable CDXML.
+  Follow the solvent proton shuttle in Fischer esterification and acid
+  hydrolysis, or trace hydroxide consumption during saponification.
+- Compare self-aldol addition with heated condensation for simple linear
+  aldehydes and symmetric linear ketones. Follow two copies of the
+  starting structure and the enolate before hydroxide leaves.
+- Interpret named ozone workups and two-equivalent Grignard additions to
+  simple esters. Predict acidic epoxide alcoholysis with inversion, staged
+  alcohol-to-nitrile or amine conversion, and pyridinium ester activation.
+  Allow saturated carbocyclic substituents in self-Claisen condensation.
+
+- Use printed conditions in Problems, including Roman-numbered stages,
+  first-stage temperatures and named reaction partners. Preview both
+  structures in the same order as the worked answer.
+- Model cyclic acetal protection, DCC coupling, exhaustive hydride
+  reduction, nitration followed by methoxide, and protected terminal
+  alkenol extension. Replay two organolithium additions to a lactone
+  and account for the separate aqueous workup.
+- Compare both epoxide faces in an editable protected-alcohol sequence.
+  Recognize numbered and arrow-separated Grignard workups in sequence
+  replay while keeping the alkoxide when workup is absent.
+
+- Resolve syn hydrogenation of deuterium-labeled alkenes with `H2/Pt`
+  and face-enumerated templates. Compare allylic and nonallylic sites
+  within direct radical substitution under `Br2, light`.
+
+- Compare E/Z vinyl bromides from one equivalent of HBr on simple
+  internal alkynes. Retain both orientations and show formal arrow paths.
+- Recognize sodium carbonate for vicinal halohydrin closure. Check
+  backside inversion, ring geometry, bicarbonate and leaving halide.
+
+- Compare ether and ester formation after staged carbonate deprotonation
+  of hydroxybenzoic acids, bromoethane substitution and acid workup.
+
+- Separate replay-only drawings from distinct Wittig and ketone reduction
+  products. Show the preferred alkene separately when substitution competes.
+
+- Recognize convergent allylic capture in symmetric cyclic dienes. Rank
+  unhindered acetylide substitution under assumed dry conditions and
+  account for crowding and phenol direction in selected aromatic substitutions.
+
+- Correct forward and reverse alcohol-to-chloride stereochemistry for
+  SOCl2/pyridine. Exclude tertiary centers from this backside pathway.
+
+- Separate haloform cleavage in base from acid workup. Replay ester,
+  lactone, acid chloride and selected N–H amide reductions, two Grignard
+  transfers, organolithium addition and thermal Diels–Alder steps.
+- Compare single and double ring-closing metathesis and selected zinc and
+  chromium couplings as net transformations. Retain competing enolate sites
+  and both capture faces in unheated methanol.
+- Search hydration of prepared alkenes with exact forward checks and
+  carbon tracing. Flag routes that depend on a minor dehydration product.
+
 ## 1.11.5
 
 - Distinguish terminal alkene hydrogens, CH₂ next to a specified

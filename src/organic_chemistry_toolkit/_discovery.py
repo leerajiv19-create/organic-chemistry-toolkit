@@ -121,31 +121,45 @@ def _saturated(atom):
             and not atom.GetFormalCharge() and not atom.GetIsAromatic())
 
 
-def _stable_site(c):
-    return len(_carbons(c)) >= 2 or any(
+def _resonance_neighbor(c):
+    return any(
         a.GetIsAromatic() or any(b.GetOtherAtom(a).GetIdx() != c.GetIdx()
                                  and b.GetBondType() == Chem.BondType.DOUBLE
                                  and b.GetOtherAtom(a).GetAtomicNum() == 6
                                  for b in a.GetBonds()) for a in _carbons(c))
 
 
+def _stable_site(c):
+    return len(_carbons(c)) >= 2 or _resonance_neighbor(c)
+
+
 def _shifts(c):
     i = c.GetIdx()
+    if _resonance_neighbor(c):
+        return
     for donor in _carbons(c):
-        if not _saturated(donor) or donor.IsInRing() or c.IsInRing():
+        if not _saturated(donor):
             continue
         j = donor.GetIdx()
+        if donor.IsInRing() or c.IsInRing():
+            rings = c.GetOwningMol().GetRingInfo().AtomRings()
+            # Allow donation from a ring CH to an external cation. The
+            # migrating group filter below still forbids moving ring bonds.
+            if len(rings) != 1 or len(rings[0]) not in (5, 6) or j not in rings[0]:
+                continue
+        conjugated = _resonance_neighbor(donor)
         for group in donor.GetNeighbors():
             k = group.GetIdx()
             if k == i or group.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED:
                 continue
             if group.GetAtomicNum() == 1:
                 kind = "hydride shift"
-            elif _saturated(group):
+            elif _saturated(group) and not group.IsInRing():
                 kind = "alkyl shift"
             else:
                 continue
-            if len(_carbons(donor)) - int(kind == "alkyl shift") > len(_carbons(c)):
+            degree = len(_carbons(donor)) - int(kind == "alkyl shift")
+            if degree > len(_carbons(c)) or (conjugated and degree >= len(_carbons(c))):
                 yield kind, [((j, k), (i, k))]
 
 
@@ -193,6 +207,10 @@ _sulfonate = Chem.MolFromSmarts("[CX4]-[O;X2;+0]-[S](=O)(=O)-[#6]")
 
 
 def _moves(mol):
+    from ._acyl_discovery import _acyl_moves
+    from ._tethered import _tethered_moves
+    yield from _tethered_moves(mol)
+    yield from _acyl_moves(mol)
     frag = {i: f for f, ids in enumerate(Chem.GetMolFrags(mol)) for i in ids}
     bases = [(a.GetIdx(), s) for a in mol.GetAtoms() if (s := _base(a))]
     acids = list(_acids(mol))
@@ -230,9 +248,9 @@ def _moves(mol):
                             for a in c.GetNeighbors())):
                 for n, s in donors:
                     acyl = any(a.GetAtomicNum() in (17, 35) for a in c.GetNeighbors())
-                    alcohol = mol.GetAtomWithIdx(n).GetAtomicNum() == 8 and any(
-                        a.GetAtomicNum() == 1 for a in mol.GetAtomWithIdx(n).GetNeighbors())
-                    if s >= 5 or (other.GetFormalCharge() and s >= 2) or (acyl and alcohol):
+                    donor = mol.GetAtomWithIdx(n)
+                    protic = donor.GetAtomicNum() in (8, 16) and next(_hydrogens(donor), None) is not None
+                    if s >= 5 or (other.GetFormalCharge() and s >= 2) or (acyl and protic):
                         yield "carbonyl addition", [(n, (n, i)), ((i, j), j)]
             if (other.GetAtomicNum() == 6 and other.GetDegree() == c.GetDegree() == 3
                     and not other.GetFormalCharge() and not cation
@@ -277,12 +295,13 @@ def _moves(mol):
                             and mol.GetRingInfo().NumAtomRings(i) == 1)
             if not cation and _stable_site(c) and (not c.IsInRing() or cyclic_water):
                 yield "ionization", loss
+            from ._site_reasoning import _displacement_site
+            degree, _, crowded, tight = _displacement_site(c)
             for n, s in donors:
                 donor = mol.GetAtomWithIdx(n)
                 bulky = donor.GetAtomicNum() == 8 and any(len(_carbons(a)) == 3 for a in _carbons(donor))
-                if (not cation and len(_carbons(c)) < 3 and (s >= 5 or s in (1, 3))
-                        and not (bulky and len(_carbons(c)) >= 2)
-                        and not any(len(_carbons(a)) == 4 for a in _carbons(c))):
+                if (not cation and degree < 3 and (s >= 5 or s in (1, 3))
+                        and not (bulky and degree >= 2) and not crowded and not tight):
                     yield "substitution", [(n, (n, i)), *loss]
                 if (cation and c.IsInRing()) or s < (2 if cation else 6):
                     continue
@@ -305,7 +324,7 @@ def _apply(mol, kind, moves):
         atom = out.GetAtomWithIdx(i)
         if atom.GetTotalNumHs():
             raise ValueError("Unexpected implicit hydrogen.")
-        if kind in ("substitution", "epoxide opening") and i == moves[0][1][1]:
+        if kind in ("substitution", "epoxide opening", "intramolecular substitution") and i == moves[0][1][1]:
             # Incoming ligand is appended. Correct for its permutation from
             # the old ligand's slot before applying spatial inversion.
             neighbors = [a.GetIdx() for a in mol.GetAtomWithIdx(i).GetNeighbors()]
@@ -375,6 +394,8 @@ def _replay(smiles, steps):
         try:
             moves = _read_moves(step, mol.GetNumAtoms())
             mol, expected = _step(mol, step["kind"], moves)
+            from ._path_review import _exam_step
+            _exam_step(expected)
         except (KeyError, TypeError, IndexError, RuntimeError) as error:
             raise ValueError("Invalid step.") from error
         if step != expected:

@@ -7,9 +7,10 @@ from rdkit import Chem
 from ._exam_workups import _row
 from .planning import _stereospecific_alkene_addition
 
+_SURFACES = {f"H2/{metal}-C (excess)": metal for metal in ("Pd", "Pt")}
 _ALL = {
-    "H2/Pd-C (excess)": ("polyene hydrogenation", "[C]=[C]", "C=CCC=C",
-                         "Syn hydrogen delivery at each separate alkene; no face preference."),
+    **dict.fromkeys(_SURFACES, ("polyene hydrogenation", "[C]=[C]", "C=CCC=C",
+                               "Syn hydrogen delivery at each separate alkene; no face preference.")),
     "NaBH4 (excess)": ("polycarbonyl reduction", None,
                        "CC(=O)CCC=O", "Hydride addition and protonation at each aldehyde or ketone."),
     "PCC (excess)": ("polyol oxidation", "[CX4;H1,H2]-[OH]", "CC(O)CCCO",
@@ -34,8 +35,9 @@ def _register(add, partners):
         "CC(=O)O", "carboxylic acid Grignard quench")
     partners[_QUENCH] = "C[Mg]Br"
     for name, (label, _, example, explanation) in _ALL.items():
-        if name == "H2/Pd-C (excess)":
-            add(name + "|excess H2/Pd-C|excess H2/Pd/C|H2/Pd (excess)|H2/Pd/C (excess)", label,
+        if name in _SURFACES:
+            metal = _SURFACES[name]
+            add(name + f"|excess H2/{metal}-C|excess H2/{metal}/C|H2/{metal} (excess)|H2/{metal}/C (excess)", label,
                 "Hydrogen reduces each nonaromatic C=C or C≡C. Alkene hydrogen delivery is syn.",
                 "1–4 separate sites. Retains aromatic rings and simple ketones under mild conditions. "
                 "No order, facial preference or yield inferred.", example, label)
@@ -62,8 +64,7 @@ def _register(add, partners):
 
 def _jones_endpoint(mol, row, medium):
     """Single oxygen, no other pi system, ordinary aqueous Jones conditions."""
-    if (medium not in {"", "acetone", "water", "h2o", "aqueous", "aqueousacetone",
-                       "acetone/water", "acetone/h2o"}
+    if (medium not in {"", "acetone", "water", "h2o", "aqueous", "acetone/h2o"}
             or len(Chem.GetMolFrags(mol)) != 1
             or any(a.GetAtomicNum() not in (6, 8) or a.GetIsotope() or a.GetFormalCharge()
                    or a.GetAtomMapNum() or a.GetNumRadicalElectrons() for a in mol.GetAtoms())
@@ -104,7 +105,8 @@ def _acid_quench(mol, donor, medium, notes):
     from ._reaction_audit import _ledger
 
     acids = mol.GetSubstructMatches(Chem.MolFromSmarts("[CX3](=O)[OH]"))
-    metals = donor.GetSubstructMatches(Chem.MolFromSmarts("[#6]-[Mg;D2]-[Cl,Br,I;D1]"))
+    from ._site_reasoning import _GRIGNARD
+    metals = donor.GetSubstructMatches(_GRIGNARD)
     if (medium not in {"", "ether", "dryether", "diethylether", "thf", "drythf"}
             or len(acids) != 1 or len(metals) != 1
             or any(len(Chem.GetMolFrags(m)) != 1 or any(
@@ -262,7 +264,9 @@ def _reduce_pi(mol, sites):
     # Keep the original indices and stereo references throughout. Each C=C
     # contributes two correlated approaches, not four independent tags.
     variants = [mol]
-    for a, b in sites:
+    # Establish syn ring relationships before testing exocyclic faces:
+    # the two ring paths may become distinguishable only after that step.
+    for a, b in sorted(sites, key=lambda pair: not mol.GetBondBetweenAtoms(*pair).IsInRing()):
         following = []
         for start in variants:
             edited = Chem.RWMol(start)
@@ -280,7 +284,7 @@ def _reduce_pi(mol, sites):
 def _exhaustive(key, mol, medium, faces, notes, plan=None):
     if key in _HX:
         return _double_hx(key, mol, medium, notes)
-    if key == "H2/Pd-C (excess)":
+    if key in _SURFACES:
         return _complete_hydrogenation(mol, notes, minimum=1)
     label, pattern, _, explanation = _ALL[key]
     if key == "NaBH4 (excess)":

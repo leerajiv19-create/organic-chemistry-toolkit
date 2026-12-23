@@ -72,6 +72,18 @@ def _aryl_quench(m, row):
     return path.steps
 
 
+def _close_imine(path, acid, oxygen, nitrogen, center, size):
+    """Condense a tethered primary amine with the exposed carbonyl."""
+    path.proton("Under catalytic acid, protonate the carbonyl oxygen to promote ring closure", acid, oxygen)
+    path.step(f"The neutral amine attacks intramolecularly to close a {size}-membered ring",
+              (nitrogen, (nitrogen, center), .35), ((center, oxygen), oxygen, -.35))
+    path.proton("Deprotonate nitrogen to give the cyclic carbinolamine", nitrogen, acid)
+    path.proton("Convert the hydroxyl group to a water leaving group", acid, oxygen)
+    path.step("The nitrogen lone pair forms C=N as water leaves, giving an iminium ion",
+              (nitrogen, (nitrogen, center), .35), ((center, oxygen), oxygen, -.35))
+    path.proton("Deprotonation gives the cyclic imine; water removal favors condensation", nitrogen, acid)
+
+
 def _polar_path(m, key, row, partner):
     d = m.GetNumAtoms()
     sites = {i: pos + slot*d for i, (slot, pos) in row.sites.items()}
@@ -82,7 +94,7 @@ def _polar_path(m, key, row, partner):
     elif key == "alkylamine/SNAr":
         carbon, nitrogen = sites[1], sites[2]
         if partner is None or m.GetRingInfo().NumRings() != 1:
-            raise ValueError("Use a single nitrobenzene ring and a primary alkylamine.")
+            raise ValueError("Use a single nitrobenzene ring and a primary or secondary alkylamine.")
         extras = Chem.CombineMols(partner, partner)
         base = nitrogen + partner.GetNumAtoms()
         expose = [nitrogen]
@@ -142,24 +154,9 @@ def _polar_path(m, key, row, partner):
         step("Bisulfate removes H from the substituted carbon, restoring aromaticity and the acid catalyst",
              (acid, (acid, h), .35), ((ipso, h), (ipso, adjacent), -.35))
     else:
-        proton("Protonate one acetal oxygen so neutral methanol can leave", acid, first)
-        step("The other oxygen donates a lone pair as methanol leaves, forming an oxocarbenium ion",
-             (second, (second, center), .35), ((center, first), first, -.35))
-        step("Water attacks the electrophilic carbon; the pi pair returns to oxygen",
-             (water, (water, center), .35), ((center, second), second, -.35))
-        proton("Water removes a proton to give the hemiacetal", water, acid)
-        proton("Activate the remaining methoxy group", acid, second)
-        step("The hydroxyl oxygen reforms the carbonyl and expels methanol",
-             (water, (water, center), .35), ((center, second), second, -.35))
-        proton("Recover the aldehyde and regenerate acid", water, acid)
-        proton("Under catalytic acid, protonate the aldehyde oxygen to promote ring closure", acid, water)
-        step("The neutral aniline lone pair attacks intramolecularly to close a six-membered ring",
-             (nitrogen, (nitrogen, center), .35), ((center, water), water, -.35))
-        proton("Deprotonate nitrogen to give the cyclic carbinolamine", nitrogen, acid)
-        proton("Convert the hydroxyl group to a water leaving group", acid, water)
-        step("The nitrogen lone pair forms C=N as water leaves, giving an iminium ion",
-             (nitrogen, (nitrogen, center), .35), ((center, water), water, -.35))
-        proton("Deprotonation gives the cyclic imine; water removal favors condensation", nitrogen, acid)
+        from ._carbonyl_flow import _open_acetal
+        _open_acetal(path, center, second, first, water, acid)
+        _close_imine(path, acid, water, nitrogen, center, 6)
     if len(row.products) != 1 or row.products[0] not in Chem.MolToSmiles(Chem.RemoveHs(path.state)).split("."):
         raise ValueError("The polar replay did not reach the predicted stereoisomer.")
     return path.steps

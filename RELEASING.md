@@ -39,7 +39,7 @@ uploaded. Do not also upload the same filenames manually.
 homes and virtual environments outside the checkout. They install `[dashboard]`
 from the exact release artifacts, check dependency consistency and import
 location, and exercise the installed widgets on Linux, Windows and macOS.
-Linux also tests a source install and a real Chromium session in JupyterLab:
+Linux runs a real Chromium session in JupyterLab for both wheel and source installs:
 the editor must load, transfer a changed structure and name it correctly.
 Opening a fallback SMILES form is not a pass.
 
@@ -53,12 +53,17 @@ then run these from the checkout with Python 3.11+:
 
 ```sh
 python tools/check_distribution.py wheel --browser
-python tools/check_distribution.py sdist
+python tools/check_distribution.py sdist --browser
 ```
 
 The browser check installs Chromium in the temporary test directory
 unless `OCTK_BROWSER_CHANNEL` selects a local Playwright channel such as
 `chrome`. Use `--dist PATH` to select a different artifact directory.
+
+On Windows PowerShell 5.1, redirecting all streams with `*>` can set
+`$?` to false when Jupyter logs to stderr even if Python exits normally.
+Record `$LASTEXITCODE` immediately after each Python invocation. Require
+zero and the final `Installed checks passed:` line for each artifact.
 
 After publication, **Actions → Publish to PyPI → verify-pypi** downloads the
 exact version from PyPI without a package cache, verifies both SHA-256 hashes

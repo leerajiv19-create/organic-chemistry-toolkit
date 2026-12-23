@@ -16,6 +16,10 @@ _examples = {
     "Proton transfer": "CC(=O)O.CN",
     "Addition and proton transfer": "CC=O.[C-]#N.O",
     "Rearrangement and capture": "CC(C)[CH2+].O",
+    "Ring closure with inversion": "[O-]CCC[C@H](Br)C",
+    "Ammonium before workup": "NCCCCBr",
+    "Ester hydrolysis with labelled hydroxide": "CC(=O)OCC.[Na+].[18OH-]",
+    "Ester aminolysis": "CCOC(=O)c1ccccc1.CN",
 }
 
 
@@ -49,6 +53,8 @@ def _reasoning_view(w, shared, field, button, line):
     def fill(_):
         clear()
         mixture.value = _examples[example.value]
+        if example.value.startswith("Ester "):
+            steps.value = 3
         examples.value = expected.value = ""
 
     def table(rows):

@@ -3,9 +3,34 @@
 import pytest
 from rdkit import Chem
 
+from organic_chemistry_toolkit import reaction_outcomes
 from organic_chemistry_toolkit._practice_reactions import _reaction_library
 from organic_chemistry_toolkit._surface_flow import _surface_path
 from organic_chemistry_toolkit.prediction import predict_reaction
+
+
+@pytest.mark.parametrize("start,expected", [
+    (r"CC/C([2H])=C([2H])\C", {"[2H][C@H](CC)[C@@H]([2H])C", "[2H][C@@H](CC)[C@H]([2H])C"}),
+    ("CC/C([2H])=C([2H])/C", {"[2H][C@H](CC)[C@H]([2H])C", "[2H][C@@H](CC)[C@@H]([2H])C"}),
+    (r"C/C([2H])=C([2H])\C", {"[2H][C@H](C)[C@@H]([2H])C"}),
+])
+def test_syn_addition_to_deuterated_alkenes(start, expected):
+    expected = {(Chem.CanonSmiles(s),) for s in expected}
+    for drawing in Chem.MolToRandomSmilesVect(Chem.MolFromSmiles(start), 5, randomSeed=82):
+        guided = reaction_outcomes(drawing, "alkene hydrogenation", enumerate_faces=True)
+        assert set(guided["outcomes"]) == expected
+        result = predict_reaction(drawing, "H2 / Pt", enumerate_faces=True)
+        assert set(result["candidates"].products) == expected
+        assert len(result["surface_paths"]) == len(expected)
+        assert all(a["isotopes"] == "pass" for a in result["audit"]["independent"])
+        assert not result["favored_groups"]
+
+
+def test_unspecified_deuterated_alkene_does_not_fix_syn_pair():
+    start = "CCC([2H])=C([2H])C"
+    assert not predict_reaction(start, "H2, Pt")["surface_paths"]
+    assert reaction_outcomes(start, "alkene hydrogenation", enumerate_faces=True)["outcomes"] == [
+        ("[2H]C(C)C([2H])CC",)]
 
 
 def test_practice_hydrogenations():

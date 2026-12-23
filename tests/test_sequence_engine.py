@@ -5,6 +5,7 @@ from rdkit import Chem
 
 from organic_chemistry_toolkit._sequence_engine import (
     _EXAMPLES,
+    _ISOLATE,
     _NET_GRIGNARD,
     _simulate_sequence,
 )
@@ -111,3 +112,40 @@ def test_editor_run_edit_and_inspect():
     next(find("Inspect branch")).value = 1
     assert len(results[-1]["branches"]) == 2
     assert all(Chem.MolFromSmiles(path["products"][0]) for path in results[-1]["branches"])
+    next(find("Sequence example")).value = "Ester → isolated acid → amide"
+    next(find("Load sequence")).click()
+    run.click()
+    branch, = results[-1]["branches"]
+    assert branch["products"] == ["CCCC(=O)NC"]
+    assert branch["history"][1]["source_products"] == branch["history"][0]["products"]
+    next(find("Isolate SMILES")).value = "CCO"
+    assert results[-1] is None
+    run.click()
+    assert results[-1]["branches"][0]["failed_step"] == 3
+
+
+@pytest.mark.parametrize("start,selected,wrong", [
+    ("CCOC(=O)[C@H](C)CC", "O=C(O)[C@H](C)CC", "O=C(O)[C@@H](C)CC"),
+    ("CCOC(=O)[13CH2]C", "O=C(O)[13CH2]C", "O=C(O)CC"),
+])
+def test_isolation_requires_exact_structure_from_same_branch(start, selected, wrong):
+    def isolate(smiles):
+        return _one(start, "NaOH then HCl", {"reagent": _ISOLATE, "partner": smiles})
+
+    accepted = isolate(selected)
+    assert accepted["products"] == [Chem.CanonSmiles(selected)]
+    assert "CCO" in accepted["history"][0]["products"]
+    assert isolate(wrong)["failed_step"] == 2
+    assert _one(start, "NaOH then HCl", "SOCl2/acid")["failed_step"] == 2
+
+
+def test_isolation_cannot_replace_workup_or_dry_a_reaction_solvent():
+    acid = {"reagent": _ISOLATE, "partner": "CCC(=O)O"}
+    base = {"reagent": "NaOH", "solvent": "water"}
+    assert _one("CCOC(=O)CC", base, acid)["failed_step"] == 2
+    assert _one("CCOC(=O)CC", base, dict(acid, partner="CCC(=O)[O-]"))["failed_step"] == 2
+    assert _one("CC=O", "CH3MgBr", dict(acid, partner="CC(C)O"))["failed_step"] == 2
+    for solvent in ("water", "MeOH", "THF/H2O"):
+        step = {"reagent": "SOCl2/acid", "solvent": solvent}
+        path = _one("CCOC(=O)CC", "NaOH then HCl", acid, step)
+        assert path["failed_step"] == 3 and "dry" in path["reason"]

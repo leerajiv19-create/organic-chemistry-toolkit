@@ -17,7 +17,8 @@ def _register(add):
         add(key, "self-Claisen condensation",
             "The ester enolate attacks a second copy. Alkoxide leaves and base removes the "
             "proton between the carbonyls. Acid workup restores the neutral beta-keto ester.",
-            "Two copies of one saturated acyclic ester with at least two alpha H. "
+            "Two copies of one saturated open-chain ester with at least two alpha H; "
+            "a saturated carbocyclic substituent is allowed. "
             "Match methoxide to methyl ester or ethoxide to ethyl ester.",
             "COC(=O)CC" if base == "NaOMe" else "CCOC(C)=O", "Claisen condensation")
     for key, (halide, _) in _ALKYL.items():
@@ -50,10 +51,13 @@ def _claisen(mol, key, medium, notes):
         notes.append("Use the matching alcohol as solvent. Acid is added only at workup.")
         return []
     matches = mol.GetSubstructMatches(_ESTER)
-    if (len(matches) != 1 or not _simple(mol, {6, 8}) or mol.GetRingInfo().NumRings()
+    # Ring membership matters at the reacting ester, not on an alkyl tail.
+    # Lactones can open, and ring alpha carbons lack the second required H.
+    if (len(matches) != 1 or not _simple(mol, {6, 8})
+            or mol.GetAtomWithIdx(matches[0][1]).IsInRing()
             or sum(a.GetAtomicNum() == 8 for a in mol.GetAtoms()) != 2
             or sum(b.GetBondType() != Chem.BondType.SINGLE for b in mol.GetBonds()) != 1):
-        notes.append("Self-condensation requires one simple saturated acyclic ester.")
+        notes.append("Self-condensation requires a single saturated ester outside a ring.")
         return []
     alpha, acyl, _, _, _ = matches[0]
     tail = "C(=O)O[CH3]" if methyl else "C(=O)O[CH2][CH3]"

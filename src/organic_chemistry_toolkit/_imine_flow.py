@@ -1,4 +1,4 @@
-"""Acid-catalyzed aldimine formation with a representative H3O+/H2O shuttle."""
+"""Acid-catalyzed imine formation with a representative H3O+/H2O shuttle."""
 
 from rdkit import Chem
 
@@ -15,27 +15,70 @@ def _chain(mol, heteroatom):
             == (1 if heteroatom == 8 else 0))
 
 
+def _sites(m, partner):
+    if (not _chain(partner, 7) or len(Chem.GetMolFrags(m)) != 1 or m.GetStereoGroups()
+            or m.GetRingInfo().NumRings()
+            or any(a.GetIsotope() or a.GetFormalCharge() or a.GetNumRadicalElectrons()
+                   or a.GetAtomMapNum() for a in m.GetAtoms())
+            or [a.GetAtomicNum() for a in m.GetAtoms() if a.GetAtomicNum() != 6] != [8]
+            or sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 1):
+        return
+    hit = m.GetSubstructMatch(Chem.MolFromSmarts("[C]-[CX3]=O"))
+    primary = partner.GetSubstructMatch(Chem.MolFromSmarts("[NH2]-[C]"))
+    if hit and primary:
+        return *hit, *primary
+
+
+def _endpoint(m, partner, row):
+    """Check both possible arrangements in local ligand order, independent of CIP."""
+    sites = _sites(m, partner)
+    if not sites:
+        return None
+    alpha, carbon, oxygen, amine, alkyl = sites
+    invalid = None, "imine formation", "Imine products differ from the expected sites or geometry."
+    if (row.sites != {1: (0, carbon), 3: (1, amine), 4: (1, alkyl)}
+            or row.template != "imine formation" or len(row.products) != 1):
+        return invalid
+    g = Chem.RWMol(Chem.CombineMols(m, partner))
+    nitrogen = m.GetNumAtoms() + amine
+    g.RemoveBond(carbon, oxygen)
+    g.GetAtomWithIdx(nitrogen).SetNumExplicitHs(0)
+    g.AddBond(nitrogen, carbon, Chem.BondType.DOUBLE)
+    g.RemoveAtom(oxygen)
+    Chem.SanitizeMol(g)
+    carbon -= int(oxygen < carbon)
+    nitrogen -= 1
+    alpha -= int(oxygen < alpha)
+    for geometry in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ):
+        candidate = Chem.Mol(g)
+        bond = candidate.GetBondBetweenAtoms(nitrogen, carbon)
+        bond.SetStereoAtoms(m.GetNumAtoms() + alkyl - 1, alpha)
+        bond.SetStereo(geometry)
+        Chem.SetDoubleBondNeighborDirections(candidate)
+        Chem.AssignStereochemistry(candidate, cleanIt=True, force=True)
+        if Chem.MolToSmiles(candidate) == row.products[0]:
+            return candidate, "imine formation", "Checked C=N formation, alkyl groups and remote configurations."
+    return invalid
+
+
 def _imine_path(m, partner, row):
     """Replay one supplied E/Z candidate, without assigning a preference."""
     from .electron_flow import _transfer
 
-    if (row.template != "imine formation" or row.mechanism != "imine formation"
-            or not _chain(m, 8) or not _chain(partner, 7)):
-        raise ValueError("Replay requires a straight-chain alkanal and primary alkylamine.")
-    aldehyde = m.GetSubstructMatch(Chem.MolFromSmarts("[C]-[CH]=O"))
-    primary = partner.GetSubstructMatch(Chem.MolFromSmarts("[NH2]-[C]"))
-    if not aldehyde or not primary:
-        raise ValueError("Replay requires an alkyl aldehyde and a primary amine.")
-    alpha, carbon, oxygen = aldehyde
-    amine, alkyl = primary
+    sites = _sites(m, partner)
+    if not sites or row.template != "imine formation" or row.mechanism != "imine formation":
+        raise ValueError("Replay requires an isolated aliphatic carbonyl and primary alkylamine.")
+    alpha, carbon, oxygen, amine, alkyl = sites
     if (row.sites[1], row.sites[3], row.sites[4]) != ((0, carbon), (1, amine), (1, alkyl)):
-        raise ValueError("Imine sites do not match the reactants.")
+        raise ValueError("Replay requires imine sites matching the reactants.")
     target, = row.products
     product = Chem.MolFromSmiles(target)
     geometry, = (b.GetStereo() for b in product.GetBonds()
                  if b.GetBondType() == Chem.BondType.DOUBLE)
-    if geometry not in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ):
-        raise ValueError("Choose an explicit E or Z imine candidate.")
+    expected, _, note = _endpoint(m, partner, row)
+    if expected is None:
+        raise ValueError(note)
+    reference = expected.GetBondBetweenAtoms(m.GetNumAtoms() + amine - 1, carbon - int(oxygen < carbon))
 
     nitrogen = m.GetNumAtoms() + amine
     shuttle = m.GetNumAtoms() + partner.GetNumAtoms()
@@ -64,13 +107,14 @@ def _imine_path(m, partner, row):
     proton("Hydronium protonates the alkoxide", shuttle, oxygen)
     proton("Water deprotonates nitrogen to give the carbinolamine", nitrogen, shuttle)
     proton("Protonate the hydroxyl group to make water a leaving group", shuttle, oxygen)
-    label = "E" if geometry == Chem.BondStereo.STEREOE else "Z"
+    label = {Chem.BondStereo.STEREOE: "E", Chem.BondStereo.STEREOZ: "Z"}.get(geometry, "corresponding")
     step(f"Water leaves as nitrogen forms the {label} iminium ion",
          (nitrogen, (nitrogen, carbon), 0.35), ((carbon, oxygen), oxygen, -0.35))
     # The C=N geometry is established on dehydration, before loss of N–H.
     bond = state.GetBondBetweenAtoms(nitrogen, carbon)
-    bond.SetStereoAtoms(m.GetNumAtoms() + alkyl, alpha)
-    bond.SetStereo(geometry)
+    if reference.GetStereo() != Chem.BondStereo.STEREONONE:
+        bond.SetStereoAtoms(*(i + int(i >= oxygen) for i in reference.GetStereoAtoms()))
+        bond.SetStereo(reference.GetStereo())
     Chem.SetDoubleBondNeighborDirections(state)
     proton("Water deprotonates the iminium ion, regenerating hydronium", nitrogen, shuttle)
     if sorted(Chem.MolToSmiles(Chem.RemoveHs(state)).split(".")) != sorted([target, "O", "[OH3+]"]):

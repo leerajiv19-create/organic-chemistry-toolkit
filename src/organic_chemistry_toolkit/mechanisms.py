@@ -1,5 +1,6 @@
 from rdkit import Chem
-from numbers import Integral
+from math import isfinite
+from numbers import Integral, Real
 import numpy as np
 from ._plots import _show, _subplots
 
@@ -12,7 +13,60 @@ def draw_mechanism(
     _show(fig)
 
 
-def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron, *, figure=None):
+def _clear_arc(a, b, preferred, ink):
+    """Sample Matplotlib's Arc3 in image coordinates. Avoid labels and prior arrows."""
+    dx, dy = b - a
+    normal = np.array([-dy, dx])
+    length = max(np.linalg.norm(normal), 1)
+    t = np.linspace(.13, .87, 35)[:, None]
+    h, w = ink.shape
+    offsets = np.array([[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]])
+
+    def candidate(rad):
+        curve = a + t * (b - a) + 2*t*(1-t)*rad*normal
+        label = (a+b)/2 + (rad/2 + np.copysign(19/length, rad))*normal
+        points = np.vstack((curve, label + 2*offsets))
+        xy = np.rint(points[:, None] + offsets).astype(int).reshape(-1, 2)
+        x, y = xy.T
+        outside = (x < 3) | (x >= w-3) | (y < 3) | (y >= h-3)
+        score = 100*outside.sum() + ink[y.clip(0, h-1), x.clip(0, w-1)].sum()
+        return score + 2*abs(preferred-rad), xy
+
+    radius = min(.96, max(.25, 42/length))
+    choices = (preferred, -preferred, radius, -radius, .62, -.62, .18, -.18)
+    _, rad, points = min(((s, r, p) for r in choices for s, p in [candidate(r)]),
+                         key=lambda item: item[0])
+    x, y = points.T
+    ink[y.clip(0, h-1), x.clip(0, w-1)] = True
+    return rad
+
+
+def _arrow_error(mol, arrow):
+    """Require existing sources; a destination can be a bond about to form."""
+    if not isinstance(arrow, tuple) or len(arrow) != 3:
+        return f"Arrow {arrow!r} must be (source, target, curvature)"
+    source, target, curvature = arrow
+    for point in (source, target):
+        if isinstance(point, tuple):
+            if len(point) != 2:
+                return f"Invalid endpoint {point!r}: a bond requires two atoms"
+            indices = point
+        else:
+            indices = (point,)
+        for index in indices:
+            if (isinstance(index, bool) or not isinstance(index, Integral)
+                    or not 0 <= index < mol.GetNumAtoms()):
+                return f"Invalid atom index {index!r}"
+        if len(indices) == 2 and indices[0] == indices[1]:
+            return f"Invalid endpoint {point!r}: use two distinct atoms"
+    if isinstance(source, tuple) and mol.GetBondBetweenAtoms(*map(int, source)) is None:
+        return f"Source bond {source} does not exist"
+    if isinstance(curvature, bool) or not isinstance(curvature, Real) or not isfinite(curvature):
+        return f"Invalid curvature {curvature!r}: use a finite number"
+
+
+def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron, *, figure=None,
+                      route_arrows=False):
     import io
     from matplotlib.patches import FancyArrowPatch
     from PIL import Image
@@ -24,6 +78,11 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
     mol = Chem.Mol(smiles) if isinstance(smiles, Chem.Mol) else Chem.MolFromSmiles(smiles, params)
     if mol is None:
         raise ValueError(f"Invalid SMILES: {smiles!r}")
+    if arrows is not None:
+        arrows = tuple(arrows)
+        for number, arrow in enumerate(arrows, 1):
+            if error := _arrow_error(mol, arrow):
+                raise ValueError(f"Arrow {number}: {error}")
 
     original = list(range(mol.GetNumAtoms()))
     focus = mol.HasProp("_focus_arrows") and bool(arrows)
@@ -39,24 +98,45 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
         if numbering:
             for i, idx in enumerate(original):
                 mol.GetAtomWithIdx(i).SetProp("atomNote", str(idx))
+    # Separate the resident H from the accepting C so the arrow cannot
+    # appear to attack the H of a condensed CH+ label. Only number ledger atoms.
+    acceptors = [a.GetIdx() for a in mol.GetAtoms() if a.HasProp("_migration_acceptor")]
+    if acceptors:
+        mol = Chem.AddHs(mol, onlyOnAtoms=acceptors)
+        if numbering:
+            for i, idx in enumerate(original):
+                mol.GetAtomWithIdx(i).SetProp("atomNote", str(idx))
     Chem.Kekulize(mol, clearAromaticFlags=True)
     rdDepictor.Compute2DCoords(mol)
 
     width, height = 900, 500
     drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
     options = drawer.drawOptions()
-    options.addAtomIndices = numbering and not focus
-    options.padding = 0.2
-    drawer.DrawMolecule(mol)
+    options.addAtomIndices = numbering and not focus and not acceptors
+    options.padding = .08 if route_arrows and mol.GetNumAtoms() >= 12 else .2
+    mark_charges = route_arrows and any(a.GetFormalCharge() for a in mol.GetAtoms())
+    if mark_charges:
+        from ._charge_marks import _charge_labels, _charged_image
+
+        _charge_labels(mol, options)
+    from ._reaction_focus import _draw
+    for atom in mol.GetAtoms():
+        if atom.HasProp("_migrating_methyl") and not atom.GetIsotope():
+            options.atomLabels[atom.GetIdx()] = "CH<sub>3</sub>"
+    _draw(drawer, mol)
 
     coords = {}
     for atom in mol.GetAtoms():
         i = atom.GetIdx()
         p = drawer.GetDrawCoords(i)
-        coords[original[i]] = np.array([p.x, p.y])
+        if i < len(original):
+            coords[original[i]] = np.array([p.x, p.y])
 
-    drawer.FinishDrawing()
-    image = Image.open(io.BytesIO(drawer.GetDrawingText()))
+    if mark_charges:
+        image = _charged_image(drawer, mol, 16)
+    else:
+        drawer.FinishDrawing()
+        image = Image.open(io.BytesIO(drawer.GetDrawingText()))
 
     if figure is None:
         fig, ax = _subplots(figsize=figsize)
@@ -73,9 +153,15 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
         raise ValueError("Use an atom index or a 2-tuple bond (a, b).")
 
     if arrows is not None:
+        if route_arrows:
+            from ._charge_marks import _drawing_ink
+
+            ink = _drawing_ink(image, 225)
         for number, (source, target, curvature) in enumerate(arrows, 1):
             color = ("#155e75", "#a43270", "#854d0e", "#4338ca")[(number - 1) % 4]
             a, b = position(source), position(target)
+            if route_arrows:
+                curvature = _clear_arc(a, b, curvature, ink)
             distance = np.linalg.norm(b - a)
             # Bond midpoints can be very close to the accepting atom. Leave
             # enough arc for an arrowhead and keep the number off the shaft.
@@ -372,17 +458,18 @@ mechanism_library = {
     ],
     "Fischer esterification": [
         mechanism_step(
-            "CC(=O)O.[OH2+][H]", [(2, 5, 0.4), ((4, 5), 4, -0.5)], "Step 1: Carbonyl protonation"
+            "CC(=O)O.CO.[OH2+][H]", [(2, 7, 0.4), ((6, 7), 6, -0.5)], "Step 1: Carbonyl protonation"
         ),
-        mechanism_step("CC(=[OH+])O.CO", [(5, 1, 0.4), ((1, 2), 2, -0.5)], "Step 2: Methanol attack"),
+        mechanism_step("CC(=[OH+])O.CO.O", [(5, 1, 0.4), ((1, 2), 2, -0.5)], "Step 2: Methanol attack"),
         mechanism_step(
-            "CC(O)(O)[O+]([H])C", [(3, 5, 0.4), ((4, 5), 4, -0.5)], "Step 3: Proton transfer"
+            "CC(O)(O)[O+]([H])C.O", [(7, 5, 0.4), ((4, 5), 4, -0.5)], "Step 3: Water removes a proton"
         ),
         mechanism_step(
-            "CC(O)([OH2+])OC", [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)], "Step 4: Water elimination"
+            "CC(O)(O)OC.[OH2+][H]", [(3, 7, 0.4), ((6, 7), 6, -0.5)], "Step 4: Activate the leaving group"
         ),
-        mechanism_step("CC(=[O+][H])OC.O", [(6, 3, 0.4), ((2, 3), 2, -0.5)], "Step 5: Deprotonation"),
-        mechanism_step("CC(=O)OC.[OH3+]", [], "Ester product"),
+        mechanism_step("CC(O)([OH2+])OC.O", [(2, (1, 2), 0.4), ((1, 3), 3, -0.5)], "Step 5: Water elimination"),
+        mechanism_step("CC(=[O+][H])OC.O.O", [(7, 3, 0.4), ((2, 3), 2, -0.5)], "Step 6: Regenerate hydronium"),
+        mechanism_step("CC(=O)OC.O.[OH3+]", [], "Methyl ester, water and regenerated acid"),
     ],
     "ester hydrolysis": [
         mechanism_step("CC(=O)OC.[OH-]", [(5, 1, 0.4), ((1, 2), 2, -0.5)], "Step 1: Hydroxide attack"),
@@ -487,29 +574,9 @@ def validate_mechanisms():
                 errors.append(f"{name}, step {i}: Invalid SMILES")
                 continue
 
-            n = mol.GetNumAtoms()
-            for arrow in step["arrows"]:
-                if not isinstance(arrow, tuple) or len(arrow) != 3:
-                    errors.append(
-                        f"{name}, step {i}: Arrow {arrow!r} must be (source, target, curvature)"
-                    )
-                    continue
-                source, target, _ = arrow
-                for point in (source, target):
-                    indices = [point] if isinstance(point, int) else point
-                    if not isinstance(indices, (list, tuple)) or (
-                        isinstance(point, tuple) and len(point) != 2
-                    ):
-                        errors.append(f"{name}, step {i}: Invalid endpoint {point!r}")
-                        continue
-                    for index in indices:
-                        if not isinstance(index, int) or not 0 <= index < n:
-                            errors.append(f"{name}, step {i}: Invalid atom index {index}")
-
-                if isinstance(source, tuple) and len(source) == 2:
-                    a, b = source
-                    if 0 <= a < n and 0 <= b < n and mol.GetBondBetweenAtoms(a, b) is None:
-                        errors.append(f"{name}, step {i}: Source bond {source} does not exist")
+            for number, arrow in enumerate(step["arrows"], 1):
+                if error := _arrow_error(mol, arrow):
+                    errors.append(f"{name}, step {i}, arrow {number}: {error}")
 
     if errors:
         print("VALIDATION ERRORS")

@@ -17,10 +17,36 @@ def _register(add):
             "An enolate attacks a second carbonyl in the same chain. Protonation gives a "
             "beta-hydroxy carbonyl. A remaining alpha H permits elimination to a conjugated product.",
             "Simple open-chain dialdehydes, keto aldehydes or diketones and selected activated "
-            "Michael adducts or spiro keto aldehydes. Formal base model; no catalyst-specific kinetics. "
+            "Michael adducts, spiro keto aldehydes or monocyclic diketones giving fused rings. "
+            "Formal base model; no catalyst-specific kinetics. "
             "Only five- and six-membered rings. Choose addition to stop before dehydration "
             "or condensation for the net loss of water. No facial or yield prediction.",
             "CC(=O)CCCC(C)=O", *stages)
+
+
+def _fused(m, pairs):
+    """Accept one shared edge or a transannular cut leaving two ordinary rings."""
+    rings = m.GetRingInfo().AtomRings()
+    if (len(rings) != 1 or not 5 <= len(rings[0]) <= 12
+            or len(m.GetSubstructMatches(Chem.MolFromSmarts("[#6]C(=O)[#6]"))) != 2
+            or any(a.GetAtomicNum() not in (6, 8) for a in m.GetAtoms())
+            or sum(a.GetAtomicNum() == 8 for a in m.GetAtoms()) != 2
+            or sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 2):
+        return
+    ring = set(rings[0])
+    for (d, o), (b, x) in (pairs, pairs[::-1]):
+        for atom in m.GetAtomWithIdx(d).GetNeighbors():
+            if atom.GetAtomicNum() != 6 or not atom.GetTotalNumHs() or atom.GetIdx() == b:
+                continue
+            a = atom.GetIdx()
+            path = Chem.GetShortestPath(m, a, b)
+            shared = ring.intersection(path)
+            if a in ring and b in ring:
+                if not 5 <= len(ring) - len(path) + 2 <= 7:
+                    continue
+            elif len(shared) != 2 or len(ring) > 7:
+                continue
+            yield (a, d, o, b, x), len(path), atom.GetTotalNumHs()
 
 
 def _sites(m):
@@ -34,6 +60,7 @@ def _sites(m):
         return
     if m.GetRingInfo().NumRings():
         yield from _spiro_pairs(m)
+        yield from _fused(m, pairs)
         return
     if (sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 2
             or any(a.GetAtomicNum() != 6 and a.GetIdx() not in {o for _, o in pairs} for a in m.GetAtoms())):
@@ -61,7 +88,7 @@ def _predict(m, key, medium, notes):
         return []
     rows = {}
     for sites, size, hydrogens in _sites(m):
-        a, d, o, b, x = sites
+        a, d, _, b, x = sites
         pair = f"C[{a}] attacking C[{b}]"
         if size not in (5, 6):
             notes.append(f"{pair}: a {size}-membered ring is outside the 5–6 member screen.")
@@ -80,6 +107,8 @@ def _predict(m, key, medium, notes):
         if activated:
             reason += (" The ester is retained; its carbonyl is not the aldol acceptor." if ester else
                        " The new ring shares one edge with the old ring, avoiding a bridge.")
+        elif m.GetRingInfo().NumRings() and m.GetAtomWithIdx(b).GetTotalNumHs() == 0:
+            reason += " The rings share an edge; no junction configuration is assigned."
         elif m.GetRingInfo().NumRings():
             reason += " The two rings share one carbon (a spiro junction), not a bond."
         if hydrogens == 1:
@@ -96,9 +125,9 @@ def _predict(m, key, medium, notes):
                 Chem.SanitizeMol(graph)
                 reason += " Removing another alpha H permits loss of hydroxide and conjugation."
             product = Chem.MolToSmiles(graph)
-            changes = dict(formed_bonds=[(a, b)], ring_size=size, aldol=aldol,
-                           broken_bonds=[(b, x)] if dry else [],
-                           bond_order_changes=[] if dry else [(b, x, 2, 1)])
+            changes = {"formed_bonds": [(a, b)], "ring_size": size, "aldol": aldol,
+                       "broken_bonds": [(b, x)] if dry else [],
+                       "bond_order_changes": [] if dry else [(b, x, 2, 1)]}
             row = _row(product, stage, stage, reason,
                        "Enolization erases the donor site's configuration. No facial preference assigned.",
                        changes)
@@ -111,6 +140,9 @@ def _predict(m, key, medium, notes):
                             if ester else "The hydroxide path does not model amine catalysis or cis fusion."))
         if key == _BOTH:
             notes.append("Endpoint unspecified: compare addition with condensation where possible.")
+        if key == _DRY and len(rows) == 1 and not activated and not m.GetRingInfo().NumRings():
+            notes.append("Regioselective within the intramolecular model: only one distinct conjugated "
+                         "product passes the five- or six-membered ring and remaining alpha-H checks.")
         notes.append("Addition is reversible. Heating can promote dehydration. Intermolecular "
                      "reaction and epimerization at other enolizable sites are not modeled.")
     return list(rows.values())
@@ -120,7 +152,7 @@ def _path(m, key, row):
     from ._carbonyl_flow import _Replay
 
     sites = tuple(row.sites[i][1] for i in range(1, 6))
-    a, d, o, b, x = sites
+    a, _, _, b, x = sites
     dry = row.template == _DRY
     if (row.template not in (_ADD, _DRY) or key not in (_BOTH, row.template)
             or row.mechanism != row.template or not any(

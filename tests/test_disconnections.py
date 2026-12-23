@@ -6,6 +6,31 @@ from organic_chemistry_toolkit._disconnections import _inverses
 from organic_chemistry_toolkit._families import _families
 
 
+@pytest.mark.parametrize("reaction,group", [
+    ("terminal alkene hydroboration", "O"),
+    ("anti-Markovnikov HBr addition", "Br"),
+])
+def test_alkene_addition_adjusts_bracket_h_but_preserves_isotope_and_remote_stereo(reaction, group):
+    import organic_chemistry_toolkit as octk
+
+    def cuts(target):
+        return [(r["precursors"], r["forward_status"]) for r in retrosynthesis(target, return_details=True)
+                if r["forward_reaction"] == reaction]
+
+    labelled = "CC[13CH2]C" + group
+    assert reaction_outcomes("C=[13CH]CC", reaction)["outcomes"] == [(labelled,)]
+    assert cuts(labelled) == [(("C=[13CH]CC",), "exact_match")]
+    assert reaction_outcomes("C=C([2H])CC", reaction)["outcomes"] == [
+        (Chem.CanonSmiles("[2H]C(CC)C" + group),)]
+    for hand in ("@", "@@"):
+        product = group + f"C[C{hand}H]1CC[C@@H](N)CO1"
+        precursor = Chem.CanonSmiles("C=C1CC[C@@H](N)CO1")
+        assert cuts(product) == [((precursor,), "stereochemistry_unspecified")]
+        result = octk.plan_retrosynthesis(product, [precursor], final_reaction=reaction,
+                                          stock_only=True, max_steps=1, show=False)
+        assert not result["found"]
+
+
 @pytest.mark.parametrize("reaction", [
     "terminal alkyne hydration", "terminal alkyne hydroboration", "terminal acetylide formation",
     "terminal alkyne hydrobromination", "terminal alkyne hydrochlorination",

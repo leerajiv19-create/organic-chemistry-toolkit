@@ -1,0 +1,110 @@
+"""Direct alcoholysis of acyclic and simple ring-fused epoxides."""
+
+from rdkit import Chem
+
+from ._carbon_substitution import _compatible, _invert
+from ._carbonyl_flow import _Replay
+from ._exam_stereo import _parity
+from ._exam_workups import _row
+
+
+def _fused(m, site):
+    """Use the same ring-frame parity as Grignard opening, allowing alkyl in place of H."""
+    a, b, oxygen = site
+    if (m.GetRingInfo().NumRings() != 2 or m.GetStereoGroups()
+            or any(atom.GetAtomicNum() == 1 for atom in m.GetAtoms())
+            or not _compatible(m, (oxygen,))
+            or any(bond.GetBondType() != Chem.BondType.SINGLE for bond in m.GetBonds())):
+        return False
+    ring = next((r for r in m.GetRingInfo().AtomRings() if len(r) in (5, 6) and a in r and b in r), None)
+    if not ring:
+        return False
+    sides = set()
+    for index in (a, b):
+        atom = m.GetAtomWithIdx(index)
+        if atom.GetChiralTag() == Chem.ChiralType.CHI_UNSPECIFIED:
+            continue
+        if atom.GetChiralTag() not in (Chem.ChiralType.CHI_TETRAHEDRAL_CW,
+                                       Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
+            return False
+        i = ring.index(index)
+        sides.add(_parity(atom, ring[i-1], oxygen, ring[(i+1) % len(ring)]))
+    return len(sides) <= 1
+
+
+def _predict(m, ring, key, medium, notes):
+    methyl = key == "MeOH/H+"
+    alcohol = "CO" if methyl else "CCO"
+    media = {"methanol", "meoh", "ch3oh"} if methyl else {"ethanol", "etoh", "ch3ch2oh", "c2h5oh"}
+    notes[:] = ["Assume catalytic acid in excess alcohol. Direct opening only; no arrow replay."]
+    if medium and medium not in media:
+        notes.append("Use the indicated alcohol as solvent. Water or another alcohol can compete.")
+        return []
+    fused = _fused(m, ring)
+    if not fused and (len(Chem.GetMolFrags(m)) != 1 or m.GetRingInfo().NumRings() != 1
+            or sum(a.GetAtomicNum() == 8 for a in m.GetAtoms()) != 1
+            or any(a.GetAtomicNum() not in (6, 8) or a.GetFormalCharge() or a.GetNumRadicalElectrons()
+                   for a in m.GetAtoms())
+            or any(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds())):
+        notes.append("Require a saturated alkyl epoxide, optionally cis-fused to one five- or six-carbon ring.")
+        return []
+    a, b, oxygen = ring
+    tertiary = {i for i in (a, b) if m.GetAtomWithIdx(i).GetDegree() == 4}
+    reason = ("Protonation polarizes the epoxide. Greater developing positive charge at the tertiary "
+              "carbon favors alcohol attack there, but attack at the other carbon can compete."
+              if len(tertiary) == 1 else
+              "Without a unique tertiary site, no preference between attack sites is assigned.")
+    if fused:
+        notes[:] = ["Assume catalytic acid in excess alcohol. Direct anti opening only; "
+                    "protonated solvent represents the acid shuttle. No overall major product assigned."]
+        if any(not m.GetAtomWithIdx(i).GetChiralTag() for i in (a, b)):
+            notes.append("Anti opening is expected; unspecified input configurations remain unspecified.")
+        if len(tertiary) == 1:
+            reason = ("Within direct opening only, developing positive charge favors tertiary attack. "
+                      "Steric and ring constraints can favor the secondary site.")
+    rows = {}
+    for attack, retained in ((a, b), (b, a)):
+        graph = Chem.RWMol(Chem.CombineMols(m, Chem.MolFromSmiles(alcohol)))
+        graph.RemoveBond(attack, oxygen)
+        graph.GetAtomWithIdx(oxygen).SetNumExplicitHs(1)
+        graph.AddBond(attack, graph.GetNumAtoms() - 1, Chem.BondType.SINGLE)
+        _invert(m, graph, attack, oxygen)
+        Chem.SanitizeMol(graph)
+        product = Chem.MolToSmiles(graph)
+        site = attack, retained, oxygen
+        row = _row(product, "acidic epoxide opening",
+                   "epoxide methanol opening" if methyl else "epoxide ethanol opening", reason,
+                   "Backside attack inverts the attacked center. The other C–O bond retains its "
+                   "spatial arrangement. Deprotonation regenerates acid.",
+                   {"acid_epoxide": site, "net_inputs": alcohol, "coproducts": ()})
+        row["sites"] = {n: (0, i) for n, i in enumerate(site, 1)}
+        if fused:
+            row["changes"]["fused_epoxide"] = True
+            if len(tertiary) == 1:
+                row["changes"]["preferred_direct_opening"] = attack in tertiary
+        else:
+            row["within"] = int(attack in tertiary)
+        rows.setdefault(product, row)
+    return list(rows.values())
+
+
+def _path(m, key, row):
+    site = row.changes["acid_epoxide"]
+    if (key not in {"MeOH/H+", "EtOH/H+"}
+            or site not in m.GetSubstructMatches(Chem.MolFromSmarts("C1CO1"), uniquify=False)
+            or not _fused(m, site) or row.sites != {n: (0, i) for n, i in enumerate(site, 1)}):
+        raise ValueError("Inconsistent fused epoxide attack site.")
+    attack, _, oxygen = site
+    alkyl = "C" if key == "MeOH/H+" else "CC"
+    donor = Chem.MolFromSmiles(f"O{alkyl}.[OH2+]{alkyl}")
+    alcohol = m.GetNumAtoms()
+    acid = alcohol + 1 + len(alkyl)
+    path = _Replay(Chem.CombineMols(m, donor), [acid, alcohol])
+    path.proton("Protonated solvent activates the epoxide oxygen", acid, oxygen)
+    path.step("Backside alcohol attack opens the epoxide",
+              (alcohol, (alcohol, attack), .35), ((attack, oxygen), oxygen, -.35))
+    _invert(m, path.state, attack, oxygen)
+    path.proton("Solvent removes the oxonium proton and regenerates acid", alcohol, acid)
+    if not path.matches(row.products[0], [alkyl + "[OH2+]"]):
+        raise ValueError("Opening did not reproduce the anti product and protonated solvent.")
+    return path.steps

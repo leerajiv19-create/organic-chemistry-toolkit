@@ -1,8 +1,8 @@
 """Qualitative evidence for individual pathways, separate from relative rank."""
 from rdkit import Chem
 
-
-_DIRECT = {"alkene hydration", "alkene hydrohalogenation", "HCl addition"}
+_DIRECT_HX = {"alkene hydrohalogenation", "HCl addition"}
+_DIRECT = {"alkene hydration", *_DIRECT_HX}
 _POLAR = {"HCl", "HBr", "H2O/H+"}
 _SMALL_ALKOXIDES = {"NaOMe", "NaOEt"}
 
@@ -41,7 +41,7 @@ def _polar(mol, row, shifts):
             "primary site. The opposite protonation avoids that penalty. Do not infer a detectable "
             "minor product from this formal route.")
     if shifts:
-        if row["rank"] == "alternative" and rx in {"HCl addition", "alkene hydrohalogenation"}:
+        if row["rank"] == "alternative" and rx in _DIRECT_HX:
             return "minor candidate", (
                 "Halide can trap the initial secondary carbocation before migration. The model "
                 "favors the rearranged route, but direct capture need not be absent.")
@@ -99,6 +99,24 @@ def _assess(mol, key, rows, simple, incomplete):
             result = "not assessed", "Enumeration or structural review was incomplete."
         elif rank == "favored":
             result = "favored candidate", "Preferred by the model, not a measured major product or yield."
+        elif rank == "alternative" and row.get("site_disadvantage"):
+            result = "minor candidate", row["site_disadvantage"]
+        elif rank == "alternative" and "ylide_transfer" in row["changes"]:
+            result = "minor candidate", (row["selectivity"] +
+                " The less favored oxaphosphetane geometry can still form; no ratio is inferred.")
+        elif "heck" in row["changes"] and rank == "alternative":
+            result = "minor candidate", (
+                "The linear Z alkene places both substituents on the same side, increasing crowding."
+                if row["changes"]["heck"] == "Z" else
+                "Branched insertion competes with the usual linear orientation of this electron-poor alkene.")
+        elif key == "Br2/hv" and rank == "alternative" and row["changes"].get("allylic_abstraction") is False:
+            result = "minor candidate", (
+                "Within direct radical substitution this site lacks the resonance stabilization "
+                "of the competing allylic radical.")
+        elif row["changes"].get("vinyl_bromide") == "E" and rank == "alternative":
+            result = "minor candidate", (
+                "The added H and Br are on the same side. The one-equivalent course model "
+                "usually favors opposite sides but does not exclude this geometry.")
         elif "allylic_path" in row["changes"]:
             if key == "HBr":
                 diene = Chem.MolFromSmiles(row["products"][0])
@@ -137,6 +155,14 @@ def _assess(mol, key, rows, simple, incomplete):
                 "pair of equivalent positions.")
         elif kind == "allylic capture":
             result = "plausible, uncertain", _allylic_reason(mol, row)
+        elif "carbonate_ethylation" in row["changes"] and rank == "alternative":
+            result = "minor candidate", (
+                "Carboxylate attack can form the ester. The course model favors phenoxide "
+                "attack when both oxygens have been deprotonated; no ratio is known.")
+        elif key == "NaCCH" and kind == "E2" and rank == "alternative" and "SN2" in mechanisms:
+            result = "minor candidate", (
+                "Acetylide can remove a beta H, but its small size and access to the primary "
+                "carbon favor backside substitution under these conditions.")
         elif kind == "E2" and key in _SMALL_ALKOXIDES and rank == "alternative":
             beta, alpha = (mol.GetAtomWithIdx(row["sites"][i][1]) for i in (1, 2))
             if any(r["mechanism"] == "E2" and r["rank"] == "favored"

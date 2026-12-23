@@ -30,8 +30,6 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Studio example** — Select a practice project. Load example opens it for editing. Run example loads and solves it. Run synthesis uses your current edits.
 
-**Layout** — Linear shows editable rows. Freeform lets you drag molecules and join branches. Both edit one project.
-
 **Node / M1, M2, …** — One molecule in the scheme. Select its M number to edit it, receive a drawing or use it as a route target. Repeated M numbers refer to the same material.
 
 **Structure** — Paste a molecule as SMILES, draw it, or enter ? for a gap. A clue such as formula:C2H6O specifies atom counts without specifying bonds.
@@ -44,9 +42,9 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **From** — M number of the main starting molecule for this arrow, also called the substrate.
 
-**Operation** — What happens above the arrow (A1, A2, … in Linear). Enter a reagent profile such as NaOH to consider competing reactions, an exact template such as esterification for one transformation, or ? to solve for it.
+**Operation** — Enter a reagent profile such as NaOH to consider competing reactions, an exact template such as esterification for one transformation, or ? to solve for it.
 
-**Partner** — Second molecule consumed in the step. In Freeform select its M number; in Linear type or draw its SMILES below the arrow. For a linked input, edit the indicated M card. For a one-input step choose None or leave blank. Do not put the solvent here.
+**Partner** — Second molecule consumed in the step. Use Add node to draw or type the partner, then select its M number on the arrow. For a one-input step choose None. Do not put the solvent here.
 
 **To** — M number of the molecule you want to follow after this reaction. Select a new unknown node to predict it.
 
@@ -112,7 +110,7 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Product formula** — Known molecular formula of the product, e.g. C8H16O. Leave blank for no formula constraint.
 
-**Compare ketone faces / Enumerate faces** — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.
+**Compare ketone faces / Compare stereochemistry / Enumerate faces** — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.
 
 **Major product requested** — Ask for a supported preference. If the model cannot rank the alternatives, inspect all candidates.
 
@@ -131,6 +129,8 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 **Sequence example / Load sequence** — Choose a teaching sequence and load it to replace the editable rows. Run sequence follows the current rows in order.
 
 **Reagent / Partner SMILES** — Choose one operation. For explicit Grignard supply R[Mg]X and add H3O+ as its own step. The net option includes workup.
+
+**Isolate and dry / Isolate SMILES** — Copy the exact neutral organic product from the preceding step. This assumes separation and drying. It cannot acidify a carboxylate, change stereochemistry or supply a missing product.
 
 **Solvent / Temperature (°C)** — Give the reaction medium and temperature only when known. Some profiles use conditions to rule out a path; others do not model their effects.
 
@@ -172,7 +172,7 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Workflow** — In Named template, choose Single reaction for one input or Coupling for two. In Synthesis, choose Studio, route search, a network or a comparison. Find Validation under Advanced.
 
-**Studio** — Scheme edits a shared project in Linear or Freeform. Sequences follows the products of successive reagent steps. Switching keeps each editor’s work separate.
+**Studio** — Scheme edits a freeform reaction board. Sequences follows the products of successive reagent steps. Switching keeps each editor’s work separate.
 
 **Starting material / Network start** — Starting structure as SMILES, including any required stereochemistry.
 
@@ -230,7 +230,9 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 ## Retro and route comparison
 
-**Reverse search / Example** — Choose a precursor tree, one-step cuts or full route comparison. Load route example replaces the inputs with a preset.
+**Reverse search / Example** — Choose a precursor tree, one-step cuts or full route comparison. Load route example opens Compare routes with editable inputs and search limits.
+
+**Example level** — Filter by difficulty without changing the current inputs. Show hint reveals a strategy prompt. Select All examples to browse the full list.
 
 **Target** — Structure you want to make, as SMILES. Specify required stereochemistry explicitly.
 
@@ -274,9 +276,9 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Use local AI suggestions** — Use an optional locally configured model to suggest cuts. Suggestions still need a toolkit replay.
 
-**Search order** — Order for exploring routes: guided, astar or breadth. This can affect what is found within a budget.
+**Search order** — Search order: guided, astar, breadth, learned (stock distance) or hybrid (product bond changes). Both models run locally.
 
-**Forward levels** — Number of forward reaction levels explored from stock before reverse search. Zero disables this expansion.
+**Forward levels** — Levels explored from stock. Zero disables forward expansion. One can prepare both partners independently before a reverse cut joins them. Total steps counts both preparations.
 
 **Routes to show** — How many ranked route alternatives to request.
 
@@ -532,6 +534,10 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Course / Course topic / Chapter / Topic / Difficulty** — Filter examples or questions by syllabus, subject and level.
 
+**Lecture mechanism** — In CHMB41 or CHMB42, choose a pathway. Reaction shows the reagents and product. Select Full mechanism for the numbered stages. Arrow playback adds a scrollable sequence, Replay path and CDXML export.
+
+**View lecture page / PDF page** — Use Choose PDF to select your own chapter or lecture file. Change PDF page if the numbering differs. Hide lecture closes the page. Both tabs work without a PDF.
+
 **Mode** — Practice gives feedback; Timed exam withholds it until grading; Adaptive tutor prioritizes misses and scores first attempts.
 
 **Questions / Minutes / Focus mode** — Set the session size and timed duration. Focus hides navigation but does not pause the timer.
@@ -550,7 +556,7 @@ Find the function name in **Tool index** to run its editable example.
 
 ### `acid_base`
 
-- `pKa` (`required`) — Acid dissociation strength on the pKa scale. Lower values indicate stronger acids.
+- `pKa` (`required`) — One pKa, successive pKas such as [2.15, 7.20, 12.35], or H2SO4 for sulfuric acid.
 - `pH` (`default: None`) — Solution pH at which to evaluate protonation.
 
 ### `acidic_sites`
@@ -647,7 +653,8 @@ No inputs required.
 
 ### `carbohydrate`
 
-- `name` (`required`) — Sugar name including D or L, e.g. D-Glucose. Haworth views require an aldohexose.
+- `name` (`required`) — Try D-ribose, D-xylulose, D-glucose, D-fructose, sucrose, lactose, maltose, cellobiose or trehalose.
+- `ring` (`default: 'auto'`) — auto: pyranose for aldohexoses, furanose for other cyclizable monosaccharides, fixed forms for disaccharides. Choose furanose or pyranose to specify a ring.
 
 ### `carbon_nmr`
 
@@ -729,7 +736,8 @@ No inputs required.
 
 ### `compare_anomers`
 
-- `name` (`required`) — Sugar name including D or L, e.g. D-Glucose. Haworth views require an aldohexose.
+- `name` (`required`) — Try D-ribose, D-xylulose, D-glucose, D-fructose, sucrose, lactose, maltose, cellobiose or trehalose.
+- `ring` (`default: 'auto'`) — auto: pyranose for aldohexoses, furanose for other cyclizable monosaccharides, fixed forms for disaccharides. Choose furanose or pyranose to specify a ring.
 
 ### `compare_isomers`
 
@@ -891,7 +899,7 @@ No inputs required.
 - `max_outcomes` (`default: 1000`) — Limit on candidate outcomes considered for a reaction. A truncated search may miss products.
 - `return_details` (`default: False`) — Request the detailed data rather than the usual short result or display. Useful for inspecting individual entries.
 - `bulky_base` (`default: False`) — Model a sterically hindered base that tends to remove a more accessible hydrogen in supported eliminations.
-- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.
+- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.
 
 ### `export_selected_cells`
 
@@ -919,6 +927,7 @@ No inputs required.
 - `name` (`required`) — Named sugar such as D-Glucose or a molecule with explicit stereochemistry as SMILES.
 - `numbering` (`default: True`) — Show atom or carbon numbers on the drawing to help identify positions.
 - `backbone` (`default: None`) — Top-to-bottom list of zero-based atom indices for the Fischer vertical chain. Leave blank for automatic selection.
+- `hydrolyze` (`default: False`) — For a named disaccharide, show both separate sugars after cleavage. Leave unchecked to open only a free reducing end.
 
 ### `formula_analysis`
 
@@ -962,7 +971,7 @@ No inputs required.
 - `solvent` (`default: ''`) — Reaction medium, e.g. water or MeOH. Blank means unspecified. Supported profiles can change predictions with solvent.
 - `temperature` (`default: None`) — Reaction temperature in °C. Leave blank if unknown. Only condition-sensitive models use this value.
 - `show` (`default: True`) — Display the tool’s plot, structures or report when it runs. Turn off to skip that display.
-- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.
+- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.
 - `product_formula` (`default: ''`) — Known molecular formula of the product, e.g. C8H16O. Leave blank for no formula constraint.
 - `path_number` (`default: None`) — Which predicted pathway to replay, counting from 1. Leave blank to consider all supported paths.
 - `second` (`default: None`) — Other reactant as SMILES in the template’s second position. Leave blank for a single-input reaction.
@@ -981,9 +990,10 @@ No inputs required.
 
 ### `haworth_projection`
 
-- `name` (`required`) — Sugar name including D or L, e.g. D-Glucose. Haworth views require an aldohexose.
-- `anomer` (`default: 'alpha'`) — Choose alpha or beta for the configuration at the new anomeric carbon.
+- `name` (`required`) — Try D-ribose, D-xylulose, D-glucose, D-fructose, sucrose, lactose, maltose, cellobiose or trehalose.
+- `anomer` (`default: 'alpha'`) — Alpha or beta at the free anomeric carbon. Sucrose and trehalose have no free end.
 - `numbering` (`default: True`) — Show atom or carbon numbers on the drawing to help identify positions.
+- `ring` (`default: 'auto'`) — auto: pyranose for aldohexoses, furanose for other cyclizable monosaccharides, fixed forms for disaccharides. Choose furanose or pyranose to specify a ring.
 
 ### `hmbc`
 
@@ -1212,8 +1222,8 @@ No inputs required.
 - `strict_stereo` (`default: True`) — Require exact stereochemistry at each step. Turn off only to review unresolved proposals.
 - `protection` (`default: True`) — Allow temporary masking and later restoration of functional groups in supported routes.
 - `stock_only` (`default: False`) — Require every structural starting material to be in inventory, rather than proposing missing purchases.
-- `search` (`default: 'guided'`) — Order for exploring routes: guided, astar or breadth. This can affect what is found within a budget.
-- `forward_depth` (`default: 1`) — Number of forward reaction levels explored from stock before reverse search. Zero disables this expansion.
+- `search` (`default: 'guided'`) — Search order: guided, astar, breadth, learned (stock distance) or hybrid (product bond changes). Both models run locally.
+- `forward_depth` (`default: 1`) — Levels explored from stock. Zero disables forward expansion. One can prepare both partners independently before a reverse cut joins them. Total steps counts both preparations.
 - `carbon_stock` (`default: False`) — Require all target carbon atoms to be traced to supplied stock, including carbon from coupling partners.
 - `ai_assist` (`default: False`) — Use an optional locally configured model to suggest cuts. Suggestions still need a toolkit replay.
 - `allow_target_variants` (`default: False`) — Permit extra stereo detail at the final target only, never a contradiction of specified configuration.
@@ -1227,6 +1237,7 @@ No inputs required.
 - `prioritize_selectivity` (`default: False`) — Prefer routes with fewer disfavored or competing outcomes when comparing plans.
 - `route_priority` (`default: 'balanced'`) — Order the routes found. Balanced uses the usual penalty; shortest counts steps; minimal protection counts masking and removal; stock carbon prefers more target carbons traced to inventory; convergent minimizes the longest chain of dependent steps. Stereo, missing stock and requested selectivity still come first.
 - `review_competition` (`default: False`) — Include a review of competing products at each proposed step.
+- `first_match` (`default: False`) — Stop after the first exact route from stock. Requires strict stereo without target variants. Skips comparing alternatives.
 - `show` (`default: True`) — Display the tool’s plot, structures or report when it runs. Turn off to skip that display.
 
 ### `plan_synthesis`
@@ -1271,7 +1282,7 @@ No inputs required.
 - `temperature` (`default: None`) — Reaction temperature in °C. Leave blank if unknown. Only condition-sensitive models use this value.
 - `second` (`default: None`) — Other reactant as SMILES in the template’s second position. Leave blank for a single-input reaction.
 - `show` (`default: False`) — Display the tool’s plot, structures or report when it runs. Turn off to skip that display.
-- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.
+- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.
 - `product_formula` (`default: ''`) — Known molecular formula of the product, e.g. C8H16O. Leave blank for no formula constraint.
 
 ### `properties`
@@ -1357,7 +1368,7 @@ No inputs required.
 - `major_only` (`default: False`) — Keep predicted major outcomes where the model distinguishes them. This cannot resolve an unranked choice.
 - `explain` (`default: False`) — Include the reasoning, bond changes and atom origins for each outcome.
 - `bulky_base` (`default: False`) — Model a sterically hindered base that tends to remove a more accessible hydrogen in supported eliminations.
-- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. Extra stereoisomers are possibilities, not a preference.
+- `enumerate_faces` (`default: False`) — Compare attack from either side of a flat site. For LDA alkylation this is the carbon next to the ketone. For heated acid dehydration of simple open-chain alcohols, compare E and Z. Extra stereoisomers are possibilities, not a preference.
 
 ### `reaction_products`
 
@@ -1546,7 +1557,7 @@ No inputs required.
 
 ### `sugar_configuration`
 
-- `name` (`required`) — Sugar name including D or L, e.g. D-Glucose. Haworth views require an aldohexose.
+- `name` (`required`) — Monosaccharide including D or L, e.g. D-Glucose or D-Fructose.
 
 ### `synthesis`
 

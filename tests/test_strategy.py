@@ -36,7 +36,7 @@ def test_first_cut_and_cross_branch_lineage():
     }
 
 
-@pytest.mark.parametrize("search", ["guided", "astar", "breadth"])
+@pytest.mark.parametrize("search", ["guided", "astar", "breadth", "learned"])
 def test_meet_in_the_middle_requires_exact_structure_and_budget(search):
     # The discarded acid is not guessed by the inverse library.
     def solve(depth, steps):
@@ -66,6 +66,15 @@ def test_carbon_constraint_distinguishes_reagent_and_stock():
     )
     assert result["status"] == "stock matched"
     assert {entry[1] for entry in result["steps"].iloc[-1].route_origins.values()} == {"CCBr", "CC=O"}
+
+
+def test_pcc_single_site_candidates_do_not_establish_selective_monooxidation():
+    reaction = "PCC primary alcohol oxidation"
+    settings = dict(max_steps=1, stock_only=True, final_reaction=reaction, show=False)
+    for start, target in (("OCCCCO", "O=CCCCO"), ("OCC(C)CCO", "O=CC(C)CCO")):
+        assert reaction_outcomes(start, reaction)["outcomes"]
+        assert not plan_retrosynthesis(target, [start], **settings)["found"]
+    assert plan_retrosynthesis("O=CCC(C)(C)O", ["OCCC(C)(C)O"], **settings)["found"]
 
 
 def test_ester_masked_hydride_route_preserves_carbon_and_aldehyde():

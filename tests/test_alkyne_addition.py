@@ -63,6 +63,18 @@ def test_outside_simple_monoalkyne_scope(start, key, medium):
     assert kit.predict_reaction(start, key, medium)["candidates"].empty
 
 
+@pytest.mark.parametrize("tail", ["CCCC", "C1CCCC1", "C[C@H](C)CC"])
+def test_terminal_borane_requires_workup_and_keeps_two_orientations(tail):
+    start = "C#C" + tail
+    reagent = "BH3, THF then H2O2, NaOH"
+    result = kit.predict_reaction(start, reagent)
+    assert not result["favored_groups"]
+    assert {p for p, in result["candidates"].products} == {
+        Chem.CanonSmiles(head + tail) for head in ("O=CC", "CC(=O)")}
+    assert all(v["net_balance"] == v["mechanism"] == "pass" for v in result["audit"]["independent"])
+    assert kit.generate_mechanism(start, reagent, show=False)["steps"].independent_electrons.tolist() == ["pass"] * 12
+
+
 def test_replay_rejects_wrong_geometry_and_missing_workup_residue():
     for start, key in (("C#C", "Cl2"), ("CC#CC", "BH3")):
         row, = kit.predict_reaction(start, key)["candidates"].itertuples()

@@ -59,6 +59,34 @@ def test_one_defined_diene_end_adds_faces_but_does_not_rank_quinone_sites():
     assert (Chem.CanonSmiles(target),) not in unknown["outcomes"]
 
 
+@pytest.mark.parametrize("diene,partner", [
+    ("CC/C=C/C=C", "C=C(C)C(=O)OC"),
+    ("C=C/C=C/CC", "COC(=O)C(C)=C"),
+])
+def test_single_diene_end_and_terminal_alkene_faces(diene, partner):
+    expected = {(Chem.CanonSmiles(s),) for a in ("@", "@@") for b in ("@", "@@")
+                for s in (f"CC[C{a}H]1C=CCC[C{b}]1(C)C(=O)OC",
+                          f"CC[C{a}H]1C=CC[C{b}](C)(C(=O)OC)C1")}
+    result = octk.reaction_outcomes(diene, "Diels-Alder", partner, explain=True)
+    _check_origins(result, diene, partner)
+    assert set(result["product_outcomes"]) == expected
+    assert len(result["outcomes"]) == 10
+    assert not result["major_outcomes"]
+    prediction = octk.predict_reaction(diene, "heat", second=partner)
+    assert set(prediction["candidates"].products) == expected
+    steps = octk.generate_mechanism(diene, "Diels-Alder", second=partner, show=False)["steps"]
+    assert len(steps) == 8 and steps.independent_electrons.eq("pass").all()
+
+
+def test_single_diene_end_distinguishes_symmetric_and_unspecified_inputs():
+    for partner, count in [("C=C", 2), ("C=C(C)C", 4)]:
+        result = octk.reaction_outcomes("C=C/C=C/C", "Diels-Alder", partner)
+        assert len(result["product_outcomes"]) == count
+        assert all("@" in s for s, in result["product_outcomes"])
+    unknown = octk.reaction_outcomes("C=CC=CC", "Diels-Alder", "C=CC=O")
+    assert all("@" not in s for s, in unknown["product_outcomes"])
+
+
 def test_ketene_acetal_replay_and_explicit_geometry_comparison():
     substrate = "C=C(OCC)OC(C(C)C)C=C(C)C"
     unspecified = Chem.CanonSmiles("CCOC(=O)CC(C)(C)C=CC(C)C")

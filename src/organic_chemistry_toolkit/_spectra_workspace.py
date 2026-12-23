@@ -202,9 +202,7 @@ def _nmr_pair(kind, inputs, smiles, rows, row, zoom):
             html += "<p>No estimated shifts.</p>"
         return html + "</div>"
 
-    title = "Predicted · range midpoints"
-    if proton and any(s.environment == "aromatic" for s in sites):
-        title = "Predicted · estimated shifts"
+    title = "Predicted · estimated shifts" if proton else "Predicted · range midpoints"
     return ('<div style="display:flex;gap:8px">' + panel("Supplied", supplied, observed_keys)
             + panel(title, predicted, predicted_keys) + "</div>"
             "<small>Shared ppm window; independent vertical scales. Unknown predicted shifts omitted. "

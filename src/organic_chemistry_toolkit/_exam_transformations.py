@@ -22,6 +22,12 @@ def _register(add):
     add("aldehyde diethyl acetal formation",
         "[CH:1]([#6:2])=O>>[CH:1]([#6:2])(OCC)OCC",
         "Excess ethanol and acid; reversible addition, water loss and second alcohol capture.")
+    add("ketone diethyl ketal formation",
+        "[#6:2][C:1](=O)[#6:3]>>[*:2][C:1](OCC)(OCC)[*:3]",
+        "Excess ethanol and catalytic acid with water removal. Ketal formation is reversible.")
+    add("diethyl acetal hydrolysis",
+        "[CX4;!$(C(O)(O)[!#6;!#1]):1]([#6:2])(O[CH2][CH3])O[CH2][CH3]>>[C:1]([#6:2])=O",
+        "Aqueous acid; carbonyl fragment shown.")
     add("nitrile catalytic hydrogenation", "[#6:1][C:2]#[N:3]>>[#6:1][CH2:2][NH2:3]",
         "H2/Raney Ni; reduction through an imine. Further alkylation is possible.")
     add("dichlorocarbene cyclopropanation", "[CH;r6:1]=[CH;r6:2]>>[C:1]1[C:2]C1(Cl)Cl",
@@ -45,13 +51,13 @@ def _register(add):
         ">>[S:1]1[CH2:2][CH2:3][*:4][C@@H:5]1[*:6]",
         "Ethoxide deprotonation then intramolecular SN2; inversion at the secondary halide")
     add("nitroaryl fluoride alkylamination",
-        "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1]F.[NH2;+0:2][CX4:3]"
-        ">>[c:1][NH:2][C:3]",
-        "Primary alkylamine, base or excess amine; ortho/para nitro activation")
+        "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1]F."
+        "[NX3;+0;$([NH2]),$([NH]([CX4])[CX4]):2][CX4:3]>>[c:1][N:2][C:3]",
+        "Primary or secondary alkylamine, base or excess amine; ortho/para nitro activation")
     add("nitroaryl chloride or bromide alkylamination",
-        "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1][Cl,Br].[NH2;+0:2][CX4:3]"
-        ">>[c:1][NH:2][C:3]",
-        "Primary alkylamine, base or excess amine; ortho/para nitro activation, heating may be required")
+        "[$(c1ccc([N+](=O)[O-])cc1),$(c1ccccc1[N+](=O)[O-]):1][Cl,Br]."
+        "[NX3;+0;$([NH2]),$([NH]([CX4])[CX4]):2][CX4:3]>>[c:1][N:2][C:3]",
+        "Primary or secondary alkylamine, base or excess amine; ortho/para nitro activation, heat may be needed")
     add("carboxylate O-methylation",
         "[#6:1][C:2](=[O:3])[OH:4]>>[#6:1][C:2](=[O:3])[O:4]C",
         "CH3I, K2CO3; carboxylate attacks methyl iodide by SN2")
@@ -134,6 +140,12 @@ def _profiles(add, partners):
         "Keep both approaches; no endo/exo preference or conversion is assumed.",
         "c1ccoc1", "Diels-Alder")
     partners["Furan [4+2]"] = "C=CC#N"
+    add("Diels-Alder|Diels–Alder", "Diels-Alder",
+        "Concerted thermal [4+2] addition joins the diene ends to a two-carbon π bond.",
+        "One diene with an alkene or, for terminal methylene dienes, a simple acyclic alkyne. Assumes s-cis access; "
+        "formal possibilities only. No conversion, endo/exo or facial preference inferred.",
+        "C=CC=C", "Diels-Alder")
+    partners["Diels-Alder"] = "O=C1OC(=O)C=C1"
     add("HCl (kinetic)", "allylic capture",
         "Under irreversible conditions, nearby chloride can trap the allylic cation at the adjacent carbon.",
         "Simple cyclic dienes. Only a unique tertiary allylic site on an internally monoalkylated "
@@ -148,6 +160,11 @@ def _profiles(add, partners):
     add("NaOH/H2O (excess)", "saponification",
         "Hydroxide cleaves each ester to an alcohol and a sodium carboxylate.",
         "Assumes complete hydrolysis, sufficient NaOH and no acid workup.",
+        "CCOC(C)=O")
+    add("NaOH/H2O then H3O+", "saponification",
+        "Heat the ester with aqueous hydroxide, then acidify the carboxylate to give the acid.",
+        "Assumes complete cleavage of simple esters with sufficient base, then sufficient acid. "
+        "Spectator ions are omitted. Further reactions of the isolated acids are not modeled.",
         "CCOC(C)=O")
     add("Hg(OAc)2/H2O", "alkyne hydration",
         "Mercury(II) makes the alkyne more electrophilic toward water. Proton transfers and "
@@ -167,7 +184,7 @@ def _profiles(add, partners):
         "O=C(O)CCC(=O)O", "5-membered anhydride closure", "6-membered anhydride closure")
     add("alkylamine/SNAr", "nucleophilic aromatic substitution",
         "An ortho or para nitro group stabilizes the anionic addition intermediate; halide leaves.",
-        "Primary alkylamine and activated aryl F, Cl or Br. Excess amine assumed; heating may be needed.",
+        "Primary or secondary alkylamine and activated aryl F, Cl or Br. Excess amine assumed; heat may be needed.",
         "Fc1ccc([N+](=O)[O-])cc1", "nitroaryl fluoride alkylamination",
         "nitroaryl chloride or bromide alkylamination")
     partners["alkylamine/SNAr"] = "CCN"
@@ -234,6 +251,21 @@ def _in_scope(key, mol, partner):
     if key == "dimethylamine":
         return (simple(mol, {"C", "Br", "I"}) and count("[Br,I]") == 1
                 and not mol.GetRingInfo().NumRings() and not count("C=,#C"))
+    if key == "Diels-Alder":
+        alkene = Chem.MolFromSmarts("[CX3]=[CX3]")
+        dienes = mol.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=[CX3]-[CX3]=[CX3]"))
+        if len(dienes) != 1 or count("[CX3]=[CX3]") != 2:
+            return False
+        a, b, c, d = dienes[0]
+        # A ring spanning the central bond with exactly one exocyclic
+        # double bond locks the ends s-trans. Larger rings need a conformer model.
+        for ring in mol.GetRingInfo().AtomRings():
+            if b in ring and c in ring and (len(ring) > 7 or (a in ring) != (d in ring)):
+                return False
+        return (len(partner.GetSubstructMatches(alkene)) == 1
+                and all(len(Chem.GetMolFrags(p)) == 1 and not any(
+                    a.GetAtomMapNum() or a.GetFormalCharge() or a.GetNumRadicalElectrons()
+                    for a in p.GetAtoms()) for p in (mol, partner)))
     if key == "Furan [4+2]":
         if (Chem.MolToSmiles(mol) != "c1ccoc1" or not simple(partner, {"C", "N"})
                 or partner.GetRingInfo().NumRings()
@@ -256,8 +288,11 @@ def _in_scope(key, mol, partner):
         return all(sum(n.GetIdx() in nitriles for n in partner.GetAtomWithIdx(i).GetNeighbors()) <= 1
                    for i in pair)
     if key in {"H2/Pt-C", "ICH2ZnI/ether"}:
-        return (simple(mol, {"C"}) and count("C=C") == 1
+        elements = {"C", "H"} if key == "H2/Pt-C" else {"C"}
+        return (simple(mol, elements) and count("C=C") == 1
+                and all(a.GetAtomicNum() != 1 or a.GetIsotope() == 2 for a in mol.GetAtoms())
                 and all(b.GetBondType() in (Chem.BondType.SINGLE, Chem.BondType.DOUBLE)
+                        or (key == "ICH2ZnI/ether" and b.GetIsAromatic())
                         for b in mol.GetBonds()))
     if key in {"P2O5", "CH3I/K2CO3"}:
         acids = 2 if key == "P2O5" else 1
@@ -325,17 +360,22 @@ def _kinetic_capture(mol, rows):
     return True
 
 
-def _hydrolysis_row(mol):
-    products = _saponify(mol)
+def _hydrolysis_row(mol, *, acidified=False):
+    products = _saponify(mol, acidified=acidified)
     if not products:
         return None
     sites = mol.GetSubstructMatches(_ESTER)
+    changes = {"broken_bonds": [(c, o) for c, _, o, _ in sites],
+               "formed_bonds": [(c, "hydroxide oxygen") for c, _, _, _ in sites]}
+    if acidified:
+        changes.update(net_inputs=".".join(["[OH-].[OH3+]"] * len(sites)),
+                       coproducts=("O",) * len(sites))
+    equivalents = "one hydroxide then one acid proton" if acidified else "one NaOH"
     return dict(products=products, mechanism="nucleophilic acyl substitution",
-                template="complete ester saponification",
-                selectivity=f"Cleaved {len(sites)} ester bond(s); one NaOH per ester. "
+                template="acidified ester saponification" if acidified else "complete ester saponification",
+                selectivity=f"Cleaved {len(sites)} ester bond(s); {equivalents} per ester. "
                             "Repeated fragments represent separate equivalents.",
-                changes={"broken_bonds": [(c, o) for c, _, o, _ in sites],
-                         "formed_bonds": [(c, "hydroxide oxygen") for c, _, _, _ in sites]},
+                changes=changes,
                 stereo="The alkyl C–O bond remains intact.", sites={}, geometry_options=(),
                 hydride_face=None, priority=0, within=0)
 

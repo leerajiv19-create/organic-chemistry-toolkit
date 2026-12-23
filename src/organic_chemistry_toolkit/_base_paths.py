@@ -154,7 +154,7 @@ def _vinyl_halide(m, medium, notes, key):
     if terminal and key != _VINYL_EXCESS:
         notes.append("With excess amide the terminal alkyne can lose another proton. "
                      "Recovering neutral alkyne then requires a separate protonating workup.")
-    changes = dict(vinyl_elimination=site, alignment=alignment, net_inputs=inputs, coproducts=extras)
+    changes = {"vinyl_elimination": site, "alignment": alignment, "net_inputs": inputs, "coproducts": extras}
     row = _row(product, "vinylic elimination", "vinyl halide to alkyne", reason,
                f"Vinylic H and halogen: {alignment}. The alkyne has no E/Z label.", changes)
     row["sites"] = {1: (0, beta), 2: (0, alpha), 3: (0, x)}
@@ -184,6 +184,66 @@ def _vinyl_path(m, key, row):
     if not path.matches(row.products[0], row.changes["coproducts"]):
         raise ValueError("Vinylic elimination does not reproduce the complete endpoint.")
     return path.steps
+
+
+def _hot_deoxygenation(m, medium, temperature, notes):
+    """Combine carbonyl deoxygenation with loss of HX at a tertiary ring halide."""
+    if temperature is not None and temperature < 100:
+        notes.append("Insufficient heating assumed for complete Wolff-Kishner reduction.")
+        return []
+    match = m.GetSubstructMatch(Chem.MolFromSmarts("[C;R;H0](=O)-[CH2;R]-[C;R;H0]([Br,I])-[CH3]"))
+    if not match:
+        return None
+    carbon, oxygen, _, center, x, _ = match
+    rings = m.GetRingInfo().AtomRings()
+    if (not _simple(m, [8, m.GetAtomWithIdx(x).GetAtomicNum()])
+            or len(rings) != 1 or len(rings[0]) not in (5, 6, 7)
+            or any(a.GetTotalNumHs() != 2 for a in m.GetAtoms()
+                   if a.GetIdx() in rings[0] and a.GetIdx() not in (carbon, center))
+            or any(a.GetAtomMapNum() for a in m.GetAtoms())
+            or medium not in {"", "ethyleneglycol", "diethyleneglycol"}
+            or temperature is not None and temperature < 100):
+        notes.append("Hot hydroxide can also eliminate HX; a halide-retaining product is uncertain.")
+        return []
+    notes.append("Assume complete hydrazone reduction and HX elimination under hot KOH. "
+                 "The net model does not determine their order or exclude reaction of an enone with hydrazine.")
+    rows = {}
+    for step in _eliminate(m, center, x, "Hot hydroxide removes a neighboring H."):
+        beta = step["sites"][1][1]
+        graph = Chem.RWMol(Chem.MolFromSmiles(step["products"][0]))
+        c, o = graph.GetSubstructMatch(Chem.MolFromSmarts("C=O"))
+        _reset(graph, c)
+        graph.RemoveAtom(o)
+        result = _product(graph)
+        changes = {"hot_elimination": step["products"][0], "net_inputs": "NN.[OH-]",
+                   "coproducts": ("O", "O", "N#N", f"[{m.GetAtomWithIdx(x).GetSymbol()}-]")}
+        row = _row(result, "deoxygenation and elimination", "hot halo ketone reduction",
+                   "Compare loss of a ring hydrogen with loss of a methyl hydrogen.",
+                   "The halide-bearing center becomes planar.", changes)
+        row["sites"] = {i: (0, j) for i, j in enumerate((carbon, oxygen, center, x, beta), 1)}
+        row["within"] = int(beta in rings[0])
+        rows[result] = row
+    return list(rows.values())
+
+
+def _hot_endpoint(m, row):
+    from rdkit.Chem import rdChemReactions
+
+    invalid = None, "", "Inconsistent reduction, halide loss or coproduct inventory."
+    rule = rdChemReactions.ReactionFromSmarts(
+        "([C;R:1]=[O:2].[C;R:3]([Br,I:4])-[CH2,CH3:5])"
+        ">>([CH2:1].[C:3]=[C:5]).[OH2:2].[*-:4]")
+    for graph, water, halide in rule.RunReactants((m,)):
+        sites = {a.GetIntProp("old_mapno"): (0, a.GetIntProp("react_atom_idx"))
+                 for part in (graph, water, halide) for a in part.GetAtoms() if a.HasProp("old_mapno")}
+        if sites != row.sites:
+            continue
+        if (row.changes.get("net_inputs") != "NN.[OH-]" or
+                row.changes.get("coproducts") != ("O", "O", "N#N", Chem.MolToSmiles(halide))):
+            return invalid
+        Chem.SanitizeMol(graph)
+        return graph, row.mechanism, "Checked loss of oxygen and HX, alkene position and net fragments."
+    return invalid
 
 
 def _halo_ketone(m, medium, notes):
@@ -266,7 +326,7 @@ def _haloalcohol(m, medium, notes):
     return [row]
 
 
-def _ring_capture(m, key, medium, notes):
+def _ring_capture(m, key, medium, notes, *, enumerate_faces=False):
     """Ionization next to a tertiary CH in a saturated monocyclic halide."""
     if key == "NaCl" and medium not in {"methanol", "meoh", "ch3oh"}:
         return None
@@ -286,16 +346,35 @@ def _ring_capture(m, key, medium, notes):
                       mechanism="E1")
     groups = {"NaCl": ("Cl", "OC"), "MeOH": ("OC",), "EtOH": ("OCC",)}
     for group in groups[key]:
-        p = Chem.RWMol(m)
-        for i in (alpha, donor):
-            _reset(p, i)
-        p.RemoveBond(alpha, x)
-        _install(p, x, group)
-        p.AddBond(donor, x, Chem.BondType.SINGLE)
-        row = _row(_product(p), "SN1", "cyclic hydride shift capture",
-                   "Capture after migration of H to the initial cation.", "Planar cation; no face preference.",
-                   {"broken_bonds": [(alpha, x), (donor, "H")],
-                    "formed_bonds": [(alpha, "H"), (donor, group)]})
-        row["sites"] = {1: (0, alpha), 2: (0, donor)}
-        rows.append(row)
+        for center in (alpha, donor):
+            p = Chem.RWMol(m)
+            _reset(p, alpha)
+            _install(p, x, group)
+            changes = {"broken_bonds": [(alpha, x)], "formed_bonds": [(center, group)]}
+            name, reason = "cyclic direct capture", "Capture before rearrangement."
+            if center == donor:
+                _reset(p, donor)
+                p.RemoveBond(alpha, x)
+                p.AddBond(donor, x, Chem.BondType.SINGLE)
+                changes["broken_bonds"].append((donor, "H"))
+                changes["formed_bonds"].append((alpha, "H"))
+                name, reason = "cyclic hydride shift capture", "Capture after migration of H to the initial cation."
+            products = {_product(p): Chem.ChiralType.CHI_UNSPECIFIED}
+            if enumerate_faces and any(s.centeredOn == center and s.type == Chem.StereoType.Atom_Tetrahedral
+                                       for s in Chem.FindPotentialStereo(p)):
+                products.clear()
+                for tag in (Chem.ChiralType.CHI_TETRAHEDRAL_CW, Chem.ChiralType.CHI_TETRAHEDRAL_CCW):
+                    p.GetAtomWithIdx(center).SetChiralTag(tag)
+                    # The replay appends the incoming ligand last. For direct
+                    # capture move the reused halide slot to that position.
+                    face = Chem.Atom(p.GetAtomWithIdx(center))
+                    order = [n.GetIdx() for n in p.GetAtomWithIdx(center).GetNeighbors()]
+                    if (len(order) - 1 - order.index(x)) % 2:
+                        face.InvertChirality()
+                    products[_product(p)] = face.GetChiralTag()
+            for smiles in sorted(products):
+                row = _row(smiles, "SN1", name, reason, "Planar cation; no face preference.",
+                           {**changes, "ring_face": int(products[smiles])})
+                row["sites"] = {1: (0, alpha), 2: (0, center)}
+                rows.append(row)
     return rows

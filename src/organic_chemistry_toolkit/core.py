@@ -17,7 +17,13 @@ _PUBCHEM_CACHE = {}
 
 
 def clear_cache():
-    """Clear cached PubChem and molecule lookups."""
+    """Clear cached PubChem, molecule, medium, feature and polar search lookups."""
+    from ._reactivity import _feature_matches
+    from ._medium import _medium
+    from ._polar_prediction import _checked
+    _feature_matches.cache_clear()
+    _medium.cache_clear()
+    _checked.cache_clear()
     _MOLECULE_CACHE.clear()
     _PUBCHEM_CACHE.clear()
 
@@ -458,13 +464,61 @@ def _hetero_triene(mol, ring):
     return None
 
 
-def aromaticity(name, *, return_details=False):
-    """Highlight RDKit aromatic atoms. Request details for simple monocyclic and fused systems."""
-    mol = molecule(name)
-    atoms = [atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIsAromatic()]
-    image = Draw.MolToImage(mol, highlightAtoms=atoms, size=(500, 400))
-    if not return_details:
-        return image
+def _interrupted_carbon_rings(mol, rings):
+    """Removing saturated carbons must break every possible perimeter."""
+    if not any(b.IsInRing() and b.GetBondType() == Chem.BondType.DOUBLE for b in mol.GetBonds()):
+        return False
+    ring_atoms = set().union(*rings)
+    saturated = []
+    for i in ring_atoms:
+        atom = mol.GetAtomWithIdx(i)
+        if atom.GetAtomicNum() != 6 or atom.GetFormalCharge() or atom.GetNumRadicalElectrons():
+            return False
+        if atom.GetHybridization() == Chem.HybridizationType.SP3:
+            saturated.append(i)
+    if not saturated:
+        return False
+    remaining = Chem.RWMol(mol)
+    for i in sorted(saturated, reverse=True):
+        remaining.RemoveAtom(i)
+    return not len(Chem.GetSSSR(remaining))
+
+
+def _aromatic_drawing(block, smiles):
+    """Keep the editor's coordinates and explicit bond orders only for the current structure."""
+    if not block:
+        return None
+    with Chem.rdBase.BlockLogs():
+        drawn = Chem.MolFromMolBlock(block, sanitize=False, removeHs=False)
+        expected = Chem.MolFromSmiles(smiles)
+        if drawn is None or expected is None or not drawn.GetNumConformers():
+            return None
+        if Chem.SanitizeMol(drawn, sanitizeOps=Chem.SanitizeFlags.SANITIZE_ALL ^
+                            Chem.SanitizeFlags.SANITIZE_SETAROMATICITY, catchErrors=True):
+            return None
+        check = Chem.MolFromMolBlock(block)
+        if check is None:
+            return None
+        # A molfile can infer ring alkene geometry from the sketch even
+        # when the exported SMILES leaves it open. Never infer it for the
+        # analysis, or accept a conflict with explicitly supplied stereo.
+        if Chem.MolToSmiles(check) != Chem.MolToSmiles(expected):
+            if not check.HasSubstructMatch(expected, useChirality=True):
+                return None
+            for structure in (check, expected):
+                for bond in structure.GetBonds():
+                    if bond.IsInRing() and bond.GetBondType() == Chem.BondType.DOUBLE:
+                        bond.SetStereo(Chem.BondStereo.STEREONONE)
+            if Chem.MolToSmiles(check) != Chem.MolToSmiles(expected):
+                return None
+        for bond in drawn.GetBonds():
+            if bond.IsInRing() and bond.GetBondDir() == Chem.BondDir.EITHERDOUBLE:
+                bond.SetBondDir(Chem.BondDir.NONE)
+                bond.SetStereo(Chem.BondStereo.STEREONONE)
+    return drawn
+
+
+def _aromatic_circuit(mol):
     rings = mol.GetRingInfo().AtomRings()
     label, reason = "unresolved", "Check conjugation and geometry; highlighting is a graph convention."
     if not rings:
@@ -476,6 +530,12 @@ def aromaticity(name, *, return_details=False):
         label = "aromatic"
         reason = ("The structure contains fused rings and RDKit marks every ring atom aromatic. "
                   "This does not imply that each ring independently has a closed aromatic circuit.")
+        if (len(rings) == 2 and len(rings[0]) == len(rings[1]) == 6
+                and all(mol.GetAtomWithIdx(i).GetAtomicNum() == 6 for r in rings for i in r)):
+            reason = "The fused rings share two carbons. Ten sp² carbons contribute 10 π electrons to the aromatic system."
+    elif len(rings) > 1 and _interrupted_carbon_rings(mol, rings):
+        label = "nonaromatic"
+        reason = "Saturated sp³ carbons interrupt every possible cyclic conjugation path, including the outer perimeter."
     elif len(rings) == 1:
         ring = [mol.GetAtomWithIdx(i) for i in rings[0]]
         if (len(ring) == mol.GetNumAtoms() == 8 and Chem.GetFormalCharge(mol) == -2
@@ -484,6 +544,9 @@ def aromaticity(name, *, return_details=False):
         elif any(a.GetAtomicNum() == 6 and a.GetHybridization() == Chem.HybridizationType.SP3
                and not a.GetFormalCharge() for a in ring):
             label, reason = "nonaromatic", "A saturated carbon interrupts cyclic conjugation."
+            if any(a.GetAtomicNum() == 6 and sum(b.IsInRing() and b.GetBondType() == Chem.BondType.DOUBLE
+                                                 for b in a.GetBonds()) == 2 for a in ring):
+                reason += " The adjacent C=C=C bonds also use different p orbitals on their shared sp carbon."
         elif hetero := _hetero_triene(mol, ring):
             label, reason = hetero
         elif (len(ring) == mol.GetNumAtoms() and all(a.GetAtomicNum() == 6 and not a.GetNumRadicalElectrons()
@@ -498,6 +561,42 @@ def aromaticity(name, *, return_details=False):
                 label, reason = "aromatic", f"{electrons} π electrons assuming planar continuous conjugation."
         elif len(ring) in (5, 6) and all(a.GetIsAromatic() for a in ring):
             label, reason = "aromatic", "Small aromatic ring according to RDKit."
+    return label, reason
+
+
+def aromaticity(name, *, return_details=False):
+    """Highlight aromatic atoms without replacing a supplied 2D drawing or its Kekulé bonds."""
+    drawing = molecule(name)
+    mol = Chem.Mol(drawing)
+    Chem.SanitizeMol(mol)
+    atoms = [atom.GetIdx() for atom in mol.GetAtoms() if atom.GetIsAromatic()]
+    # SMILES with explicit single/double bonds also specify a particular
+    # depiction. Use it only when atom indices still line up after parsing.
+    if atoms and isinstance(name, str) and "=" in name:
+        with Chem.rdBase.BlockLogs():
+            explicit = Chem.MolFromSmiles(name, sanitize=False)
+            if (explicit is not None and explicit.GetNumAtoms() == mol.GetNumAtoms()
+                    and not any(a.GetIsAromatic() for a in explicit.GetAtoms())
+                    and not Chem.SanitizeMol(explicit, sanitizeOps=Chem.SanitizeFlags.SANITIZE_ALL ^
+                                            Chem.SanitizeFlags.SANITIZE_SETAROMATICITY, catchErrors=True)):
+                drawing = explicit
+    fragments = Chem.GetMolFrags(mol)
+    size = (500, 400)
+    if len(fragments) > 1 and drawing.GetNumConformers():
+        coords = drawing.GetConformer().GetPositions()
+        width, height = (coords.max(axis=0) - coords.min(axis=0))[:2]
+        size = (800, 400) if width > height else (500, 800)
+    image = Draw.MolToImage(drawing, highlightAtoms=atoms, size=size)
+    if not return_details:
+        return image
+    if len(fragments) > 1:
+        components = []
+        for fragment in Chem.GetMolFrags(mol, asMols=True):
+            status, why = _aromatic_circuit(fragment)
+            components.append(dict(structure=Chem.MolToSmiles(fragment), classification=status, reason=why))
+        return dict(classification="unresolved", reason="Separate structures: see individual classifications.",
+                    components=components, image=image, aromatic_atoms=atoms)
+    label, reason = _aromatic_circuit(mol)
     return {"classification": label, "reason": reason, "image": image, "aromatic_atoms": atoms}
 
 

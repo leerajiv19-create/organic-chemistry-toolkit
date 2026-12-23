@@ -29,6 +29,94 @@ def _remote_possible(m, medium):
                          and set(m.GetSubstructMatch(_DIENE)) <= set(rings[0]))
 
 
+def _hx_comparison(m, key, medium, temperature, rows, notes):
+    """Separate site of protonation, proximity of capture and residual alkene stability."""
+    if (key not in {"HCl", "HBr"} or medium not in _INERT or not rows or not _plain(m)
+            or any(a.GetAtomicNum() != 6 for a in m.GetAtoms())
+            or sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 2):
+        return
+    direct = "HCl addition" if key == "HCl" else "alkene hydrohalogenation"
+    remote = f"conjugated diene 1,4 {key} addition"
+    if any(r["template"] not in {direct, remote} for r in rows):
+        return
+    diene = m.GetSubstructMatch(_DIENE)
+    if not diene:
+        # Do not compare cumulated double bonds, strained rings or skeletal shifts.
+        ends = {i for pair in m.GetSubstructMatches(Chem.MolFromSmarts("C=C")) for i in pair}
+        if (len(ends) != 4 or m.GetRingInfo().NumRings() or temperature is not None
+                or {r["sites"][1][1] for r in rows} != ends):
+            return
+        tertiary = {i for i in ends if m.GetAtomWithIdx(i).GetDegree() == 3}
+        if len(tertiary) == 1:
+            center, = tertiary
+            reason = (f"For one ionic addition, protonation giving tertiary C[{center}] is favored "
+                      "over primary or secondary cation character at the other sites. "
+                      "Assume direct trapping without further addition or cyclization.")
+            for r in rows:
+                preferred = r["sites"][1][1] == center
+                r.update(priority=int(preferred), within=0)
+                if preferred:
+                    r["selectivity"] = reason
+            notes.append(reason)
+        return
+    if not _remote_possible(m, medium):
+        return
+    from .planning import _alkene_substitution_score
+    adjacent = {(diene[1], diene[0]), (diene[2], diene[3])}
+    captures = []
+    for r in rows:
+        pair = r["sites"][1][1], r["sites"][2][1]
+        if r["template"] == remote or pair in adjacent:
+            score = _alkene_substitution_score(Chem.MolFromSmiles(r["products"][0]))
+            captures.append((r, pair, score))
+    if not captures:
+        return
+    maximum = max(score for _, _, score in captures)
+    for r, pair, score in captures:
+        local = r["template"] == direct
+        r["changes"].update(allylic_capture="1,2" if local else "1,4",
+                            kinetic_candidate=local, thermodynamic_candidate=score == maximum)
+        r["selectivity"] += (" Adjacent capture is a kinetic candidate." if local else
+                             " Remote capture follows allylic delocalization.")
+        if score == maximum:
+            r["selectivity"] += " Residual alkene substitution is maximal among allylic products."
+    notes.append("For end protonation, compare adjacent capture under kinetic control with the most "
+                 "substituted remaining alkene under equilibration. A product can meet both criteria. "
+                 "These are qualitative comparisons, not measured barriers or free energies.")
+    # Cold direct trapping: compare both directions of end protonation. Require
+    # a unique tertiary contributor and no comparable distal tertiary center.
+    if (temperature is None or not -90 <= temperature <= -50 or m.GetRingInfo().NumRings()
+            or sum(m.GetAtomWithIdx(i).GetDegree() == 3 for i in diene) != 1):
+        return
+    best = [r for r, pair, _ in captures if r["template"] == direct
+            and m.GetAtomWithIdx(pair[0]).GetDegree() == 3]
+    if len(best) == 1:
+        reason = ("Assuming rapid trapping at low temperature, favor adjacent capture at the "
+                  "tertiary allylic center. Opposite-end protonation and remote capture can compete.")
+        best[0].update(priority=max(r["priority"] for r in rows) + 1, selectivity=reason)
+        notes.append(reason)
+
+
+def _convergent_capture(m, key, medium, temperature, rows, notes):
+    """Symmetric cyclodienes: compare protonation sites, not 1,2 vs 1,4 rates."""
+    if (key not in {"HCl", "HBr"} or temperature is not None
+            or medium not in _INERT | {"ether", "diethylether", "et2o"}
+            or len(rows) != 3 or not _remote_possible(m, "")
+            or not all(a.IsInRing() for a in m.GetAtoms())):
+        return False
+    remote = [r for r in rows if r["template"] == f"conjugated diene 1,4 {key} addition"]
+    if len(remote) != 1 or sum(r["products"] == remote[0]["products"] for r in rows) != 2:
+        return False
+    reason = ("Protonation at a diene end forms a resonance-stabilized allylic cation. "
+              "Adjacent and remote capture give the same connectivity by ring symmetry.")
+    for r in rows:
+        preferred = r["products"] == remote[0]["products"]
+        r.update(priority=int(preferred), within=0, selectivity=reason if preferred else
+                 "Internal protonation would give a secondary cation without allylic stabilization.")
+    notes.append(reason + " No preference between the two capture paths is implied.")
+    return True
+
+
 def _aryl_priority(m, medium, temperature, rows, notes):
     """Simple arylbutadienes: distinguish cation stabilization from retained conjugation."""
     if (medium not in _INERT or temperature is not None or not _plain(m)

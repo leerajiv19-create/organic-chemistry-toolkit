@@ -1,7 +1,10 @@
 """Replay displayed route steps without conflating product sets and pathways."""
 
 import pandas as pd
+from rdkit import Chem
+from ._advanced_families import _oxidation_profile
 
+from ._site_reasoning import _analyze, _summarize
 from .planning import reaction_outcomes
 
 
@@ -9,7 +12,8 @@ _COLUMNS = (
     "route", "step", "reaction", "product", "forward_product", "exact_match",
     "conditions", "planner_selectivity", "planner_alternatives", "status",
     "intended_set", "coproducts", "alternative_sets", "alternative_labels",
-    "major_sets", "preference", "evidence", "hit_match_cap", "invalid_outcomes",
+    "major_sets", "preference", "evidence", "hit_match_cap", "invalid_outcomes", "site_competition",
+    "condition_review", "condition_alternatives",
 )
 
 
@@ -32,7 +36,7 @@ def _review(step, report):
     partners = list(intended)
     if selected:
         partners.remove(step.forward_product)  # Keep a second identical fragment.
-    others = [row for row in rows if row is not selected]
+    others = [row for row in rows if row is not selected and not row.get("replay_only")]
     preference = "unknown"
     if report["blocked"]:
         status = "blocked"
@@ -55,6 +59,10 @@ def _review(step, report):
         evidence = " ".join(filter(None, (why["ranking"], why["site_explanation"])))
         if preference != "unranked" and report["selectivity"]:
             evidence += " " + report["selectivity"]
+        if step.reaction == "alcohol dehydration" and "product_outcomes" in report:
+            evidence += " " + report["stereochemistry"]
+            if preference == "major":
+                preference = "favored position; E/Z unresolved"
     return dict(
         status=status,
         intended_set=intended, coproducts=tuple(partners),
@@ -73,6 +81,7 @@ def _competition(steps):
     requires the requested step product, including any specified stereo.
     """
     reports = {}
+    profiles = {}
     records = []
     for step in steps.itertuples(index=False):
         bulky = step.reaction == "dehydrohalogenation" and step.conditions.startswith("KOtBu")
@@ -86,11 +95,28 @@ def _competition(steps):
             except (ValueError, RuntimeError) as error:
                 reports[key] = error
         review = _review(step, reports[key])
+        condition_review, alternatives = "not evaluated", ()
+        reagent, _, model = step.conditions.partition(" · ")
+        oxidation = _oxidation_profile(step.reaction) if "S" in step.inputs[0] else None
+        if oxidation or model in {"heated model (80 °C)", "aqueous model (20 °C)", "SN2 model"}:
+            reagent = oxidation or reagent
+            from ._route_reagents import _matches, _profiles
+            profile_key = key, step.conditions, step.forward_product
+            if reagent in _profiles and profile_key not in profiles:
+                profiles[profile_key] = next(_matches(step._asdict(), [reagent]), None)
+            if match := profiles.get(profile_key):
+                _, _, row, alternatives = match
+                condition_review = f"{reagent}: reproduced, {row.rank}"
+            else:
+                condition_review = "not reproduced under recorded conditions"
+        choices = tuple(f"Input {number}: {note}" for number, text in enumerate(step.inputs, 1)
+                        for note in _summarize(_analyze(Chem.MolFromSmiles(text))))
         records.append(dict(
             route=step.route, step=step.step, reaction=step.reaction,
             product=step.product, forward_product=step.forward_product,
             exact_match=bool(review["intended_set"] and step.product == step.forward_product),
             conditions=step.conditions, planner_selectivity=step.selectivity,
-            planner_alternatives=step.alternatives, **review,
+            planner_alternatives=step.alternatives, site_competition=choices,
+            condition_review=condition_review, condition_alternatives=alternatives, **review,
         ))
     return pd.DataFrame(records, columns=_COLUMNS)

@@ -6,7 +6,7 @@ import pandas as pd
 from .core import _embed_3d, molecule
 from .laboratory import _lab_number
 from .planning import _syn_size
-from ._stereo_analysis import _meso_report
+from ._stereo_analysis import _chiral_centers, _meso_report
 
 
 def _positive(x):
@@ -51,9 +51,7 @@ def assign_rs(name):
                 label, "unspecified or pseudoasymmetric"
             ),
         )
-        for i, label in Chem.FindMolChiralCenters(
-            m, includeUnassigned=True, useLegacyImplementation=False
-        )
+        for i, label in _chiral_centers(m)
     }
 
 

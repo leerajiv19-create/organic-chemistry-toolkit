@@ -73,11 +73,53 @@ def _exam_step(step):
         fragments[edit] += 1
     if tuple(sorted(fragments.elements())) not in _signatures.get(step["kind"], ()):
         raise ValueError("Mechanism label disagrees with bond edits.")
+    if step["kind"] in ("carbonyl addition", "carbonyl reformation"):
+        from ._acyl_discovery import _review_acyl
+        _review_acyl(atoms, step["kind"], *step["transfers"])
     inversion = "not tested"
-    if step["kind"] in ("substitution", "epoxide opening"):
+    if step["kind"] == "proton transfer" and not any(
+            type(t["source"]) is int and isinstance(t["target"], list)
+            and t["source"] in t["target"] and any(ids[i][0] == 1 for i in t["target"])
+            for t in step["transfers"]):
+        raise ValueError("Proton transfer requires an accepting lone pair, not a migrating bond.")
+    if step["kind"] in ("hydride shift", "alkyl shift"):
+        # Migration moves a bond pair to the adjacent cation, whereas
+        # substitution and proton transfer use a separate donor pair.
+        if len(step["transfers"]) != 1:
+            raise ValueError("A 1,2 shift requires a single migrating bond pair.")
+        arrow, = step["transfers"]
+        source, target = set(arrow["source"]), set(arrow["target"])
+        if len(source & target) != 1:
+            raise ValueError("A shift must transfer the same migrating atom.")
+        group, = source & target
+        donor, = source - target
+        acceptor, = target - source
+        if (ids[group][0] != (1 if step["kind"] == "hydride shift" else 6)
+                or ids[donor][0] != 6 or ids[acceptor][0] != 6
+                or atoms[acceptor].GetFormalCharge() != 1 or atoms[donor].GetFormalCharge()
+                or new_charge[donor] != 1 or new_charge[acceptor]
+                or final[tuple(sorted((donor, acceptor)))] != 1):
+            raise ValueError("A 1,2 shift needs a neutral donor adjacent to the carbon cation.")
+    if step["kind"] in ("substitution", "epoxide opening", "intramolecular substitution"):
         first, second = step["transfers"]
         donor, center = first["target"]
         departing = second["target"]
+        atom = atoms[center]
+        leaving = atoms[departing]
+        bond = atom.GetOwningMol().GetBondBetweenAtoms(atom.GetIdx(), leaving.GetIdx())
+        opens_epoxide = (atom.GetAtomicNum() == 6 and leaving.GetAtomicNum() == 8 and bond is not None
+                         and bond.IsInRingSize(3) and leaving.GetDegree() == 2
+                         and all(n.GetAtomicNum() == 6 for n in leaving.GetNeighbors()))
+        if opens_epoxide != (step["kind"] == "epoxide opening"):
+            raise ValueError("Mechanism label disagrees with epoxide topology.")
+        if step["kind"] == "intramolecular substitution":
+            from ._tethered import _review_closure
+            _review_closure(atoms, after, first, second)
+        elif step["kind"] == "substitution":
+            product = after[center].GetOwningMol()
+            join = product.GetBondBetweenAtoms(after[center].GetIdx(), after[donor].GetIdx())
+            if join is None or join.IsInRing():
+                raise ValueError("Expected an intermolecular substitution.")
         old = _orientation(atoms[center])
         if old is not None:
             if _orientation(after[center], {donor: departing}) != 1-old:
@@ -94,6 +136,7 @@ _signatures = {
     "ionization": [("break",)],
     "cation capture": [("join",)],
     "substitution": [("break", "join")],
+    "intramolecular substitution": [("break", "join")],
     "epoxide opening": [("break", "join")],
     "carbonyl reformation": [("break", "pi+")],
     "carbonyl addition": [("join", "pi-")],

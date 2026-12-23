@@ -33,6 +33,19 @@ def _html(panel):
     return " ".join(item.value for item in _walk(panel) if isinstance(item, w.HTML))
 
 
+def test_elimination_only_answer_does_not_hide_capture(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "HOAc"
+    fields["Substrate"].value = "CC(C)C(C)(Br)CC"
+    fields["Major product requested"].value = True
+    fields["Predict reaction"].click()
+    report = reports[-1]
+    assert report["major_answer"] == []
+    assert len(report["displayed_groups"]) == 4
+    assert "Preferred within elimination only" in _html(panel)
+    assert "CCC(C)=C(C)C" in _html(panel)
+
+
 def test_checked_path_tracks_selected_product(view):
     fields, reports, _, _, panel = view
     fields["Reagent"].value = "NaCCH"
@@ -213,7 +226,11 @@ def test_saponification_displays_all_equivalents(view):
     fields["Predict reaction"].click()
     assert reports[-1]["status"] == "unranked"
     assert "CCCC(=O)[O-] + CCCC(=O)[O-] + OCCO + [Na+] + [Na+]" in _html(panel)
-    assert fields["Show mechanisms"].disabled
+    fields["Explain selected path"].click()
+    steps = reports[-1]["steps"]
+    assert len(steps) == 6 and steps.independent_electrons.eq("pass").all()
+    assert steps.iloc[-1].after.count("[Na+]") == 2
+    assert "One hydroxide is consumed per ester" in _html(panel)
 
 
 def test_ordered_workup_does_not_offer_insertion_arrows(view, monkeypatch):
@@ -250,6 +267,28 @@ def test_competition_and_arrows(view, monkeypatch):
     assert set(reports[-1]["steps"].path) == {1, 2, 3}
     assert reports[-1]["steps"].verified.all()
     assert "Path 2, step 1" in _html(panel)
+
+
+def test_hbr_geometry_display_and_minor_path_replay(view, monkeypatch):
+    from organic_chemistry_toolkit import electron_flow
+    fields, reports, _, _, panel = view
+    monkeypatch.setattr(electron_flow, "draw_mechanism", lambda *a, **kw: None)
+    fields["Reagent"].value = "HBr"
+    fields["Substrate"].value = "CC#CCCC"
+    compare, = [item for item in _walk(panel)
+                if getattr(item, "description", "") == "Compare stereochemistry"]
+    assert compare.layout.display != "none"
+    compare.value = True
+    fields["Major product requested"].value = True
+    fields["Predict reaction"].click()
+    assert len(fields["Product"].options) == len(reports[-1]["major_answer"]) == 2
+    fields["Major product requested"].value = False
+    fields["Predict reaction"].click()
+    assert len(fields["Product"].options) == 4
+    fields["Product"].index = 3
+    assert "same side" in _html(panel)
+    fields["Explain selected path"].click()
+    assert reports[-1]["steps"].path.tolist() == [4, 4]
 
 
 def test_selected_diene_replay_is_cleared_on_change(view, monkeypatch):

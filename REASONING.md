@@ -5,6 +5,330 @@ exercise. **Load mixture** copies it into **Mixture SMILES** and clears
 training and key fields. Draw or recall a structure, or paste SMILES.
 Separate molecules with dots. Energy data are a separate exercise.
 
+## Can one molecule close a ring?
+
+Select **Ring closure with inversion**, click **Load mixture**, set **Move
+depth** to 1 and click **Discover paths**. The negatively charged oxygen
+attacks the carbon bearing bromine. The C–Br electrons leave with bromide.
+In **Inspect path**, look for a five-membered ring and `[Br-]`. The carbon
+inverts in space; the `@` symbol alone depends on the order of the atoms.
+
+```python
+import organic_chemistry_toolkit as octk
+
+for source in ("[O-]CCC[C@H](Br)C", "OCCC[C@H](Br)C"):
+    print(octk.reaction_outcomes(source, "tethered anion displacement")["outcomes"])
+```
+
+The second input is a neutral alcohol. This step supplies no base, so it
+cannot assume an alkoxide. Compare **Ammonium before workup** with
+`NCCCCBr`: nitrogen can attack directly, leaving a positive charge.
+The model checks flexible saturated tethers for three-, five- and
+six-membered rings. A checked path does not establish a reaction rate
+or rule out elimination.
+
+## Follow an ester through three moves
+
+In **Reasoning**, select **Ester hydrolysis with labelled hydroxide**,
+click **Load mixture**, then **Discover paths**. With **Move depth** set
+to 3, inspect the path ending in acetate and ethanol.
+
+1. The oxygen in `[18OH-]` attacks the carbonyl carbon. The double bond
+   opens, leaving the original carbonyl oxygen negatively charged.
+2. That oxygen reforms the double bond and ethoxide leaves.
+3. Ethoxide takes a proton from the acid. The oxygen-18 label stays
+   in acetate. Sodium is a spectator. Add acid in a separate workup
+   if you want the neutral carboxylic acid.
+
+Load **Ester aminolysis** to compare attack by methylamine. To track
+nitrogen from ammonia instead, run:
+
+```python
+import organic_chemistry_toolkit as octk
+
+print(octk.reaction_outcomes("CCOC(=O)c1ccccc1",
+    "ester ammonolysis with explicit ammonia", "[15NH3]")["outcomes"])
+```
+
+Look for nitrogen-15 in benzamide and the leaving group in ethanol.
+The explicit-ammonia rule checks both products against a three-move path.
+The proton transfer is formal: solvent may help carry the proton.
+
+**Can an ester survive a coupling?** Try the following two-step search:
+
+```python
+import organic_chemistry_toolkit as octk
+
+route = octk.plan_retrosynthesis(
+    "O=Cc1ccc(-c2ccccc2)cc1", ["[13CH3]OC(=O)c1ccc(Br)cc1", "OB(O)c1ccccc1"],
+    max_steps=2, max_nodes=30, stock_only=True, carbon_stock=True,
+    final_reaction="DIBAL-H ester reduction", first_match=True, show=False)
+print(route["steps"][["reaction", "product"]])
+```
+
+The Suzuki coupling keeps the carbon-13 methyl group on the ester.
+Cold, limited DIBAL-H followed by workup gives the aldehyde. Its carbon
+comes from the ester carbonyl, not the labelled methyl group. The planner
+must make the whole ester from stock before it can use it.
+
+## Can I remove one ester and keep another?
+
+In **Plan routes**, enter `CCOCc1ccc(CO)cc1` as the target. Supply
+`CCOC(=O)c1ccc(COC(C)=O)cc1` and `CCI`. Allow three steps, set
+**Forward levels** to 1, turn on **Try protection**, **Only from stock**
+and **Trace all target carbon to stock**, and enter `LiAlH4 ester reduction`
+as **Last template**.
+
+```python
+import organic_chemistry_toolkit as octk
+
+route = octk.plan_retrosynthesis(
+    "CCOCc1ccc(CO)cc1", ["CCOC(=O)c1ccc(COC(C)=O)cc1", "CCI"],
+    max_steps=3, max_nodes=30, forward_depth=1, stock_only=True,
+    carbon_stock=True, first_match=True, final_reaction="LiAlH4 ester reduction",
+    show=False)
+print(route["steps"][["reaction", "product", "coproducts"]])
+```
+
+1. **Ethanolic acetate deprotection** releases an alcohol. Ethoxide
+   can attack either ester, but exchanging ethoxy for ethoxy leaves the
+   same structure. The solvent supplies the ethoxy group in ethyl acetate.
+   This argument cannot guarantee that the original ethoxy atoms stay
+   put. The planner rejects a labelled leaving group on the retained ester.
+2. **Williamson ether synthesis** uses iodoethane to install the new
+   ether. Its two carbons come from `CCI`.
+3. **LiAlH4 ester reduction** converts the remaining ester to a primary
+   alcohol after workup. The other ethyl group leaves as ethanol.
+
+For a methyl ester, compare **methanolic acetate deprotection**.
+Ordinary aqueous hydrolysis could consume both esters. The solvent-matched
+rules model net transformations, not a measured preference or yield.
+
+**What if an amine competes?** Try target `CCOCCNC` with `CNCCO` and
+`CCI`, leaving **Last template** blank. The planner masks the amine
+with Boc, makes the ether, then removes Boc and neutralizes. Turn off
+**Try protection** to see why direct O-alkylation is not assumed. Acid
+release also needs to be compatible with the product.
+
+**Does that apply to a phenol too?** In `Nc1ccc(O)cc1`, both nitrogen
+and oxygen can attack an alkyl halide. Try this three-step plan:
+
+```python
+import organic_chemistry_toolkit as octk
+
+plan = octk.plan_retrosynthesis(
+    "[13CH3]COc1ccc(N)cc1", ["Nc1ccc(O)cc1", "[13CH3]CI"],
+    max_steps=3, max_nodes=30, forward_depth=0, first_match=True,
+    stock_only=True, carbon_stock=True, show=False,
+)
+print(plan["steps"][["reaction", "product"]])
+```
+
+Follow the labelled carbon from iodoethane into the ether. Protecting
+nitrogen and removing the mask each cost a step. With only two steps,
+the planner cannot justify this route. A direct O-alkylation may still
+appear under **Single reaction**: a possible product alone does not
+establish which site reacts preferentially.
+
+**When should a ketone be revealed?** Try `CCCCC(C)N` with
+`C=CCCC1(C)OC[C@H](C)O1` and `N` in stock, allowing one forward level
+and three steps. Hydrogenate the alkene, hydrolyze the cyclic ketal,
+then use ammonia for reductive amination. Inspect `coproducts` on the
+second step: the diol retains its stereochemistry. The new amine center
+has no specified configuration. If two aldehydes or ketones are exposed,
+the planner requires more evidence before choosing one. This also matters
+when making an acetylide: an aldehyde on the same molecule can react
+before the intended partner is added.
+
+## Which chlorine leaves first?
+
+In `O=C(Cl)CCl` one chlorine is attached to the carbonyl carbon and
+the other to the neighboring `CH2`. In **Plan routes**, try the target
+`CCNC(=O)CNC` with that acid chloride, ethylamine (`CCN`) and methylamine
+(`CN`). Allow two steps and one forward level.
+
+```python
+import organic_chemistry_toolkit as octk
+
+plan = octk.plan_retrosynthesis(
+    "CCNC(=O)CNC", ["CCN", "CN", "O=C(Cl)CCl"],
+    max_steps=2, max_nodes=30, forward_depth=1, first_match=True,
+    stock_only=True, carbon_stock=True, show=False,
+)
+print(plan["steps"][["reaction", "inputs", "product"]])
+```
+
+1. **Acid chloride aminolysis:** ethylamine attacks the carbonyl.
+   The tetrahedral intermediate collapses and expels chloride. After
+   proton transfer, the amide `CCNC(=O)CCl` still has a `CH2Cl` group.
+2. **Amine alkylation:** methylamine attacks that `CH2` and displaces
+   the second chloride. Neutralization gives the target. Check for
+   further alkylation. The two amines are added in separate steps.
+
+**Why not hydrolyze first?** Try `CCNC(=O)c1ccc(O)cc1` from
+`CC(=O)Oc1ccc(C(=O)Cl)cc1` and `CCN`. Water would also attack the
+acid chloride. Make the amide first, then hydrolyze the phenol's acetate.
+The `coproducts` column shows acetic acid after workup. Check the time
+and temperature: prolonged hydrolysis can also attack the amide.
+
+Working backward, the planner can cut a methyl or primary carbon–nitrogen
+bond and look for the actual chloride, bromide or iodide in stock or in
+prepared intermediates. An alkyl halide can also react at sulfur. Compare
+`NCCS` and `NCCO`: the planner does not assume selective nitrogen
+alkylation of an unprotected aminothiol.
+
+**Keep a mask until the end.** Try `CCc1ccc(N)cc1` from
+`C=Cc1ccc(NC(=O)CC)cc1` with the same limits. The alkene is hydrogenated
+while the nitrogen is protected as an amide. Hydrolysis then releases
+the aniline and propanoic acid (`CCC(=O)O`). Inspect `coproducts` to
+see where the three temporary carbons went. A free aniline alone cannot
+tell you what acid was attached.
+
+## When should I leave a protecting group in place?
+
+In **Plan routes**, try `CC(=O)N1CCNCC1` from `CC(=O)Cl` and
+`CC(C)(C)OC(=O)N1CCNCC1`. The Boc group covers one nitrogen.
+Acylate the free nitrogen first, then remove Boc. Starting with both
+nitrogens exposed risks acylating the molecule twice.
+
+The same idea works for carbonyls. Try `CCC(O)(C)CCC(C)=O` from
+`CC(=O)CCC1(C)OCCO1` and `CCBr`. Use three steps and one forward
+level. The Grignard reagent adds to the exposed ketone. Hydrolyzing the
+cyclic ketal **after** addition restores the other ketone and releases
+ethylene glycol (`OCCO`). Check whether the tertiary alcohol could lose
+water under acidic conditions. Two equivalent ketones give one distinct
+monoaddition drawing, but that does not show that addition stops there.
+
+### Can the protecting group contribute carbon to the target?
+
+Yes. In **Reactions → Named template**, try `explicit Boc2O amine protection`
+with ethylamine `CCN` and the Boc₂O stock below. Then use the carbamate
+`CCNC(=O)OC(C)(C)C` with methyl iodide `CI` in `Boc carbamate N-alkylation`.
+
+```python
+import organic_chemistry_toolkit as octk
+
+stock = ["CCN", "CI", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C"]
+plan = octk.plan_retrosynthesis(
+    "CCN(C)C(=O)OC(C)(C)C", stock, max_steps=2, max_nodes=30,
+    forward_depth=1, first_match=True, carbon_stock=True, show=False)
+print(plan["steps"][["reaction", "product", "coproducts"]])
+```
+
+Five carbons from Boc₂O remain in the product. Its other five leave
+as tert-butanol and carbon dioxide. A strong base removes the remaining
+N–H proton before substitution. The model shows nitrogen attack with
+a methyl or unhindered primary alkyl halide. Oxygen attack and elimination
+can compete; the template does not predict a preferred product.
+
+For partial reductions to aldehydes with DIBAL-H, the planner does not
+assume extra hydride for free OH or primary and secondary amines.
+A protected amine also needs a compatibility check: a carbamate can
+itself react with a strong hydride.
+
+## Which atoms survive a reduction or ring closure?
+
+In **Plan routes**, use two steps, one forward level and carbon tracing.
+The `coproducts` column lists other molecules formed in the same step.
+These examples show net bond changes; they do not establish a preferred
+path or an elementary electron-by-electron mechanism.
+
+```python
+import organic_chemistry_toolkit as octk
+
+examples = [
+    ("CC(C)(C)OC(=O)NCCCCO", ["COC(=O)CCC#N", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C"]),
+    ("CCc1noc(C)n1", ["CCC#N", "NO", "CC(=O)Cl"]),
+    ("Cc1ccc(Oc2ccccn2)cc1", ["Fc1ccccn1", "Cc1ccc(O)cc1"]),
+]
+for goal, stock in examples:
+    plan = octk.plan_retrosynthesis(
+        goal, stock, max_steps=2, max_nodes=30, forward_depth=1,
+        carbon_stock=True, first_match=True, show=False)
+    print(plan["steps"][["reaction", "product", "coproducts"]])
+```
+
+1. **Two groups react together.** Excess LiAlH₄ reduces the ester to an
+   alcohol and the nitrile to an amine. Both carbons remain in `NCCCCO`.
+   The ester methyl group leaves as methanol after workup. Boc₂O then
+   protects nitrogen; check for competing reaction at oxygen. If you
+   want an aldehyde from an amino alcohol, consider acylating nitrogen
+   before oxidation to avoid making a free aminoaldehyde.
+2. **A five-membered ring.** `NO` is hydroxylamine in SMILES. Its nitrogen
+   adds to the nitrile carbon, giving the amidoxime `CCC(N)=NO` after
+   proton transfers. With acetyl chloride, oxygen acylation followed by
+   ring closure gives a 1,2,4-oxadiazole. The nitrile carbon is position
+   3 and the acetyl carbonyl carbon is position 5. `Cl` and `O` represent
+   HCl before base capture and water. Check competing nitrogen acylation.
+3. **An ether bridge.** A base converts the phenol into phenoxide. Its
+   oxygen replaces fluorine on the activated pyridine ring. Try the
+   corresponding chloride and bromide. Several activated sites can give
+   different products without an assigned preference.
+
+For a carbon-label exercise, choose **Reactions → Named template → Single
+reaction**, then `LiAlH4 alkyl carbamate reduction` on `CCO[13C](=O)NCCO`.
+The labelled carbon becomes the methyl group in `[13CH3]NCCO`; the other
+fragment is ethanol. This model covers methyl and ethyl carbamates,
+not Boc removal. In **Coupling**, compare `lactam N-alkylation` on
+`O=C1CCc2ccccc2N1` with `CI`. Here methyl iodide supplies the methyl
+carbon. Oxygen and enolate alkylation can compete.
+
+## How do I check a proposed intermediate?
+
+Try these in **Plan routes** with carbon tracing enabled. Read the product
+and the other fragments (`coproducts`) together. In the first route, look
+for `CCN=C=S` before hydrazine (`NN`) enters the reaction.
+
+```python
+import organic_chemistry_toolkit as octk
+
+for target, stock in [
+    ("CCNC(=S)NN", ["CCN", "NN", "S=C=S"]),
+    ("CN1CCOCC1=O", ["CN(CCO)C(=O)CCl"]),
+    ("OCCCCO", ["COC(=O)CCC(=O)OCC"]),
+]:
+    result = octk.plan_retrosynthesis(
+        target, stock, max_steps=2, max_nodes=30, forward_depth=1,
+        carbon_stock=True, first_match=True, show=False)
+    print(result["steps"][["reaction", "product", "coproducts"]])
+```
+
+- **Isothiocyanates.** The carbon between the two sulfurs of carbon
+  disulfide becomes the central carbon in `N=C=S`. Base and subsequent
+  activation of the intermediate are required. The `S` entry balances
+  atoms formally; it does not predict release of hydrogen sulfide.
+  Replace `S=C=S` with `S=C(Cl)Cl` to compare a different carbon donor.
+  Its two chlorides leave. Hydrazine then adds at the central carbon;
+  further reaction at the remaining nitrogen can compete.
+- **Ring closure.** Base removes the alcohol proton. Its oxygen attacks
+  the carbon carrying chlorine from the opposite side, closing a
+  six-membered ring. Try `C[C@H](Br)C(=O)N(C)CCO` under **Named template**
+  with `morpholinone closure from alpha-bromo amide`. The substitution
+  inverts the local arrangement. Compare neighbor order before reading
+  `@` or `@@`. Elimination and epimerization can compete.
+- **Two ester groups.** Both carbonyl carbons become ends of the diol.
+  The other products after workup are methanol and ethanol. With two
+  methyl esters there are two methanol molecules, not one.
+
+## Does a migrating vinyl group keep its geometry?
+
+Baeyer–Villiger oxidation inserts oxygen next to a carbonyl. If a vinyl
+group migrates, the new oxygen occupies the position previously held by
+the carbonyl carbon relative to the double bond. Compare these two inputs:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for ketone in ("CC(=O)/C=C/C", r"CC(=O)/C=C\C"):
+    report = octk.reaction_outcomes(ketone, "Baeyer-Villiger oxidation")
+    print(report["outcomes"])
+```
+
+Each input gives two candidate esters, depending on which group moves.
+Compare the positions across the double bond, since changing a neighbor
+can change priority. The toolkit leaves these migrations unranked.
+With a peracid, also consider epoxidation of the alkene.
+
 ## How much reagent is available?
 
 Open **Reactions**, select **Reagent**, click **Load example**, edit the
@@ -111,10 +435,10 @@ does not assign a preferred face here. Its copper transfer summarizes
 several possible metal steps. The lithium counterion is omitted.
 
 ```python
-from organic_chemistry_toolkit import generate_mechanism
+import organic_chemistry_toolkit as octk
 
 for reagent, partner in [("Gilman then H3O+", "C[Cu-]C"), ("aza-Michael", "CN")]:
-    r = generate_mechanism("C=C(C)C1CC=C(C)C(=O)C1", reagent, second=partner, show=False)
+    r = octk.generate_mechanism("C=C(C)C1CC=C(C)C(=O)C1", reagent, second=partner, show=False)
     print(r["candidates"].products.tolist())
     print(r["steps"][["action", "independent_electrons"]])
 ```
@@ -123,6 +447,36 @@ In **Reactions → Named template → Coupling**, try `aza-Michael addition` on 
 `CNC` (dimethylamine). In **Retro**, use `CN(C)C1CCCC(=O)C1` as target
 and `O=C1C=CCCC1;CNC` as stock. The reverse step breaks the beta C–N
 bond. Replacing dimethylamine with methylamine gives the wrong stock.
+
+### What if the carbonyl belongs to an ester?
+
+In **Reactions**, use ethyl acrylate `C=CC(=O)OCC` with `Me2NH`.
+Choose **Explain selected path**. Nitrogen bonds to the terminal carbon.
+Follow the negative charge onto oxygen, then watch a second amine relay
+a proton to the alpha carbon. The ester survives this pathway.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.generate_mechanism("C=CC(=O)OCC", "Me2NH", show=False)
+print(r["candidates"].products.tolist())
+print(r["steps"][["action", "independent_electrons"]])
+```
+
+The acrylate model requires an unsubstituted double bond, a saturated
+alkyl ester and a free secondary dialkylamine. Primary amines can add
+twice. Carbonyl attack and polymerization can compete; no preference
+is assigned. In **Plan routes**, try `CCNC(=O)CCN1CCCCC1` from
+`C=CC(=O)OCC`, `C1CCNCC1` and `CCN` with two steps and one forward
+level. Piperidine adds at beta first. Ethylamine then replaces the
+ethoxy group at the carbonyl. The route template shows the amide;
+ethanol is omitted from this net step.
+
+**Compare elimination.** In **Named template**, try `aldol dehydration`
+on `CC(=O)[C@H](C)C(O)CC` and its `[C@@H]` mirror at the alpha carbon.
+Losing that hydrogen and the neighboring OH forms a double bond. Both
+inputs give E and Z possibilities. The unspecified structure is a
+connectivity check, not a third geometry.
 
 ## Can I see a minor product?
 
@@ -832,8 +1186,8 @@ with possible roles. A handle is a clue, not a guarantee of compatibility.
 Compare addition to a carbonyl followed by oxidation with a nitrile route:
 
 ```python
-import organic_chemistry_toolkit as kit
-plan = kit.plan_retrosynthesis("CCC(=O)CC", ["CCC=O", "CC[Mg]Br"],
+import organic_chemistry_toolkit as octk
+plan = octk.plan_retrosynthesis("CCC(=O)CC", ["CCC=O", "CC[Mg]Br"],
     stock_only=True, max_steps=2, route_priority="convergent", show=False)
 print(plan["routes"][["longest_branch", "strategic_disconnections"]])
 ```

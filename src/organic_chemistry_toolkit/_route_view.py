@@ -139,6 +139,12 @@ def _details(step):
     groups = [" + ".join(group) for group in step["other_products"]]
     if review := step.get("competition"):
         fields.append(("Template replay", f"{review['status']} · {review['preference']}. {review['evidence']}"))
+        if review.get("condition_review", "not evaluated") != "not evaluated":
+            options = "; ".join(" + ".join(group) for group in review["condition_alternatives"])
+            fields.append(("Condition replay", review["condition_review"] +
+                           (". Competing sets: " + options if options else "")))
+        if review.get("site_competition"):
+            fields.append(("Structural alternatives to consider", " ".join(review["site_competition"])))
         if review["coproducts"]:
             fields.append(("Formed alongside the product", " + ".join(review["coproducts"])))
         groups = [f"{label}: {' + '.join(group)}" for label, group in
@@ -308,13 +314,14 @@ def _route_view(w, result, use_structure, *, exact_target=None, replan=None, ope
             if any("protection" in s["reaction"] for s in steps.values()):
                 review.append("Check that the protecting group survives intervening steps and that "
                               "removal leaves the other functional groups intact.")
+            cut_label = "Forward product" if route.get("target_variants") else "Target"
             summary.value = wrap(
                 f"<b>Route {selector.value}</b> · {escape(route['comparison'])} "
                 f"Longest branch: {route['longest_branch']} · Penalty: {route['penalty']} "
                 f"· Minor steps: {route['minor_steps']} · Cautions: {route['caution_count']}"
                 + (f"<br>Target carbons traced to stock: {route['stock_carbons']} · "
                    f"Protection/removal steps: {route['mask_steps']}" if "stock_carbons" in route else "")
-                + "".join(f"<br>Target C[{a}]–C[{b}] formed at step {n}: {escape(rx)}"
+                + "".join(f"<br>{cut_label} C[{a}]–C[{b}] formed at step {n}: {escape(rx)}"
                           for (a, b), n, rx in route.get("target_cuts", ()))
                 + "".join(f"<br>{escape(note)}" for note in review)
             )

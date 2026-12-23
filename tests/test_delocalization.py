@@ -19,6 +19,26 @@ def test_fused_ring_scope_and_charge():
         assert k.aromaticity(s, return_details=True)["classification"] == expected
 
 
+def test_ten_carbon_circuits_from_drawings():
+    combined = k.aromaticity("C1C=CC=C=CC=CC=C1.C12C=CC=CC=2C=CC=C1.C12C=CC=CC2C=CC=C1",
+                             return_details=True)
+    assert [part["classification"] for part in combined["components"]] == [
+        "nonaromatic", "aromatic", "nonaromatic"]
+    assert combined["aromatic_atoms"] == list(range(10, 20))
+    for smiles, label, clue in [
+        ("C1C=CC=C=CC=CC=C1", "nonaromatic", "C=C=C"),
+        ("C1=CC2=C(C=C1)C=CC=C2", "aromatic", "10 π"),
+        ("C1=CC2C(C=C1)C=CC=C2", "nonaromatic", "sp³"),
+    ]:
+        mol = Chem.MolFromSmiles(smiles)
+        for structure in (mol, Chem.RenumberAtoms(mol, list(reversed(range(10))))):
+            result = k.aromaticity(structure, return_details=True)
+            assert result["classification"] == label and clue in result["reason"]
+    # A saturated ring fused to benzene does not break the benzene circuit.
+    mixed = k.aromaticity("c1ccc2c(c1)CC=CC2", return_details=True)
+    assert len(mixed["aromatic_atoms"]) == 6 and mixed["classification"] != "nonaromatic"
+
+
 def test_enolate_equivalence_needs_symmetry():
     for s in ["CC(=O)C=C([O-])C", "CC([O-])=CC(C)=O"]:
         table = k.predict_c_nmr(s)

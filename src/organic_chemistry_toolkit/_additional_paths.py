@@ -41,9 +41,9 @@ def _register(add, partners):
         add(f"{key}|{acid}, heat|{name}/heat|{name}, heat|{acid}/Δ",
             "alcohol dehydration", "Protonate OH to make water a leaving group. "
             "Loss of a beta hydrogen forms the alkene.",
-            "Heated dehydrating conditions. Simple saturated monoalcohols, acyclic or "
-            "one unbridged 5–7 membered ring. Direct elimination only; rearrangement, "
-            "ether formation and alkene equilibration can compete. No E/Z preference.",
+            "Heated dehydrating conditions. Simple saturated monoalcohols, selected cyclobutylcarbinols "
+            "and homoallylic cycloalkenols. Ether formation, other rearrangements and "
+            "alkene equilibration can compete. No E/Z preference.",
             "OC1CCCCC1", "alcohol dehydration")
 
 
@@ -82,8 +82,20 @@ def _tethered_acetal(m):
         return None
     edited.AddBond(center, edited.AddAtom(Chem.Atom(8)), Chem.BondType.DOUBLE)
     Chem.SanitizeMol(edited)
+    _opened_geometry(m, edited)
+    row = _row(_smiles(edited), "acetal hydrolysis", "tethered acetal hydrolysis",
+               "Water restores the carbonyl and releases both tethered alcohols.",
+               "The acetal center becomes planar. Small-ring alkene geometry assumes no isomerization.",
+               {"broken_bonds": [(center, left), (center, right)], "carbonyl_at": center,
+                "net_inputs": "O.[OH3+]", "coproducts": ("[OH3+]",)})
+    row["sites"] = {1: (0, center), 2: (0, left), 3: (0, right)}
+    return row
+
+
+def _opened_geometry(m, edited):
     # The ring paths of a small endocyclic alkene were cis before opening.
     # Transfer those paths, not a guess about the product's CIP priorities.
+    rings = m.GetRingInfo().AtomRings()
     for bond in m.GetBonds():
         if not bond.IsInRing() or bond.GetBondType() != Chem.BondType.DOUBLE:
             continue
@@ -95,18 +107,16 @@ def _tethered_acetal(m):
         refs = [next(n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors()
                      if n.GetIdx() in ring and n.GetIdx() != b) for a, b in ((i, j), (j, i))]
         target = edited.GetBondBetweenAtoms(i, j)
+        if target.IsInRing():
+            continue
         target.SetStereoAtoms(*refs)
         target.SetStereo(Chem.BondStereo.STEREOCIS)
     Chem.SetDoubleBondNeighborDirections(edited)
-    row = _row(_smiles(edited), "acetal hydrolysis", "tethered acetal hydrolysis",
-               "Water restores the carbonyl and releases both tethered alcohols.",
-               "The acetal center becomes planar. Small-ring alkene geometry assumes no isomerization.",
-               {"broken_bonds": [(center, left), (center, right)], "carbonyl_at": center})
-    row["sites"] = {1: (0, center), 2: (0, left), 3: (0, right)}
-    return row
 
 
-def _eliminate(m, carbon, oxygen, notes):
+def _eliminate(m, carbon, oxygen, notes, enumerate_faces):
+    from ._alcohol_shift import _modes, _orient
+
     alpha = m.GetAtomWithIdx(carbon)
     rings = m.GetRingInfo().AtomRings()
     if (len(rings) > 1 or any(not 5 <= len(r) <= 7 for r in rings)
@@ -121,14 +131,26 @@ def _eliminate(m, carbon, oxygen, notes):
         edited = Chem.RWMol(m)
         _planar(edited, carbon, beta)
         edited.GetBondBetweenAtoms(carbon, beta).SetBondType(Chem.BondType.DOUBLE)
-        edited.RemoveAtom(oxygen)
-        smiles = _smiles(edited)
-        rows[smiles] = _row(
-            smiles, "concerted dehydration" if primary else "E1", "alcohol dehydration",
-            f"Direct loss of water at C[{carbon}] and a proton at C[{beta}]. "
-            + ("Avoid a free primary carbocation." if primary else "No carbocation shifts modeled."),
-            "The new double bond is shown without assigning E/Z.",
-            {"broken_bonds": [(carbon, oxygen)], "bond_order_changes": [(carbon, beta, 1, 2)]})
+        # Keep indices aligned with the starting graph through orientation.
+        edited.RemoveBond(carbon, oxygen)
+        Chem.SanitizeMol(edited)
+        modes = _modes(edited, carbon, beta) if enumerate_faces and not rings else ("unspecified",)
+        for mode in modes:
+            product = Chem.RWMol(edited)
+            if mode != "unspecified":
+                _orient(product, m, carbon, beta, mode)
+            product.RemoveAtom(oxygen)
+            smiles = _smiles(product)
+            rows[smiles] = _row(
+                smiles, "concerted dehydration" if primary else "E1", "alcohol dehydration",
+                f"Direct loss of water at C[{carbon}] and a proton at C[{beta}]. "
+                + ("Avoid a free primary carbocation." if primary else "No carbocation shifts modeled."),
+                "Both geometries are possible; neither is ranked." if len(modes) == 2 else
+                "The new double bond is shown without assigning E/Z.",
+                {"broken_bonds": [(carbon, oxygen)], "bond_order_changes": [(carbon, beta, 1, 2)],
+                 "formed_bonds": [], "dehydration_sites": (carbon, oxygen, carbon, beta, None),
+                 "orientation": mode, "net_inputs": "[OH3+]", "coproducts": ("O", "[OH3+]")})
+            rows[smiles]["sites"] = {1: (0, carbon), 2: (0, oxygen), 3: (0, carbon), 4: (0, beta)}
     if not rows:
         notes.append("No beta hydrogen is available for direct dehydration.")
     return list(rows.values())
@@ -154,7 +176,7 @@ def _chloride(m, carbon, oxygen, acid, pyridine):
                  stereo, {"broken_bonds": [(carbon, oxygen)], "formed_bonds": [(carbon, "Cl")]})]
 
 
-def _special(key, m, medium, temperature, notes, partner):
+def _special(key, m, medium, temperature, notes, partner, *, enumerate_faces=False):
     if key not in _OXIDANTS and key not in _ACIDS and key not in {
             "SOCl2", "SOCl2/pyridine", "SOCl2/heat"}:
         return None
@@ -199,7 +221,11 @@ def _special(key, m, medium, temperature, notes, partner):
         return []
     carbon, oxygen = site
     if key in _ACIDS:
-        return _eliminate(m, carbon, oxygen, notes)
+        from . import _dehydration_sites
+        if _dehydration_sites._site(m):
+            return _dehydration_sites._predict(m, medium, temperature, notes, heated=key)
+        notes.append("Hydronium represents the acid shuttle. Direct elimination only; no shift inferred.")
+        return _eliminate(m, carbon, oxygen, notes, enumerate_faces)
     center = m.GetAtomWithIdx(carbon)
     if center.GetTotalNumHs() not in {1, 2}:
         return []

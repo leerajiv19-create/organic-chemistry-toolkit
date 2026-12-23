@@ -29,6 +29,11 @@ def _skeleton(smiles):
     )
 
 
+def _carbon_graphs(structures):
+    """Nonempty carbon skeletons, for queue ordering and disconnection hints only."""
+    return {_skeleton(s)[0] for s in structures} - {""}
+
+
 def _compare(target, stock):
     columns = ["role", "structure", "carbon_graph", "carbons", "branch_points", "cycles", "pieces"]
     rows = [("target", target, *_skeleton(target))]
@@ -38,7 +43,7 @@ def _compare(target, stock):
 
 def _cuts(options, stock):
     """Show the root alternatives, including the stock evidence for each priority."""
-    graphs = {_skeleton(s)[0] for s in stock} - {""}
+    graphs = _carbon_graphs(stock)
     rows = []
     for block in options:
         if len(block) != 1:
@@ -106,4 +111,7 @@ def _trace_route(chain):
                     atoms[i] = ("starting material", substrate, index)
         # Never transfer indices between differently ordered isomeric SMILES.
         sources[step["product"]] = atoms if step["forward_product"] == step["product"] else {}
-        yield dict(step, route_origins=sources[step["product"]])
+        # A permitted final variant has its own forward atom order. Report
+        # its origins without making them available under the requested key.
+        origins = atoms if step["check"] == "target_variant" else sources[step["product"]]
+        yield dict(step, route_origins=origins)
