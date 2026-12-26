@@ -1,4 +1,4 @@
-"""Direct alcoholysis of acyclic and simple ring-fused epoxides."""
+"""Direct opening of alkyl epoxides and alcoholysis of simple fused rings."""
 
 from rdkit import Chem
 
@@ -6,6 +6,104 @@ from ._carbon_substitution import _compatible, _invert
 from ._carbonyl_flow import _Replay
 from ._exam_stereo import _parity
 from ._exam_workups import _row
+
+
+def _terminal(m, key, medium, notes):
+    """Return None outside simple terminal rings so existing chemistry can run."""
+    ring = m.GetSubstructMatch(Chem.MolFromSmarts("[CH2]1[CX4][OX2]1"))
+    if (not ring or m.GetRingInfo().NumRings() != 1 or m.GetStereoGroups()
+            or len(Chem.GetMolFrags(m)) != 1
+            or any(a.GetFormalCharge() or a.GetNumRadicalElectrons()
+                   or (a.GetAtomicNum() != 6 and a.GetIdx() != ring[2]) for a in m.GetAtoms())
+            or any(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds())):
+        return None
+    terminal, other, oxygen = ring
+    aqueous = medium in {"water", "aqueous", "h2o"}
+    if key == "NaOEt":
+        if medium not in {"", "ethanol", "etoh", "ch3ch2oh", "c2h5oh", "thf", "ether"}:
+            notes[:] = ["Use ethoxide in ethanol or dry ether; water or another alcohol can change the donor."]
+            return []
+        donors = ["OCC"]
+        reason = "Ethoxide attacks the accessible terminal CH2 from behind before aqueous workup."
+    else:
+        if medium and not aqueous and (key == "H2O/H+" or medium not in {"dcm", "ch2cl2", "ether"}):
+            notes[:] = ["Use aqueous acid or specify HX without a competing alcohol solvent."]
+            return []
+        donors = ["O"] if key == "H2O/H+" else [key[1:]]
+        if aqueous and key != "H2O/H+":
+            donors.append("O")
+        reason = ("Protonation activates the ring. Compare backside attack at either carbon; "
+                  "steric access and developing positive charge can favor different sites.")
+    notes[:] = [reason, "Direct opening only. No site ratio or rearrangement is inferred."]
+    if len(donors) > 1:
+        notes.append("Water and halide compete. Hydronium represents aqueous acid; spectator ions are omitted.")
+    rows = {}
+    for donor in donors:
+        for attack, retained in ((terminal, other), (other, terminal)):
+            if donor == "OCC" and attack != terminal:
+                continue
+            graph = Chem.RWMol(m)
+            graph.RemoveBond(attack, oxygen)
+            graph.GetAtomWithIdx(oxygen).SetNumExplicitHs(1)
+            graph.InsertMol(Chem.MolFromSmiles(donor))
+            graph.AddBond(attack, m.GetNumAtoms(), Chem.BondType.SINGLE)
+            _invert(m, graph, attack, oxygen)
+            Chem.SanitizeMol(graph)
+            Chem.AssignStereochemistry(graph, cleanIt=True, force=True)
+            product = Chem.MolToSmiles(graph)
+            site = attack, retained, oxygen
+            changes = dict(terminal_opening=site, incoming=donor, net_inputs=donor, coproducts=())
+            if donor == "OCC":
+                changes.update(net_inputs="[O-]CC.O", coproducts=("[OH-]",))
+            elif donor != "O" and aqueous:
+                changes.update(net_inputs=f"[OH3+].[{donor}-]", coproducts=("O",))
+            kind = "epoxide opening" if donor == "OCC" else "acidic epoxide opening"
+            name = {"O": "epoxide hydrolysis", "OCC": "terminal epoxide ethoxide opening",
+                    "Cl": "epoxide chloride opening", "Br": "epoxide bromide opening"}[donor]
+            row = _row(product, kind, name, reason, "Invert the attacked site; retain the other C–O bond.",
+                       changes)
+            row["sites"] = {n: (0, i) for n, i in enumerate(site, 1)}
+            if product in rows:
+                notes.append("Both sites give the same drawn product. One representative path is shown.")
+            rows.setdefault(product, row)
+    return list(rows.values())
+
+
+def _terminal_path(m, key, row):
+    attack, retained, oxygen = site = row.changes["terminal_opening"]
+    donor = row.changes["incoming"]
+    if (site not in m.GetSubstructMatches(Chem.MolFromSmarts("C1CO1"), uniquify=False)
+            or row.sites != {n: (0, i) for n, i in enumerate(site, 1)}
+            or min(m.GetAtomWithIdx(i).GetDegree() for i in site[:2]) != 2
+            or donor not in {"HCl": ("Cl", "O"), "HBr": ("Br", "O"),
+                             "H2O/H+": ("O",), "NaOEt": ("OCC",)}[key]):
+        raise ValueError("Inconsistent terminal epoxide site or donor.")
+    first = m.GetNumAtoms()
+    if donor == "OCC":
+        if m.GetAtomWithIdx(attack).GetTotalNumHs() != 2:
+            raise ValueError("Ethoxide requires terminal attack.")
+        reagents, incoming, shuttle, extras = "[O-]CC.O", first, first + 3, ["[OH-]"]
+    elif donor == "O":
+        reagents, incoming, shuttle, extras = "O.[OH3+]", first, first + 1, ["[OH3+]"]
+    elif row.changes["net_inputs"].startswith("[OH3+]"):
+        reagents, incoming, shuttle, extras = f"[OH3+].[{donor}-]", first + 1, first, ["O"]
+    else:
+        reagents, incoming, shuttle, extras = donor, first, first, []
+    path = _Replay(Chem.CombineMols(m, Chem.MolFromSmiles(reagents)), [shuttle, incoming]
+                   if donor == "O" else [shuttle])
+    if donor != "OCC":
+        path.proton("Protonate the epoxide oxygen", shuttle, oxygen)
+    label = {"O": "Water", "OCC": "Ethoxide", "Br": "Bromide", "Cl": "Chloride"}[donor]
+    path.step(f"{label} attacks C[{attack}] from behind as the C–O bond breaks",
+              (incoming, (incoming, attack), .35), ((attack, oxygen), oxygen, -.35))
+    _invert(m, path.state, attack, oxygen)
+    if donor == "O":
+        path.proton("Water deprotonates the oxonium ion and regenerates hydronium", incoming, shuttle)
+    elif donor == "OCC":
+        path.proton("Water protonates the alkoxide at workup", shuttle, oxygen)
+    if not path.matches(row.products[0], extras):
+        raise ValueError("Opening did not reproduce the proposed product and workup species.")
+    return path.steps
 
 
 def _fused(m, site):

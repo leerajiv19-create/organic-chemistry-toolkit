@@ -387,7 +387,8 @@ def _reaction_view(w, shared, use_structure, send_to):
                                   if report.get("major_answer") else paths)
             from ._role_flow import _available
             mechanism.disabled = ((report["reagent"] not in _donors and not _available(report))
-                                  or "acidic epoxide opening" in candidates.mechanism.values
+                                  or any("acid_epoxide" in changes and not changes.get("fused_epoxide")
+                                         for changes in candidates.changes)
                                   or (report["reagent"] == "RLi"
                                       and "epoxide opening then ether closure" not in candidates.template.values))
             selected_steps.disabled = mechanism.disabled

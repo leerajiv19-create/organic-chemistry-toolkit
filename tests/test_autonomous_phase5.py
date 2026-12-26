@@ -36,9 +36,14 @@ def test_second_level_meets_two_independent_preparations():
 
 def test_reused_intermediate_is_counted_once_and_split():
     r = search("CCOC(C)=O", ["CCBr"], 3, carbon_stock=True)
-    assert r["routes"].iloc[0].shared_intermediates == ("CCO",)
-    assert r["steps"].iloc[0].uses == 2
-    assert r["routes"].iloc[0].longest_branch == 3
+    # Direct carboxylate substitution consumes fresh bromide; only the
+    # esterification route splits the prepared ethanol between branches.
+    shared, = [row for row in r["routes"].itertuples() if row.shared_intermediates == ("CCO",)]
+    steps = r["steps"].query("route == @shared.route")
+    assert steps.reaction.tolist() == [
+        "halide to alcohol", "Jones primary alcohol oxidation", "esterification"]
+    assert steps.iloc[0].uses == 2
+    assert shared.longest_branch == 3
 
 
 def test_explicit_benzoyl_donor_required_for_all_carbon_stock():
@@ -90,6 +95,14 @@ def test_fused_precursor_has_eleven_stock_carbons_but_is_not_an_ordinary_dienoph
 ])
 def test_ring_size_and_discarded_ester_groups(electrophile, acid):
     start = ["CCOC(=O)CC(=O)OCC", electrophile]
-    r = search(acid, start, 5, carbon_stock=True, max_nodes=90)
+    net = "diethyl malonate hydrolysis and decarboxylation"
+    short = search(acid, start, 3, carbon_stock=True, max_nodes=90)
+    final = short["steps"].query("route == 1").iloc[-1]
+    assert final.reaction == net and sorted(final.coproducts) == ["CCO", "CCO", "O=C=O"]
+    assert sorted(i for _, source, i in final.route_origins.values() if source == start[0]) in (
+        [3, 5], [5, 6])
+    assert not search(acid, start, 2, carbon_stock=True)["found"]
+    # Isolate the stepwise route to check each separate ester cleavage.
+    r = search(acid, start, 5, carbon_stock=True, max_nodes=90, exclude=[net])
     assert r["steps"].query("route == 1").reaction.tolist().count("ester hydrolysis") == 2
-    assert not search(acid, start, 4, carbon_stock=True)["found"]
+    assert not search(acid, start, 4, carbon_stock=True, exclude=[net])["found"]

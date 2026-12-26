@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {Editor} from "ketcher-react";
 import {StandaloneStructServiceProvider} from "ketcher-standalone";
 import "ketcher-react/dist/index.css";
+import {enableTouch} from "./touch";
 
 const byId = id => document.getElementById(id);
 const field = byId("structure");
@@ -40,6 +41,8 @@ async function init(editor) {
   else send({type:"octk-ready"});
 }
 
+// Ketcher can initialize more than once. Register gesture handlers once per frame.
+enableTouch(byId("editor"));
 createRoot(byId("editor")).render(
   <Editor staticResourcesUrl="./" disableMacromoleculesEditor
     structServiceProvider={new StandaloneStructServiceProvider()}

@@ -1,16 +1,45 @@
 """Protecting groups, heterocycle formation and donor-aware couplings."""
 
 from . import _acyl_partners, _alcohol_donors, _azine_routes, _ester_release, _explicit_transfers
+from . import _couplings445, _hydrolysis445
+from . import _carboxylate449, _nhs_activation
+from . import _anhydride_opening, _iodide_exchange
+from . import _acyl_transfer452, _paired_redox, _phenol_arylation
+from . import _aryl_thiol453, _aromatic_n453
+from . import _thiolate454, _heteroaryl454
+from . import _ordered_transfer455
+from . import _sulfinimine456
+from . import _mannich456
+from . import _phosphoramidate457
+from . import _aminomethyl458
+from . import _anhydride459
+from . import _donor_roles461
+from . import _transfer466
+from . import _ring466
+from . import _nitrile467
+from . import _closures467
+from . import _heterocycles468, _partners468, _condensations468
+from . import _nitrogen469, _snar469, _aromatic469
+from . import _assembly470
 from . import _acyl_discovery, _annulations, _azole_substitution, _diol_masks, _paired_condensation, _site_closures
-from . import _amidoxime, _pyrrole_benzylation, _reduction_extent, _thiocarbonyl
+from . import _amidoxime, _amidoxime_anhydrides, _imide_transfer, _primary_transfer
+from . import _pyrrole_benzylation, _reduction_extent, _thiocarbonyl
+from . import _cyclic_ethers, _fused_lactam, _pyridone_transfer, _stock_condensations, _triazole_transfer
+from . import _dichloride_annulation, _fischer_indole, _nitrogen_donors, _pyrrole_acylation, _urea_arylation
+from . import _aldoxime_ethers, _epoxide_transfer, _fluoroacyl, _formyl_transfer
+from . import _allyl_phenols, _aminouracil, _benzylic_ketone, _gould_jacobs
+from . import _nitrogen_assembly, _oxalate_routes, _quinazoline, _sulfur_donors
+from . import _partner_capture, _stock_extensions
 
 _THIAZOLE = "Hantzsch 2-aminothiazole formation"
 _THIOAMIDE = "Hantzsch thiazole formation with a thioamide"
 _HANTZSCH = (_THIAZOLE, _THIOAMIDE)
 _KETONE_ACYL = "methyl ketone enolate acylation with an ester"
 _DIKETONE_RING = "pyrazole formation from a 1,3-diketone"
+_C4_RING = "C4-substituted pyrazole formation from a 1,3-diketone"
+_ALKYNE_RELEASE = "terminal alkyne retro-Favorskii deprotection"
 _DINITRILE_RING = "aminopyrazole formation from an alkoxymethylenemalononitrile"
-_PYRAZOLE_CLOSURES = (_DIKETONE_RING, _DINITRILE_RING)
+_PYRAZOLE_CLOSURES = (_DIKETONE_RING, _DINITRILE_RING, _C4_RING)
 _BIS_HALIDE = "isoindoline formation by double benzylic substitution"
 _PHTHALIC = "phthalic anhydride cyclodehydration"
 _FORMAMIDE_IMIDE = "phthalimide formation with formamide"
@@ -20,6 +49,9 @@ _PYRIMIDINE = "hydroxypyrimidine formation with an amidine"
 _C5_IODINATION = "4-hydroxypyrimidine C5 iodination with iodine"
 _THIO_KETONE = "thiophene annulation of an arylthio ketone"
 _NBS_RING = "thiophene ring bromination with NBS"
+_CHLOROSULFONATION = "thiophene chlorosulfonation with chlorosulfonic acid"
+_PROPIOLATE = "zinc-mediated methyl propiolate addition to an aldehyde"
+_BENZOXAZOLE = "benzoxazole formation from a carboxylic acid and ortho-aminophenol"
 _RING_DONORS = (_PYRIMIDINE, _C5_IODINATION, _THIO_KETONE, _NBS_RING)
 _LACTAM = "lactam N-alkylation"
 _CN_ACTIVATION = "HCN deprotonation"
@@ -43,11 +75,45 @@ _CN_ARYL = "aryl halide cyanation with cyanide ion"
 _CN_SULFONATE = "alkyl sulfonate cyanation with cyanide ion"
 _CN_COUPLINGS = (_CN_ALKYL, _CN_ARYL, _CN_SULFONATE, _explicit_transfers._FLUORIDE_CN)
 _DISCOVERY_STEPS = (*_alcohol_donors._STEPS, *_explicit_transfers._STEPS, *_azine_routes._STEPS,
+                    *_couplings445._STEPS, *_hydrolysis445._STEPS,
+                    *_carboxylate449._STEPS, *_nhs_activation._STEPS,
+                    *_anhydride_opening._STEPS, *_iodide_exchange._STEPS,
+                    *_acyl_transfer452._STEPS,
+                    *_paired_redox._STEPS,
+                    *_phenol_arylation._STEPS,
+                    *_aryl_thiol453._STEPS,
+                    *_aromatic_n453._STEPS,
+                    *_thiolate454._STEPS,
+                    *_heteroaryl454._STEPS,
+                    *_ordered_transfer455._STEPS,
+                    *_sulfinimine456._STEPS,
+                    *_mannich456._STEPS,
+                    *_phosphoramidate457._STEPS,
+                    *_aminomethyl458._STEPS,
+                    *_anhydride459._STEPS,
+                    *_donor_roles461._STEPS,
+                    *_transfer466._STEPS,
+                    *_ring466._STEPS,
+                    *_nitrile467._STEPS,
+                    *_closures467._STEPS,
+                    *_heterocycles468._STEPS, *_partners468._STEPS, *_condensations468._STEPS,
+                    *_nitrogen469._STEPS, *_snar469._STEPS, *_aromatic469._STEPS,
+                    *_assembly470._STEPS,
                     *_acyl_partners._STEPS, *_annulations._STEPS, *_diol_masks._STEPS,
                     *_site_closures._STEPS, *_paired_condensation._STEPS,
-                    *_amidoxime._STEPS, *_reduction_extent._STEPS, *_thiocarbonyl._STEPS,
+                    *_amidoxime._STEPS, *_amidoxime._ESTERS, *_amidoxime_anhydrides._STEPS,
+                    *_reduction_extent._STEPS, *_thiocarbonyl._STEPS,
                     *_azole_substitution._STEPS, _acyl_discovery._AMMONOLYSIS, *_ester_release._MEDIA,
-                    *_pyrrole_benzylation._STEPS)
+                    *_pyrrole_benzylation._STEPS, *_primary_transfer._STEPS, *_imide_transfer._STEPS,
+                    *_stock_condensations._STEPS, *_pyridone_transfer._STEPS, *_cyclic_ethers._STEPS,
+                    *_fused_lactam._STEPS, *_triazole_transfer._STEPS, *_nitrogen_donors._STEPS,
+                    *_pyrrole_acylation._STEPS, *_fischer_indole._STEPS, *_urea_arylation._STEPS,
+                    *_dichloride_annulation._STEPS, *_formyl_transfer._STEPS, *_epoxide_transfer._STEPS,
+                    *_aldoxime_ethers._STEPS, *_fluoroacyl._STEPS, *_sulfur_donors._STEPS,
+                    *_nitrogen_assembly._STEPS, *_oxalate_routes._STEPS, _benzylic_ketone._OXIDATION,
+                    *_quinazoline._STEPS, *_aminouracil._STEPS, _CHLOROSULFONATION, *_allyl_phenols._STEPS,
+                    *_gould_jacobs._STEPS, _PROPIOLATE, _BENZOXAZOLE, *_stock_extensions._STEPS,
+                    *_partner_capture._STEPS)
 _O_SULFONYL = "alcohol activation with sulfonyl chloride"
 _SULFAMOYL = "O-sulfamoylation with sulfamoyl chloride"
 _SULFAMATE_TRANSFER = "alcohol sulfamoylation with an activated aryl sulfamate"
@@ -121,7 +187,7 @@ _MITS_O = "Mitsunobu substitution with N-hydroxyphthalimide"
 _IMIDE_CLEAVAGE = "phthalimide hydrazinolysis"
 _IMIDE_STEPS = (_MITS_N, _MITS_O, _IMIDE_CLEAVAGE)
 _PHTHAL_RING = "1[C:3](=[O:4])[c:5]2[cH:6][cH:7][cH:8][cH:9][c:10]2[C:11]1=[O:12]"
-_PHTHAL_LINK = "[CX4,$([O;D2;+0]-[CX4]):1]"
+_PHTHAL_LINK = "[CX4,c,$([O;D2;+0]-[CX4]):1]"
 _PHTHAL = _PHTHAL_LINK + "-[N;D3;+0:2]" + _PHTHAL_RING
 _PHTHAL_PRODUCTS = "[*:1][NH2:2].[C:3]1(=[O:4])[c:5]2[cH:6][cH:7][cH:8][cH:9][c:10]2[C:11](=[O:12])NN1"
 _THIENOIC = "thiophene-2-carboxylic acid protodecarboxylation"
@@ -170,8 +236,94 @@ def _advanced_families():
     yield from _paired_condensation._families()
     yield from _azole_substitution._families()
     yield from _pyrrole_benzylation._families()
+    yield from _primary_transfer._families()
+    yield from _imide_transfer._families()
+    yield from _stock_condensations._families()
+    yield from _pyridone_transfer._families()
+    yield from _cyclic_ethers._families()
+    yield from _fused_lactam._families()
+    yield from _triazole_transfer._families()
+    yield from _nitrogen_donors._families()
+    yield from _pyrrole_acylation._families()
+    yield from _fischer_indole._families()
+    yield from _urea_arylation._families()
+    yield from _dichloride_annulation._families()
+    yield from _formyl_transfer._families()
+    yield from _epoxide_transfer._families()
+    yield from _aldoxime_ethers._families()
+    yield from _fluoroacyl._families()
+    yield from _sulfur_donors._families()
+    yield from _nitrogen_assembly._families()
+    yield from _oxalate_routes._families()
+    yield from _benzylic_ketone._families()
+    yield from _quinazoline._families()
+    yield from _aminouracil._families()
+    yield from _allyl_phenols._families()
+    yield from _gould_jacobs._families()
+    yield from _stock_extensions._families()
+    yield from _partner_capture._families()
+    # Anchor both junctions on the same benzene. The phenolic oxygen
+    # survives; neither acid oxygen is part of the fused heterocycle.
+    yield (
+        _BENZOXAZOLE,
+        "[C;D3;+0;$(C-[#6]):1](=[O;D1;+0:2])-[OH;D1;+0:3]."
+        "[NH2;D1;+0:4]-[c;R1;$(c1ccccc1):5]:[c;R1:6]-[OH;D1;+0:7]"
+        ">>[c:1]1:[n:4]:[c:5]:[c:6]:[o:7]:1.[OH2:2].[OH2:3]",
+        "[c;D3;$(c-[#6]):1]1:[n;D2;+0:4]:[c;R2;$(c1ccccc1):5]:[c;R2:6]:[o;D2;+0:7]:1"
+        ">>[C:1](=O)O.[NH2:4]-[c:5]:[c:6]-[OH:7]",
+        "One-pot Deoxo-Fluor activation of the free acid and cyclization with "
+        "ortho-aminophenol. Check O-acylation and incomplete closure. Two waters "
+        "represent formal atom balance, not isolated reagent byproducts.",
+        ("CC(=O)O", "Nc1ccccc1O"), ("Cc1nc2ccccc2o1", "O", "O"),
+    )
+    # The aldehyde becomes center 1. Retain the methyl ester explicitly
+    # in both directions; the zinc reagent supplies no product carbon.
+    tail = "#[C;D2;+0:4]-[C;D3;+0:5](=[O;D1;+0:6])-[O;D2;+0:7]-[CH3;D1;+0:8]"
+    yield (
+        _PROPIOLATE,
+        "[CH;D1;+0:3]" + tail + ".[CH;D2;+0;$(C-[#6]):1]=[O;D1;+0:2]"
+        ">>[CH:1](-[OH:2])-[C;H0:3]#[C:4]-[C:5](=[O:6])-[O:7]-[CH3:8]",
+        "[CH;D3;+0;$(C(-[#6])-[#6]):1](-[OH;D1;+0:2])-!@[C;D2;+0:3]" + tail +
+        ">>[CH:3]#[C:4]-[C:5](=[O:6])-[O:7]-[CH3:8].[CH:1]=[OH0:2]",
+        "Premix methyl propiolate with Me2Zn and ProPhenol before adding the aldehyde. "
+        "Protonate the alkoxide on workup. Model 1,2-addition; check methyl transfer, "
+        "aldol reactions and conjugate addition to enals. "
+        "Ligand configuration unspecified; enumerate faces without assigning a preference.",
+        ("C#CC(=O)OC", "O=Cc1ccccc1"), ("COC(=O)C#CC(O)c1ccccc1",),
+    )
     yield from _acyl_discovery._families()
     yield from _azine_routes._families()
+    yield from _couplings445._families()
+    yield from _hydrolysis445._families()
+    yield from _carboxylate449._families()
+    yield from _nhs_activation._families()
+    yield from _anhydride_opening._families()
+    yield from _iodide_exchange._families()
+    yield from _acyl_transfer452._families()
+    yield from _paired_redox._families()
+    yield from _phenol_arylation._families()
+    yield from _aryl_thiol453._families()
+    yield from _aromatic_n453._families()
+    yield from _thiolate454._families()
+    yield from _heteroaryl454._families()
+    yield from _ordered_transfer455._families()
+    yield from _sulfinimine456._families()
+    yield from _mannich456._families()
+    yield from _phosphoramidate457._families()
+    yield from _aminomethyl458._families()
+    yield from _anhydride459._families()
+    yield from _donor_roles461._families()
+    yield from _transfer466._families()
+    yield from _ring466._families()
+    yield from _nitrile467._families()
+    yield from _closures467._families()
+    yield from _heterocycles468._families()
+    yield from _partners468._families()
+    yield from _condensations468._families()
+    yield from _nitrogen469._families()
+    yield from _snar469._families()
+    yield from _aromatic469._families()
+    yield from _assembly470._families()
     yield from _acyl_partners._families()
     yield from _annulations._families()
     yield from _diol_masks._families()
@@ -179,6 +331,8 @@ def _advanced_families():
     yield from _ester_release._families()
     yield from _explicit_transfers._families()
     yield from _amidoxime._families()
+    yield from _amidoxime._ester_families()
+    yield from _amidoxime_anhydrides._families()
     yield from _thiocarbonyl._families()
     yield from _reduction_extent._families()
     from ._ring_extensions import _families
@@ -251,6 +405,28 @@ def _advanced_families():
         "Hydrazine, condensation and cyclization, then dehydration. Two waters shown. "
         "Different N-H positions may describe tautomers rather than isolable regioisomers.",
         ("CC(=O)CC(C)=O", "NN"), ("Cc1cc(C)[nH]n1", "O", "O"),
+    )
+    # A single carbon substituent stays on C4; a quaternary centre cannot
+    # aromatize this way. Do not assign a configuration on ring opening.
+    yield (
+        _C4_RING,
+        "[#6:1]-[C:2](=[O:3])-[CH;D3;R0;+0:4](-[#6:10])-[C:5](=[O:6])-[#6:7]."
+        "[NH2;D1;+0:8]-[NH2;D1;+0:9]"
+        ">>[*:1]-[c:2]1:[cH0:4](-[*:10]):[c:5](-[*:7]):[nH0:8]:[nH:9]:1.[OH2:3].[OH2:6]",
+        "[#6:1]-[c:2]1:[cH0;R1:4](-[#6:10]):[c:5](-[#6:7]):[nH0;D2:8]:[nH:9]:1"
+        ">>[*:1]-[C:2](=O)-[CH:4](-[*:10])-[C:5](=O)-[*:7].[NH2:8]-[NH2:9]",
+        "Hydrazine condensation and cyclization with loss of two waters. The central CH "
+        "becomes planar C4. Compare N-H tautomers; no preferred tautomer assigned.",
+        ("CC(=O)C(CC)C(C)=O", "NN"), ("Cc1c(CC)c(C)[nH]n1", "O", "O"),
+    )
+    yield (
+        _ALKYNE_RELEASE,
+        "[#6:1]-[C:2]#[C:3]-[C;D4;+0:4](-[OH;D1;+0:5])(-[CH3:6])-[CH3:7]"
+        ">>[*:1]-[C:2]#[CH:3].[C:4](=[OH0:5])(-[CH3:6])-[CH3:7]",
+        "[#6:1]-[C:2]#[CH;D1;+0:3]>>[*:1]-[C:2]#[CH0:3]-C(O)(C)C",
+        "Base and heat, then protonate the acetylide at workup. The dimethylcarbinol "
+        "mask leaves as acetone. Check base sensitivity before using this cleavage.",
+        ("CC(C)(O)C#Cc1ccccc1",), ("C#Cc1ccccc1", "CC(C)=O"),
     )
     # Match either orientation of a monosubstituted hydrazine. Its two
     # nitrogens stay adjacent; the attacked nitrile supplies the exocyclic N.
@@ -374,6 +550,20 @@ def _advanced_families():
     )
     nbs = "[N;+0;$(N1C(=O)[CH2][CH2]C1=O):3]-[Br;D1;+0:4]"
     thiophene = "$(c1sccc1),$(c1cscc1)"
+    # The two recursive patterns cover alpha and beta C-H sites. Map
+    # the entire sulfonyl chloride unit separately from ring sulfur.
+    sulfonyl = "[S;D4;+0:2](=[O;D1;+0:3])(=[O;D1;+0:4])-[Cl;D1;+0:5]"
+    yield (
+        _CHLOROSULFONATION,
+        f"[cH;R1;+0;{thiophene}:1].[OH;D1;+0:6]-{sulfonyl}"
+        ">>[cH0:1]-[S:2](=[O:3])(=[O:4])-[Cl:5].[OH2:6]",
+        f"[cH0;R1;+0;{thiophene}:1]-{sulfonyl}"
+        ">>[cH:1].O-[S:2](=[O:3])(=[O:4])-[Cl:5]",
+        "Excess chlorosulfonic acid, then isolate the sulfonyl chloride before hydrolysis. "
+        "Net single ring substitution. Water is a formal balance for one structural donor, "
+        "not a workup instruction. Check other ring sites, acid stability and further substitution.",
+        ("Cc1cccs1", "O=S(=O)(O)Cl"), ("Cc1ccc(S(=O)(=O)Cl)s1", "O"),
+    )
     yield (
         _NBS_RING,
         f"[cH;{thiophene}:1].{nbs}>>[c:1]-[Br:4].[NH:3]",
@@ -619,8 +809,10 @@ def _advanced_families():
         _AZINE_AMMONIA,
         azine + "-[Cl;D1;+0:3].[NH3;D0;+0:2]>>[c:1]-[NH2:2].[ClH:3]",
         azine + "-[NH2;D1;+0:2]>>[c:1]Cl.[NH3:2]",
-        "Excess free ammonia, heat as needed. Ring N, nitro or cyano activates the "
-        "ortho or para chloride. HCl before acid capture. Check further substitution.",
+        "Excess free ammonia in aqueous medium. Ring N, nitro or cyano activates "
+        "the ortho or para chloride. A free carboxylic acid forms an ammonium "
+        "salt; use excess ammonia and acidify at workup. Avoid dehydrating "
+        "conditions. HCl before acid capture. Check further substitution.",
         ("Clc1ccncc1", "N"), ("Nc1ccncc1", "Cl"),
     )
     yield (
@@ -631,12 +823,14 @@ def _advanced_families():
         "Multiple substitutions can compete; no site preference assigned.",
         ("N#Cc1ccc(F)cc1", "N"), ("N#Cc1ccc(N)cc1",),
     )
+    alcohol_site = _activated_ipso(*_AZINE_SITES, *_acceptor_sites(_ARYL_ACCEPTOR),
+                                   *_acceptor_sites("[CH]=O"))
     yield (
         _ARYL_ALCOHOL,
-        _ALKOXY_SITE + "-F.[OH;D1;+0:2]-[CX4;!H0;+0:3]>>[c:1]-[OH0:2]-[C:3]",
-        _ALKOXY_SITE + "-!@[O;D2;+0:2]-[CX4;!H0;+0:3]>>[c:1]F.[OH:2]-[C:3]",
+        alcohol_site + "-F.[OH;D1;+0:2]-[CX4;!H0;+0:3]>>[c:1]-[OH0:2]-[C:3]",
+        alcohol_site + "-!@[O;D2;+0:2]-[CX4;!H0;+0:3]>>[c:1]F.[OH:2]-[C:3]",
         "Alcohol and base; alkoxide displaces fluoride on an activated ring. "
-        "Fluoride salt omitted. Check ester exchange and competing sites; no site ranking.",
+        "Fluoride salt omitted. Check reversible aldehyde addition, ester exchange and competing sites; no site ranking.",
         ("N#Cc1ccc(F)cc1", "CCO"), ("CCOc1ccc(C#N)cc1",),
     )
     yield (
@@ -954,6 +1148,37 @@ def _advanced_restrictions():
         **_alcohol_donors._restrictions(),
         **_ester_release._restrictions(),
         **_azine_routes._restrictions(),
+        **_couplings445._restrictions(),
+        **_hydrolysis445._restrictions(),
+        **_carboxylate449._restrictions(),
+        **_nhs_activation._restrictions(),
+        **_anhydride_opening._restrictions(),
+        **_iodide_exchange._restrictions(),
+        **_acyl_transfer452._restrictions(),
+        **_paired_redox._restrictions(),
+        **_phenol_arylation._restrictions(),
+        **_aryl_thiol453._restrictions(),
+        **_aromatic_n453._restrictions(),
+        **_thiolate454._restrictions(),
+        **_heteroaryl454._restrictions(),
+        **_ordered_transfer455._restrictions(),
+        **_sulfinimine456._restrictions(),
+        **_mannich456._restrictions(),
+        **_phosphoramidate457._restrictions(),
+        **_aminomethyl458._restrictions(),
+        **_anhydride459._restrictions(),
+        **_donor_roles461._restrictions(),
+        **_transfer466._restrictions(),
+        **_ring466._restrictions(),
+        **_nitrile467._restrictions(),
+        **_closures467._restrictions(),
+        **_heterocycles468._restrictions(),
+        **_partners468._restrictions(),
+        **_condensations468._restrictions(),
+        **_nitrogen469._restrictions(),
+        **_snar469._restrictions(),
+        **_aromatic469._restrictions(),
+        **_assembly470._restrictions(),
         **_acyl_partners._restrictions(),
         **_annulations._restrictions(),
         **_diol_masks._restrictions(),
@@ -961,12 +1186,53 @@ def _advanced_restrictions():
         **_paired_condensation._restrictions(),
         **_azole_substitution._restrictions(),
         **_pyrrole_benzylation._restrictions(),
+        **_primary_transfer._restrictions(),
+        **_imide_transfer._restrictions(),
+        **_stock_condensations._restrictions(),
+        **_pyridone_transfer._restrictions(),
+        **_cyclic_ethers._restrictions(),
+        **_fused_lactam._restrictions(),
+        **_triazole_transfer._restrictions(),
+        **_nitrogen_donors._restrictions(),
+        **_pyrrole_acylation._restrictions(),
+        **_fischer_indole._restrictions(),
+        **_urea_arylation._restrictions(),
+        **_dichloride_annulation._restrictions(),
+        **_formyl_transfer._restrictions(),
+        **_epoxide_transfer._restrictions(),
+        **_aldoxime_ethers._restrictions(),
+        **_fluoroacyl._restrictions(),
+        **_sulfur_donors._restrictions(),
+        **_nitrogen_assembly._restrictions(),
+        **_oxalate_routes._restrictions(),
+        **_benzylic_ketone._restrictions(),
+        **_quinazoline._restrictions(),
+        **_aminouracil._restrictions(),
+        **_allyl_phenols._restrictions(),
+        **_gould_jacobs._restrictions(),
+        **_stock_extensions._restrictions(),
+        **_partner_capture._restrictions(),
+        _BENZOXAZOLE: {
+            "charged species": "[!+0]", "multiple OH sites": "[OH].[OH]",
+            "multiple amino sites": "[NH2].[NH2]", "additional NH or SH": "[NH,nH,SH]",
+            "amino acid": "[NH2].C(=O)[OH]", "free tertiary amine": "[NX3;!$(NC=O);H0]",
+            "other amide": "C(=O)([#6])N", "anhydride": "C(=O)OC(=O)",
+            "reactive carbonyl": "[$([CH]=O),$([#6]C(=O)[#6]),$(C(=O)[Cl,Br,I])]",
+            "epoxide or alkyl halide": "[$([O;r3]),$([CX4][Cl,Br,I])]",
+        },
+        _PROPIOLATE: {
+            "charged group": "[!+0]", "free hydroxyl": "[OH]",
+            "second carbonyl": "C=O.C=O", "other alkyne on aldehyde": "[CH]=O.C#C",
+            "peroxide": "OO", "epoxide": "[O;r3]",
+            "nitrogen functionality": "[N,n]", "sulfur functionality": "[S,s]",
+        },
         **_acyl_discovery._restrictions(),
         "aryl methyl ether cleavage": {
             "acid-sensitive enamine": "[NX3;!$(NC=O)]-C=C",
         },
         **_explicit_transfers._restrictions(),
         **_amidoxime._restrictions(),
+        **_amidoxime_anhydrides._restrictions(),
         **_thiocarbonyl._restrictions(),
         **_reduction_extent._restrictions(),
         **_thp_routes._restrictions(),
@@ -988,8 +1254,12 @@ def _advanced_restrictions():
         **{name: {
             "acyl halide": "C(=O)[Cl,Br]", "aldehyde": "[CH]=O",
             "ester or acid": "C(=O)O", "alkyl halide": "[CX4][Cl,Br,I]",
-            "additional carbonyl": "C=O.C=O.C=O" if name == _DIKETONE_RING else "C=O",
+            "additional carbonyl": "C=O.C=O.C=O" if name in (_DIKETONE_RING, _C4_RING) else "C=O",
         } for name in _PYRAZOLE_CLOSURES},
+        _ALKYNE_RELEASE: {
+            "base-sensitive carbonyl": "C=O", "alkyl halide": "[CX4][Cl,Br,I]",
+            "epoxide": "[O;r3]", "sulfonyl halide": "S(=O)(=O)[Cl,Br]",
+        },
         _BENZYLIC_HYDROGENOLYSIS: {**debenzylation, "aryl chloride": "cCl",
                                    "multiple nonfluorine halides": "[Cl,Br,I].[Cl,Br,I]",
                                    "sulfur": "[#16]", "N-benzyl group": "N[CH2]c",
@@ -1010,7 +1280,8 @@ def _advanced_restrictions():
                   "alkyl halide": "[CX4][Cl,Br,I]", "multiple hydroxyls": "[OH].[OH]",
                   "free amine": amine, "free thiol": "[SH]"}
            for name in (_ARYL_ALCOHOL, _AZINE_ALCOHOL, "SNAr methoxylation")},
-        **{name: {"competing carbonyl": "C=O", "alkyl halide": "[CX4][Cl,Br,I]",
+        **{name: {"competing carbonyl": ("[C;!$(C(=O)([OH])[#6])]=O" if name == _AZINE_AMMONIA else "C=O"),
+                  "alkyl halide": "[CX4][Cl,Br,I]",
                   "sulfonyl chloride": "S(=O)(=O)Cl", "epoxide": "[O;r3]"}
            for name in (_ARYL_AMMONIA, _AZINE_AMMONIA, "SNAr amination")},
         _OXIME_CAPTURE: {"acyl halide": "C(=O)[Cl,Br]", "alkyl halide": "[CX4][Cl,Br,I]",
@@ -1071,11 +1342,13 @@ def _advanced_restrictions():
         **{name: {"multiple free amines": f"{amine}.{amine}", "acyl halide": "C(=O)[Cl,Br]",
                   "alkyl halide": "[CX4][Cl,Br,I]"} for name in (_AZA_AMINE, _AZA_SECONDARY)},
         _ARYL_OBZ: {**hydrogenolysis, "aryl chloride": "cCl",
-                    "multiple benzyl ethers": "OCc.OCc", "nitrile": "C#N",
+                    "multiple benzyl ethers": "O[CX4]c.O[CX4]c", "nitrile": "C#N",
                     "aldehyde or ketone": "[CX3;H1,$([C]([#6])[#6])]=O"},
         **{name: {"multiple hydroxyls": "[OH].[OH]", "free amine": amine,
                   "free thiol": "[SH]"} for name in (_MITS_N, _MITS_O)},
         _IMIDE_CLEAVAGE: {"aldehyde or ketone": "[CX3;H1,$([C]([#6])[#6])]=O",
+                          "nitrile susceptible to hydrazine": "C#N",
+                          "activated azine halide": _activated_ipso(*_AZINE_ACTIVATION) + "-[F,Cl,Br]",
                           "ester or acyl halide": "C(=O)[O,Cl,Br]", "epoxide": "[O;r3]",
                           "alkyl bromide or iodide": "[CX4][Br,I]",
                           "multiple imides": "N1C(=O)c2ccccc2C1=O.N1C(=O)c2ccccc2C1=O"},
@@ -1097,6 +1370,13 @@ def _advanced_restrictions():
         _C5_IODINATION: {"free amine": amine, "alkene": "C=C", "thiol or sulfide": "[S;X2]"},
         _THIO_KETONE: {"free amine": amine, "nitro group": "[N+](=O)[O-]",
                        "acid-sensitive acetal": "[CX4]([O;D2])[O;D2]", "aldehyde": "[CH]=O"},
+        _CHLOROSULFONATION: {
+            "charged species": "[!+0]", "fused or bridged ring": "[R2,R3]",
+            "additional aromatic system": "s1cccc1.a",
+            "multiple thiophenes": "s.s", "non-amide nitrogen": "[N;!$(N-C(=O))]",
+            "non-amide oxygen on substrate": "s.[O;!$(O=C-N)]",
+            "other sulfur functionality": "s.S", "unsaturated side chain": "C=,#C",
+        },
         _NBS_RING: {"free amine": amine, "alkene": "C=C", "alkyne": "C#C", "sulfide or thiol": "[S;X2]",
                     "phenol": "c[OH]", "aldehyde": "[CH]=O"},
         **{name: {

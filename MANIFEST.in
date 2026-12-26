@@ -5,6 +5,9 @@ include tools/build_field_guide.py
 include RELEASING.md
 include tools/build_guide.py
 include tools/bundle_editor.py
+include tools/editor/touch.js
+include benchmarks/v1120/components410/origins.py
+include benchmarks/v1120/lecture_audit.py
 include tools/check_install.py
 include tools/check_distribution.py tools/check_dashboard_browser.py
 include benchmarks/synthesis_nmr.py

@@ -49,8 +49,9 @@ def test_backside_attack(key, group):
 
 def test_unsupported():
     assert octk.generate_mechanism("CCO", "NaOH", show=False)["status"] == "no mechanism"
-    with pytest.raises(ValueError):
-        octk.generate_mechanism("CC=C", "mCPBA", show=False)
+    report = octk.generate_mechanism("CC=C", "mCPBA", show=False)
+    assert report["status"] == "no mechanism" and report["steps"].empty
+    assert not report["candidates"].empty
 
 
 @pytest.mark.parametrize(

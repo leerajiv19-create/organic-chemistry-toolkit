@@ -3,9 +3,12 @@
 import pandas as pd
 from rdkit import Chem
 from ._advanced_families import _oxidation_profile
-
+from . import _amidoxime_anhydrides, _aminouracil, _oxalate_routes
 from ._site_reasoning import _analyze, _summarize
 from .planning import reaction_outcomes
+
+
+_OTHER_SITE = {**_oxalate_routes._OTHER_SITE, **_amidoxime_anhydrides._OTHER_SITE}
 
 
 _COLUMNS = (
@@ -96,6 +99,18 @@ def _competition(steps):
                 reports[key] = error
         review = _review(step, reports[key])
         condition_review, alternatives = "not evaluated", ()
+        if step.reaction in _aminouracil._METHYLATIONS:
+            alternatives = _aminouracil._rivals(step.reaction, step.inputs)
+            if alternatives:
+                condition_review = "Competing aminouracil N/O methylations: unranked"
+        if step.reaction in _OTHER_SITE:
+            # Recompute competing ester attack separately from tautomers.
+            rival = _OTHER_SITE[step.reaction]
+            other = reaction_outcomes(step.inputs[0], rival, step.inputs[1])
+            if not (other["blocked"] or other["hit_match_cap"] or other["invalid_outcomes"]):
+                alternatives = tuple(other["outcomes"])
+                if alternatives:
+                    condition_review = f"{rival}: unranked"
         reagent, _, model = step.conditions.partition(" · ")
         oxidation = _oxidation_profile(step.reaction) if "S" in step.inputs[0] else None
         if oxidation or model in {"heated model (80 °C)", "aqueous model (20 °C)", "SN2 model"}:

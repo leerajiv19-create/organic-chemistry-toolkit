@@ -118,6 +118,14 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 
 **Path** — Select the modeled mechanism to practice. The same substrate can have more than one pathway.
 
+**Practice / Chapter / Lecture / Lesson** — Choose Custom for your own inputs or CHMB41 or CHMB42 for course practice. Select the unit and PDF page range. View-only lessons have no graded arrow path.
+
+**Edit step** — Move between supplied intermediates without losing the arrows you entered. Changing the lesson, inputs or path clears your attempts.
+
+**Check step / Check mechanism** — Grade the current arrows or every step of the selected path. Arrow order within one step is flexible; direction, count and endpoints matter. Use Compare product separately for product stereo.
+
+**Hint / Show solution** — Ask for the action, then the electron sources. Show solution opens the worked path at the current step without filling in your answer.
+
 **Arrows** — Click an electron source then its destination, or type 3>1; 1-2>2. Here 3 is an atom, 1-2 a bond. Use the displayed zero-based indices, including explicit H. Separate arrows in one step with semicolons.
 
 <a id="screen-3"></a>
@@ -213,6 +221,8 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 **Steps** — One operation per line, in order. For a coupling write the template name, a vertical bar and partner SMILES.
 
 **Compare** — One template per line to try independently on the same starting material.
+
+**Product sets per reaction** — Maximum illustrated sets for each template. Raise this number and rerun to see more. The comparison table includes all returned sets, including those marked replay only.
 
 **Choose intermediates** — Tell the chain which product to follow, for example 1=CCCCO. Separate choices with semicolons.
 
@@ -355,6 +365,8 @@ Open Field guide at the top of the dashboard for screen labels. In Tool index or
 **Observed positions / Match tolerance** — Measured peak locations and maximum separation for pairing, in ppm for NMR, cm⁻¹ for IR or m/z for EI.
 
 **Local shift model / Shift model JSON / Shift estimates** — Choose a fitted shift model file and its estimation method. Leave blank for built-in rules.
+
+**Prediction solvent / Proton model JSON** — Select the NMR medium. Optionally supply a local V2 model path for proton centers. Blank uses rules.
 
 **IR or EI JCAMP file** — Local numeric JCAMP-DX spectrum to read instead of manually entered positions.
 
@@ -690,6 +702,7 @@ No inputs required.
 
 - `reactants` (`required`) — Reactant SMILES or (SMILES, positive coefficient) pairs for the complete equation.
 - `products` (`required`) — Product SMILES or (SMILES, positive coefficient) pairs, including by-products.
+- `isotope_aware` (`default: False`) — Count isotope labels such as [2H] and [13C] separately from unlabeled atoms. Checks totals, not label positions.
 
 ### `chemical_reactivity`
 
@@ -750,6 +763,7 @@ No inputs required.
 - `reactions` (`required`) — List of template names to try separately on the same starting molecule.
 - `second` (`default: None`) — Other reactant as SMILES in the template’s second position. Leave blank for a single-input reaction.
 - `show` (`default: True`) — Display the tool’s plot, structures or report when it runs. Turn off to skip that display.
+- `max_display` (`default: 3`) — Maximum number of structures or examples to show. This is a display limit.
 
 ### `compare_sugars`
 
@@ -1273,6 +1287,8 @@ No inputs required.
 - `name` (`required`) — Molecule to study. Paste a SMILES structure such as CCO for ethanol. Include stereo marks when configuration matters.
 - `equal_j` (`default: False`) — Combine similar neighboring couplings using the equal-J approximation. Leave off for distinct splittings.
 - `couplings` (`default: None`) — Measured (atom index, atom index, J in Hz) triples, e.g. [(0, 1, 7)]. Atom numbers start at zero.
+- `solvent` (`default: ''`) — NMR medium, e.g. CDCl3 or DMSO-d6. D2O and CD3OD flag exchange loss. Blank means unspecified.
+- `shift_model` (`default: ''`) — Optional path to a local V2 shift JSON file. Blank uses offline rules.
 
 ### `predict_reaction`
 

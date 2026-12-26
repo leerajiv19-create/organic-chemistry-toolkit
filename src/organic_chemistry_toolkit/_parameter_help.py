@@ -294,6 +294,7 @@ _specific = {
     ("balance_reaction", "reactants"): "List of all reactant SMILES, without coefficients. Include all species needed for balance.",
     ("check_balance", "reactants"): "Reactant SMILES or (SMILES, positive coefficient) pairs for the complete equation.",
     ("check_balance", "products"): "Product SMILES or (SMILES, positive coefficient) pairs, including by-products.",
+    ("check_balance", "isotope_aware"): "Count isotope labels such as [2H] and [13C] separately from unlabeled atoms. Checks totals, not label positions.",
 }
 _specific["sugar_configuration", "name"] = "Monosaccharide including D or L, e.g. D-Glucose or D-Fructose."
 for _name in ("carbohydrate", "compare_anomers", "haworth_projection"):

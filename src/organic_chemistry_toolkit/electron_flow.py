@@ -235,6 +235,9 @@ def _propagate(m, moves):
 
 
 def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
+    if "terminal_opening" in row.changes:
+        from ._acid_epoxide import _terminal_path
+        return _terminal_path(m, key, row)
     if key == "carbocation rearrangement":
         from ._polar_prediction import _shift_path
         return _shift_path(m, row)
@@ -460,6 +463,9 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if key in {"BH3", "BD3"}:
         from ._borane_flow import _borane_path
         return _borane_path(m, row)
+    if key == "Grignard" and any(a.GetAtomicNum() == 14 for a in m.GetAtoms()):
+        from ._grignard_replay import _protected_path
+        return _protected_path(m, row, partner)
     if key in _carbonyl_keys or (key == "H2O/H+" and row.template in {
             "cyclic acetal deprotection", "cyclic ketal deprotection", "dimethyl acetal hydrolysis",
             "diethyl acetal hydrolysis", "tethered acetal hydrolysis"}):
@@ -1100,6 +1106,8 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                        product_formula="", path_number=None, second=None):
     """Replay arrows for substitution, elimination, polar addition, selected shifts, cyclizations and hydrolyses.
 
+    NaOEt, HCl, HBr and aqueous acid open simple terminal alkyl epoxides.
+    Recognized prediction-only reagents retain candidates with status "no mechanism".
     NaCN, NaN3 and Me2Cu(CN)Li2 open selected epoxides. NaBH4 and LiAlH4 cover aldehydes and ketones.
     NaBH4 (excess) illustrates one order of transfers followed by protonation at workup.
     RLi adds to simple carbonyls or opens a terminal epoxide before internal displacement of chloride.
@@ -1148,8 +1156,6 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         second = report["resolved_partner"]
     solvent = report["resolved_solvent"]
     from ._role_flow import _available
-    if key not in _donors and key not in _surface_keys and not _available(report):
-        raise ValueError("Supported reagents: " + ", ".join((*_donors, *_surface_keys)))
     notes = list(report["notes"])
     if _available(report):
         notes.append("Separate operations: later reagents are reserved and earlier byproducts are isolated. "
@@ -1167,6 +1173,11 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                 or not 1 <= path_number <= len(candidates)):
             raise ValueError("Choose a one-based path number from the candidate list.")
         notes.append(f"Only path {path_number} was requested. This selection does not change the ranking.")
+    if key not in _donors and key not in _surface_keys and not _available(report):
+        notes.append(f"{key} is recognized for prediction, but arrow replay is not supported.")
+        if show:
+            print(notes[-1])
+        return dict(report, status="no mechanism", steps=pd.DataFrame(), notes=notes)
     if key in _surface_keys:
         paths = {i: stages for i, stages in report["surface_paths"].items()
                  if path_number is None or i == path_number}
@@ -1203,6 +1214,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         notes.append("One alcohol substitution is shown via the protonated intermediate. "
                      "Further reactions of HOPBr₂ and base-assisted pathways are omitted.")
     if key == "Grignard":
+        if any(a.GetAtomicNum() == 14 for a in m.GetAtoms()):
+            notes.append("Protected carbonyl replay assumes the TBS ether survives a brief, mild workup. "
+                         "Prolonged acid exposure can remove it.")
         notes.append("The C–Mg bond is polarized toward nucleophilic carbon. Hydronium in the "
                      "ledger is reserved for later workup: adding acid first would quench RMgX. "
                      "MgX+ represents the counterion; aggregation and coordination are omitted.")

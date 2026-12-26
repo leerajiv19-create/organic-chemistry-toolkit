@@ -2,8 +2,8 @@ from rdkit.Chem import AllChem
 from rdkit import Chem
 from rdkit.Chem import Descriptors
 from rdkit.Chem import Draw
-from numbers import Integral
-from math import comb
+from numbers import Integral, Real
+from math import comb, isfinite
 from IPython.display import display
 import numpy as np
 from ._plots import _show, _subplots
@@ -882,11 +882,14 @@ def similarity_matrix(names):
 
 def atom_economy(reactants, product, coefficient=1):
     """Calculate percent atom economy from [(reactant, stoichiometry), ...] and product."""
-    if coefficient <= 0:
-        raise ValueError("Product coefficient must be positive.")
+    def checked(n):
+        if isinstance(n, bool) or not isinstance(n, Real) or not isfinite(n) or n <= 0:
+            raise ValueError("All stoichiometric coefficients must be positive and finite.")
+        return n
 
-    total_mass = sum(Descriptors.MolWt(molecule(name)) * n for name, n in reactants)
-    if total_mass <= 0:
+    coefficient = checked(coefficient)
+    total_mass = sum(checked(n) * Descriptors.MolWt(molecule(name)) for name, n in reactants)
+    if not isfinite(total_mass) or total_mass <= 0:
         raise ValueError("Total reactant mass must be positive.")
 
     product_mass = Descriptors.MolWt(molecule(product)) * coefficient

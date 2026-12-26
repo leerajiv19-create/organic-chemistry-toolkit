@@ -2,7 +2,8 @@
 
 _ACETYL = "alcohol acetylation with acetic anhydride"
 _CARBONATE = "alcohol coupling with chloroformate"
-_STEPS = (_ACETYL, _CARBONATE)
+_PHENOL_CARBONATE = "phenol coupling with alkyl chloroformate"
+_STEPS = (_ACETYL, _CARBONATE, _PHENOL_CARBONATE)
 
 
 def _families():
@@ -43,6 +44,20 @@ def _families():
         "trapped by base. Check diol cyclization. Reverse assumes unlabeled Cl.",
         ("CCO", "COC(=O)Cl"), ("CCOC(=O)OC", "Cl"),
     )
+    phenyl = "[c;+0;$(c1ccccc1):1]-"
+    alkoxy = "-!@[O;D2;+0:5]-[CX4;+0;!H0;!$(C(-O)-[!#6;!#1]):6]"
+    yield (
+        _PHENOL_CARBONATE,
+        phenyl + "[OH;D1;+0:2]." + carbonyl + "(-[Cl;D1;+0:7])" + alkoxy +
+        ">>[c:1]-[OH0:2]-[C:3](=[O:4])-[O:5]-[C:6].[ClH:7]",
+        phenyl + "[O;D2;+0:2]-!@" + carbonyl + alkoxy +
+        ">>[c:1]-[OH:2].[C:3](=[O:4])(Cl)-[O:5]-[C:6]",
+        "Assume dry conditions with pyridine or a tertiary amine to capture HCl. "
+        "Phenolic oxygen attacks the chloroformate carbonyl. The alkoxy group "
+        "stays attached; HCl denotes the acid equivalent trapped by base. "
+        "Reverse assumes unlabeled chloride. No conversion preference assigned.",
+        ("Oc1ccccc1", "CCOC(=O)Cl"), ("CCOC(=O)Oc1ccccc1", "Cl"),
+    )
 
 
 def _restrictions():
@@ -56,6 +71,15 @@ def _restrictions():
         "organometallic": "[#6]-[Li,Mg,Zn]",
     }
     return {
+        _PHENOL_CARBONATE: {
+            "additional hydroxyl": "[OH].[OH]",
+            "competing nitrogen or sulfur": "[$([N;!$(N#C)]),n,SH]",
+            "charged site": "[!+0]",
+            "additional acyl halide": "C(=O)[Cl,Br,I].C(=O)[Cl,Br,I]",
+            "hydroxyl on acyl donor": "[OH].C(=O)[Cl,Br,I]",
+            "competing electrophile": "[$([CX4][Cl,Br,I]),$([O;r3]),$(S(=O)(=O)[Cl,Br])]",
+            "organometallic": common["organometallic"],
+        },
         _ACETYL: {**common, "acyl halide": "C(=O)[F,Cl,Br,I]"},
         _CARBONATE: {
             **common,

@@ -8,7 +8,7 @@ from rdkit.Chem import Descriptors
 
 from ._plots import _show, _subplots
 from ._spin_lab import _diastereotopic_sites, _distinct_methylene_h
-from .core import _group_patterns, molecule
+from .core import _chemical_copy, _group_patterns, molecule
 from .laboratory import ir_compare
 from .planning import _syn_size
 
@@ -268,10 +268,17 @@ def _proton_faces(m, ranks):
     return split
 
 
+def _proton_count(atom):
+    """Include explicit protium, but not attached deuterium or tritium."""
+    return atom.GetTotalNumHs() + sum(
+        n.GetAtomicNum() == 1 and n.GetIsotope() in (0, 1) for n in atom.GetNeighbors()
+    )
+
+
 def _signals(name, protons, equal_j=False):
     from ._aromatic_nmr import _aryl_shifts
 
-    m = molecule(name)
+    m = _chemical_copy(name)
     aryl = _aryl_shifts(m) if protons and any(a.GetIsAromatic() for a in m.GetAtoms()) else {}
     ranks = _signal_ranks(m)
     arms, ring, paired_h = _fixed_faces(m, ranks)
@@ -287,7 +294,7 @@ def _signals(name, protons, equal_j=False):
         ids = tuple(i for i, r in enumerate(ranks) if r == rank)
         i = ids[0]
         a = m.GetAtomWithIdx(i)
-        nh = a.GetTotalNumHs()
+        nh = _proton_count(a)
         if (protons and not nh) or (not protons and a.GetAtomicNum() != 6):
             continue
         label, window = env.get(i, ("unmodelled", None))
@@ -302,12 +309,12 @@ def _signals(name, protons, equal_j=False):
             neighbors = [
                 b
                 for b in a.GetNeighbors()
-                if b.GetAtomicNum() == 6 and ranks[b.GetIdx()] != rank and b.GetTotalNumHs()
+                if b.GetAtomicNum() == 6 and ranks[b.GetIdx()] != rank and _proton_count(b)
             ]
-            n = sum(b.GetTotalNumHs() for b in neighbors)
+            n = sum(_proton_count(b) for b in neighbors)
             # One symmetry class of ring H (e.g. benzene) cannot split itself.
             aromatic_partners = label == "aromatic" and any(
-                ranks[j] != rank and m.GetAtomWithIdx(j).GetTotalNumHs()
+                ranks[j] != rank and _proton_count(m.GetAtomWithIdx(j))
                 for ring in m.GetRingInfo().AtomRings() if i in ring for j in ring
                 if m.GetAtomWithIdx(j).GetIsAromatic()
             )
@@ -438,7 +445,7 @@ def predict_h_nmr(name, *, equal_j=False, couplings=None, solvent="", shift_mode
     Use equal_j instead for matching saturated vicinal J values.
     Face A/B rows share possible atom indices, not resolved shift assignments.
     """
-    mol = molecule(name)
+    mol = _chemical_copy(name)
     table = _signals(mol, True, equal_j)
     if solvent != "" or shift_model:
         table = _condition_protons(mol, table, solvent, shift_model)
@@ -463,7 +470,7 @@ def predict_h_nmr(name, *, equal_j=False, couplings=None, solvent="", shift_mode
             raise ValueError("Use positive finite coupling constants in Hz.")
         seen.add(frozenset((a, b)))
         for i, partner in ((a, b), (b, a)):
-            resolved[i][j] += mol.GetAtomWithIdx(partner).GetTotalNumHs()
+            resolved[i][j] += _proton_count(mol.GetAtomWithIdx(partner))
     table["resolved_J_Hz"] = [()] * len(table)
     for row in table.itertuples():
         patterns = {tuple(sorted(resolved[i].items(), reverse=True)) for i in row.atoms}

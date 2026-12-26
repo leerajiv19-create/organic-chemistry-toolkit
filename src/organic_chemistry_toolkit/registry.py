@@ -278,20 +278,20 @@ def possible_reactions(name, category=None, *, second=None, show_products=False,
     )
 
 
-def compare_reactions(name, reactions, second=None, *, show=True):
-    """Compare products, blocked reasons, changed bonds and stereo notes in a table with optional highlighted grids."""
+def compare_reactions(name, reactions, second=None, *, show=True, max_display=3):
+    """Compare products and bond changes. max_display limits illustrated sets per reaction, not table rows."""
     rows = []
     for n in reactions:
         r = compatibility_report(name, n, second)
         if show:
-            explain_product(name, n, second)
+            explain_product(name, n, second, max_display=max_display)
         for item in r["ranked_outcomes"] or [{}]:
             rows.append(
                 [
                     n,
                     _category(r["reaction"]),
                     item.get("products"),
-                    item.get("label"),
+                    "replay only" if item.get("replay_only") else item.get("label"),
                     item.get("why", {}).get("changes"),
                     r["stereochemistry"],
                     r["selectivity"],

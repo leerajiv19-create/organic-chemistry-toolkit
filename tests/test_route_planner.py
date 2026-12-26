@@ -85,13 +85,19 @@ def test_ai_unavailable_still_runs_local_search(monkeypatch):
 
 def test_two_branches_and_budget():
     inventory = ["CCBr", "CC#N"]
-    assert not stock("CCOC(C)=O", inventory, max_steps=2)["found"]
+    assert not stock("CCOC(C)=O", inventory, max_steps=1)["found"]
+    short = stock("CCOC(C)=O", inventory, max_steps=2, carbon_stock=True)["steps"]
+    alkylation = "carboxylate SN2 ester formation with a primary alkyl bromide"
+    assert short.reaction.tolist() == ["nitrile hydrolysis", alkylation]
+    assert short.inputs.tolist() == [("CC#N",), ("CC(=O)O", "CCBr")]
+    assert {ref[1] for ref in short.iloc[-1].route_origins.values()} == set(inventory)
     assert not stock("CCOC(C)=O", ["CCBr"], max_steps=2)["found"]
     # The new Jones inverse allows ethanol to supply both branches in three steps.
-    shared = stock("CCOC(C)=O", ["CCBr"])["steps"].query("route == 1")
-    assert shared.reaction.tolist() == [
-        "halide to alcohol", "Jones primary alcohol oxidation", "esterification"
-    ]
+    shared = stock("CCOC(C)=O", ["CCBr"])["steps"]
+    assert {tuple(rows.reaction) for _, rows in shared.groupby("route")} == {
+        ("halide to alcohol", "Jones primary alcohol oxidation", finish)
+        for finish in ("esterification", alkylation)
+    }
     result = stock("CCOC(C)=O", inventory)
     assert result["status"] == "stock matched"
     branch = result["steps"].query("reaction == 'halide to alcohol'").route
@@ -116,7 +122,10 @@ def test_ranking_and_suggestions():
     r = plan_retrosynthesis("CCOC(C)=O", ["CCO"], top=1, max_steps=1, show=False)
     assert r["status"] == "materials needed"
     assert r["routes"].missing[0] == ("CC(=O)O",)
-    assert r["found"] == 3 and len(r["routes"]) == 1
+    assert r["found"] == 5 and len(r["routes"]) == 1
+    suggestions = plan_retrosynthesis("CCOC(C)=O", ["CCO"], top=5, max_steps=1, show=False)
+    assert set(suggestions["routes"].missing.iloc[3:]) == {
+        ("CC(=O)O", "CCBr"), ("CC(=O)O", "CCCl")}
     all_routes = plan_retrosynthesis("CCOC(C)=O", ["CCO"], top=3, max_steps=1, show=False)
     assert all_routes["steps"].reaction.tolist() == [
         "esterification", "alcohol acetylation with acetic anhydride", "Baeyer-Villiger oxidation"]

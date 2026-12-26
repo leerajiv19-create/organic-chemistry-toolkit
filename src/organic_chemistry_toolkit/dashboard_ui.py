@@ -1,6 +1,7 @@
 from rdkit import Chem
 from rdkit.Chem import Draw
 from pathlib import Path
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from . import __version__
 from IPython.display import display
 import inspect
@@ -305,6 +306,18 @@ def _show_tool_value(name, value):
             if isinstance(item, Figure):
                 continue
             _show_tool_value(name, item)
+    elif isinstance(value, dict) and name == "plan_retrosynthesis":
+        # Captured stdout is replayed before rich displays. Keep headings with their tables.
+        from IPython.display import HTML
+        for key, title in (("skeletons", "Carbon skeletons"), ("disconnections", "Target cuts"),
+                           ("routes", "Routes shown"), ("steps", "Route steps"),
+                           ("competition", "Competing products"), ("ai_review", "AI proposal review")):
+            table = value.get(key)
+            if isinstance(table, pd.DataFrame) and not table.empty:
+                display(HTML(f"<h4>{title}</h4>"))
+                _show_tool_value(name, table)
+        for note in value["notes"]:
+            print(note)
     elif isinstance(value, dict) and name == "aromaticity" and "components" in value:
         display(value["image"])
         display(_Catalogue(value["components"]))
@@ -324,6 +337,31 @@ def _show_tool_value(name, value):
         display(_Catalogue(value))
     else:
         display(value)
+
+
+@contextmanager
+def _capture_report():
+    """Capture dashboard displays without interrupting ipykernel parent updates."""
+    from io import StringIO
+    from IPython import get_ipython
+    from IPython.core.displaypub import CapturingDisplayPublisher
+    from IPython.utils.capture import CapturedIO
+
+    shell = get_ipython()
+    original = shell.display_pub if shell is not None else None
+    publisher = CapturingDisplayPublisher()
+    # ipykernel may set the message parent while a widget callback is still
+    # calculating. Install the forwarding method *before* swapping publishers.
+    if hasattr(original, "set_parent"):
+        publisher.set_parent = original.set_parent
+    with redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+        if shell is not None:
+            shell.display_pub = publisher
+        try:
+            yield CapturedIO(stdout, stderr, publisher.outputs)
+        finally:
+            if shell is not None:
+                shell.display_pub = original
 
 
 def _dashboard_report(title, captured, status="", snapshot=""):
@@ -386,7 +424,6 @@ def dashboard(tab="Home"):
     """Open Home, a workspace or any function. Try dashboard('CHMC42') for course practice."""
     from ._dashboard_shell import _Shell, _preview
     from html import escape
-    from IPython.utils.capture import capture_output
     from IPython.display import HTML, clear_output
 
     shared = {"graph": None, "path": None}
@@ -553,7 +590,7 @@ def dashboard(tab="Home"):
             last = None
             interactive.children = ()
             try:
-                with _inline_plots(), capture_output() as report, pd.option_context(
+                with _inline_plots(), _capture_report() as report, pd.option_context(
                     "display.max_columns", None, "display.max_rows", None, "display.max_colwidth", None
                 ):
                     message = calculate()
@@ -605,6 +642,11 @@ def dashboard(tab="Home"):
             result.clear_output()
             link.clear_output()
 
+        def input_changed():
+            # Avoid sending clear-output messages on every subsequent keystroke.
+            if last is not None or status.value:
+                clear_previous()
+
         for control in controls:
             if getattr(control, "description", None) in (
                 "Workflow",
@@ -629,6 +671,7 @@ def dashboard(tab="Home"):
                         line(run, reset, save), status, link, interactive, result])
         frame.run_button = run
         frame.clear_previous = clear_previous
+        frame.input_changed = input_changed
         return frame
 
     def analysis(title, hint, default, actions, *, proton_controls=()):
@@ -645,11 +688,12 @@ def dashboard(tab="Home"):
                 display(value)
 
         frame = panel(title, hint, [mol, structure_picker(mol), action, *proton_controls], calculate)
+        listen(mol, frame.input_changed)
+        listen(action, frame.input_changed)
         if proton_controls:
             def update_proton_controls():
                 for control in proton_controls:
                     visible(control, action.value in ("¹H NMR · drawing + shifts", "¹H predicted shifts"))
-                frame.clear_previous()
             listen(action, update_proton_controls)
         return frame
 
@@ -811,6 +855,7 @@ def dashboard(tab="Home"):
         compare = field(
             w.Textarea, "Compare", value="secondary alcohol to ketone\nalcohol dehydration", rows=3
         )
+        display_limit = field(w.BoundedIntText, "Product sets per reaction", min=1, max=1000, value=3)
         choices = text("Choose intermediates")
         automatic = check("Follow a unique major product", True)
         subset = check("Restrict to listed templates")
@@ -1005,6 +1050,7 @@ def dashboard(tab="Home"):
             shortlist,
             sequence,
             compare,
+            display_limit,
             choices,
             automatic,
             search_help,
@@ -1078,8 +1124,9 @@ def dashboard(tab="Home"):
                 hint.value = "One step per line. Use <b>reaction | second SMILES</b> for a coupling. To choose a product, enter <b>1=CCCCO</b> (step 1); separate multiple choices with semicolons."
                 show = [first, picker_row, sequence, choices, automatic, major, draw]
             elif m == "Compare reactions":
-                hint.value = "Enter one single-input reaction per line. Run to compare products, bond changes and selectivity."
-                show = [first, picker_row, compare, draw]
+                hint.value = ("Enter one single-input reaction per line. Product sets per reaction "
+                              "(max_display) limits drawings only. The table includes all returned sets.")
+                show = [first, picker_row, compare, draw, display_limit]
             elif m == "Reactive sites & elimination":
                 hint.value = "For elimination try CC(Br)CC. For aromatic directors try Oc1ccccc1."
                 show = [first, site]
@@ -1182,7 +1229,8 @@ def dashboard(tab="Home"):
                     expand_byproducts=extras.value,
                 )
                 if not draw.value and g.graph["routes"]:
-                    display(pd.DataFrame(g.graph["routes"]))
+                    ranked = g.graph["routes"]
+                    display(pd.DataFrame(ranked, index=pd.RangeIndex(1, len(ranked) + 1, name="Route")))
                 shared["graph"] = g
                 shared["path"] = g.graph["path"]
                 return route_message(g)
@@ -1234,16 +1282,29 @@ def dashboard(tab="Home"):
                             legends=["Start"] + [f"Step {i}" for i in range(1, len(structures))],
                         )
                     )
-                return
+                if r["status"] != "complete":
+                    outcome = {"no_match": "No matching product", "select_product": "Choose a product",
+                               "blocked": "Blocked by restrictions"}[r["status"]]
+                    return f"{outcome} at step {len(r['steps'])} · incomplete sequence"
+                return "Sequence complete"
             if m == "Compare reactions":
                 if any(n in coupling_library for n in templates()):
                     raise ValueError("Use single-input templates here. For two inputs choose Reactions → Named template → Coupling.")
-                display(_Catalogue(compare_reactions(a, templates(), show=draw.value)))
+                display(_Catalogue(compare_reactions(a, templates(), show=draw.value,
+                                                      max_display=display_limit.value)))
                 return
             if m == "Reactive sites & elimination":
                 if site.value == "Elimination products":
                     value = elimination_products(a, leaving_group=leaving.value, bulky_base=bulky.value)
+                    if value is not None:
+                        print("Rank compares substitution only. A drawn double bond does not assign E/Z "
+                              "geometry or establish which stereoisomer forms.")
                 else:
+                    if site.value == "Alpha and beta carbons":
+                        print("This view counts from a carbonyl (C=O): alpha is the adjacent carbon, "
+                              "beta is one farther away. It does not count from a halide.")
+                        if not molecule(a).HasSubstructMatch(Chem.MolFromSmarts("[CX3]=[OX1]")):
+                            return "No carbonyl found · for alkyl halides choose Elimination products"
                     value = {
                         "Reactive sites": reactive_sites,
                         "Alpha and beta carbons": alpha_beta_carbons,
@@ -1268,15 +1329,16 @@ def dashboard(tab="Home"):
             print(rx.value, "·", reaction_registry[rx.value]["conditions"])
             if m == "Compatibility & classification":
                 r = compatibility_report(a, rx.value, b)
-                print(
-                    r["scope"],
-                    "· allowed by listed restrictions:",
-                    all(reaction_allowed(molecule(x), rx.value) for x in [a, b] if x is not None),
-                )
+                print(r["scope"], "·", "Restriction triggered" if r["blocked"] else
+                      "No listed restriction triggered. This alone does not establish a match.")
                 for msg in r["protection_review"]:
                     print(msg)
                 display(pd.DataFrame(r["sites"]), reaction_class(a, rx.value, b))
-                return
+                if not all(site["matches"] for site in r["sites"]):
+                    return "No matching template site"
+                if r["blocked"]:
+                    return "Matching site · blocked by restrictions"
+                return "Product found" if r["outcomes"] else "Matching site · no product returned"
             if explain.value:
                 from .planning import _display_explanation
                 r = explain_product(a, rx.value, b, major_only=major.value, return_details=True)
@@ -1330,7 +1392,7 @@ def dashboard(tab="Home"):
             frame.clear_previous()
 
         for item in (first, second, goal, start, rx, category, search, strategy, steps, limit, top,
-                     subset, shortlist, sequence, compare, choices, automatic, reagents, depth, cap,
+                     subset, shortlist, sequence, compare, display_limit, choices, automatic, reagents, depth, cap,
                      extras, major, draw, explain, site, leaving, bulky, library, mech, view, forward,
                      destination, route_length, path_limit):
             listen(item, clear_synthesis)
@@ -1535,7 +1597,7 @@ def dashboard(tab="Home"):
                 suffix = " · budget reached" if value["limited"] else ""
                 if value["carbon_pruned"]:
                     suffix += f" · {value['carbon_pruned']} branches skipped by carbon tracing"
-                return (f"{value['status']} · {value['found']} routes · "
+                return (f"{value['status']} · {value['found']} routes found, {len(value['routes'])} shown · "
                         f"{value['forward_expanded']} forward / {value['reverse_expanded']} reverse "
                         f"expansions · {value['meetings']} intersections{suffix}")
             if kind.value == "One step":
@@ -2070,13 +2132,19 @@ def dashboard(tab="Home"):
                 else:
                     print(f"Sample required: {purity_correction(*values):.4g} g")
 
-        return panel(
+        frame = panel(
             "Laboratory",
             "Enter measured quantities in the indicated units.",
             [kind, entries],
             calculate,
             "Calculate",
         )
+        listen(kind, frame.input_changed)
+        for group in fields.values():
+            for control in group:
+                if isinstance(control, (w.Text, w.Textarea, w.FloatText)):
+                    listen(control, frame.input_changed)
+        return frame
 
     def practice(initial="Products", count=3, seed=None):
         from io import BytesIO
@@ -2189,7 +2257,7 @@ def dashboard(tab="Home"):
             ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth", "learned", "hybrid"],
             ("plan_retrosynthesis", "route_priority"): ["balanced", "shortest", "minimal protection", "stock carbon", "convergent"],
             ("predict_reaction","reagent"):list(_profiles),
-            ("generate_mechanism", "reagent"): [*_donors, *_surface_keys],
+            ("generate_mechanism", "reagent"): list(dict.fromkeys((*_donors, *_surface_keys, *_profiles))),
             ("pericyclic_rules", "family"): ["electrocyclic", "cycloaddition", "sigmatropic"],
             ("pericyclic_rules", "mode"): ["thermal", "photochemical"],
             ("chair_reduction", "hydride"): ["small", "bulky"],

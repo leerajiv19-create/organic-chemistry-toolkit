@@ -132,6 +132,14 @@ def _arrow_panel(step, *, after=False, full=False):
     from ._arrow_editor import _ledger_mol
 
     mol = _ledger_mol(step.mapped_after if after else step.mapped_before)
+    if not after and getattr(step, "electron_layout", None):
+        from rdkit import Chem
+        conf = Chem.Conformer(mol.GetNumAtoms())
+        conf.Set3D(False)
+        for i, (x, y) in enumerate(step.electron_layout):
+            conf.SetAtomPosition(i, (x, y, 0))
+        mol.AddConformer(conf)
+        mol.SetBoolProp("_fixed_electron_layout", True)
     if not full and step.mechanism in {"hydroboration", "deuteroboration–oxidation"}:
         mol.SetBoolProp("_focus_arrows", True)
     radical = step.electrons_per_arrow == 1

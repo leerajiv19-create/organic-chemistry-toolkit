@@ -13,6 +13,55 @@ class _DashboardClient(NotebookClient):
         return super().remove_output_hook(msg_id, hook)
 
 
+def test_network_during_kernel_parent_update(tmp_path):
+    """Reproduce the timing-sensitive publisher failure inside an actual kernel."""
+    book = nbformat.v4.new_notebook()
+    book.cells.append(nbformat.v4.new_code_cell(r"""
+from pathlib import Path
+from unittest.mock import patch
+import organic_chemistry_toolkit as octk
+import organic_chemistry_toolkit.dashboard_ui as dashboard_ui
+
+def walk(widget):
+    yield widget
+    for child in getattr(widget, "children", ()):
+        yield from walk(child)
+
+ui = octk.dashboard("Reaction network")
+tabs = ui.children[1]
+page = tabs.children[tabs.selected_index]
+def field(name):
+    return next(w for w in walk(page) if getattr(w, "description", None) == name)
+
+field("Network start").value = "C=CCCC"
+field("Templates").value = "terminal alkene hydroboration\nalkene hydration\nalcohol to bromide"
+shell = get_ipython()
+publisher = shell.display_pub
+draw = dashboard_ui.draw_reaction_network
+def draw_during_update(*args, **kwargs):
+    shell.set_parent(shell.parent_header)
+    return draw(*args, **kwargs)
+
+with patch.object(dashboard_ui, "draw_reaction_network", side_effect=draw_during_update) as render:
+    for _ in range(2):
+        field("Run synthesis").click()
+        assert shell.display_pub is publisher
+        assert not field("Export HTML").disabled
+        assert {x for _, x in field("Destination").options} == {
+            "CCCCCO", "CCCC(C)O", "CCCCCBr", "CCCC(C)Br"}
+    assert render.call_count == 2
+field("Export HTML").click()
+report, = Path().glob("toolkit-*.html")
+html = report.read_text(encoding="utf8")
+assert "Network start: C=CCCC" in html and "CCCCCBr" in html
+assert "data:image/png" in html or "<svg" in html
+field("Templates").value = ""
+field("Run synthesis").click()
+assert shell.display_pub is publisher and field("Export HTML").disabled
+"""))
+    _DashboardClient(book, timeout=120, kernel_name="python3").execute(cwd=str(tmp_path))
+
+
 def test_starter_and_dashboard(tmp_path):
     starter = Path(__file__).parents[1] / "examples" / "Toolkit_Starter.ipynb"
     book = nbformat.read(starter, as_version=4)
@@ -147,11 +196,17 @@ assert "allowed reagent profile" in field("reagents").tooltip
 assert selector.value == "plan_retrosynthesis"
 field("inventory").value = "['CCO', 'CC(=O)O']"
 field("stock_only").value = True
+# Include the historical anhydride branch alongside the newer halide routes.
+field("top").value = "8"
 field("Run tool").click()
 routes = ui.last_result["steps"].groupby("route", sort=False)
-assert [group.reaction.tolist() for _, group in routes] == [
-    ["esterification"], ["alcohol mesylation", "sulfonate to acetate"],
-    ["anhydride condensation", "alcohol acetylation with acetic anhydride"]]
+paths = [tuple(group.reaction) for _, group in routes]
+assert paths[0] == ("esterification",)
+assert {("alcohol mesylation", "sulfonate to acetate"),
+        ("anhydride condensation", "alcohol acetylation with acetic anhydride"),
+        ("alcohol to bromide", "carboxylate SN2 ester formation with a primary alkyl bromide")
+        } <= set(paths)
+assert all(group.forward_product.iloc[-1] == "CCOC(C)=O" for _, group in routes)
 assert ui.last_result["steps"].check.eq("exact_match").all()
 tabs.selected_index = 2
 field("Example level").value = "Challenge"
@@ -209,17 +264,27 @@ field("Compare routes").click()
 assert not ui.last_result["found"]
 """))
     book.cells.append(nbformat.v4.new_code_cell("""
-for example in field("Example").options:
+def check_route_example(example):
     field("Example").value = example
     field("Load route example").click()
     field("Compare routes").click()
     assert not field("Export HTML").disabled, example
     assert ui.last_result["status"] == "stock matched", example
     if example == "Converge on ethyl pentanoate":
-        path = ui.last_result["steps"].query("route == 1")
+        paths = {g.iloc[-1].reaction: g for _, g in ui.last_result["steps"].groupby("route")}
+        path = paths["esterification"]
         assert len(path) == 6 and len(path.iloc[-1].depends_on) == 2
-        assert {v[1] for v in path.iloc[-1].route_origins.values()} == {"CCCC(=O)O", "CCBr", "O=C=O"}
+        direct = paths["carboxylate SN2 ester formation with a primary alkyl bromide"]
+        assert len(direct) == 5 and direct.iloc[-1].inputs == ("CCCCC(=O)O", "CCBr")
+        for branch in (path, direct):
+            assert {v[1] for v in branch.iloc[-1].route_origins.values()} == {"CCCC(=O)O", "CCBr", "O=C=O"}
+route_examples = tuple(field("Example").options)
+assert "Converge on ethyl pentanoate" in route_examples
 """))
+    # Bound the work per kernel message on machines sharing CPU with other checks.
+    for offset in range(4):
+        book.cells.append(nbformat.v4.new_code_cell(
+            f"for example in route_examples[{offset}::4]:\n    check_route_example(example)"))
     book.cells.append(nbformat.v4.new_code_cell("""
 # Exercise the ester export independently of preset ordering.
 field("Example").value = "Compare ester routes"

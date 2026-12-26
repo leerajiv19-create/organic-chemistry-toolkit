@@ -138,6 +138,18 @@ def test_synthesis_studio():
     field("Run synthesis").click()
     assert "Arrow 2: product connectivity differs" in html()
 
+    field("Studio example").value = "Advanced · Double Grignard"
+    field("Run example").click()
+    for edge, wording in (("A2", "transient ketone"), ("A3", "second equivalent")):
+        field("Inspect").value = dict(field("Inspect").options)[edge]
+        assert 'alt="Electron flow"' not in html()
+        field("Replay arrow").click()
+        assert f"Arrow {edge}" in html() and wording in html()
+        assert html().count('alt="Electron flow"') == 2
+    assert "tertiary alcohol" in html() and "secondary alcohol" not in html()
+    field("Build route PDF").click()
+    assert "application/pdf;base64,JVBER" in html()
+
 
 def test_dashboard_workflows_in_empty_home(monkeypatch, tmp_path):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)

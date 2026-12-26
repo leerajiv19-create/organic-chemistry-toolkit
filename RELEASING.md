@@ -12,6 +12,8 @@
 ## Prepare a version
 
 1. Update `project.version` in `pyproject.toml`, the changelog and the guide links.
+   Update every `/blob/v.../` tag in `PYPI.md` to that version. After publication,
+   open the rendered PyPI links and verify they resolve to the tagged guides.
 2. From a fresh virtual environment in the project folder:
 
    ```sh

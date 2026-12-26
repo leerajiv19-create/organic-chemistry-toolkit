@@ -405,21 +405,62 @@ def _expect(row, inputs, key, solvent=""):
     if "role_plan" in row.changes:
         from ._role_review import _endpoint
         return _endpoint(inputs[0], row)
-    if key in {"MeOH/H+", "EtOH/H+"} and "acid_epoxide" in row.changes:
+    if (key == "secondary amine/H+" and row.template == "enamine formation"
+            and len(inputs) == 2 and "net_inputs" in row.changes):
+        # Independently construct the neutral enamine; do not choose an E/Z geometry.
+        carbonyl, amine = inputs
+        alpha, carbon = _site(row, 1), _site(row, 2)
+        nitrogen = _site(row, 4, 1)
+        oxygens = [o for a, c, o in carbonyl.GetSubstructMatches(
+            Chem.MolFromSmarts("[CX4;!H0]-[CX3]=O"), uniquify=False) if (a, c) == (alpha, carbon)]
+        if (len(oxygens) != 1 or (nitrogen,) not in amine.GetSubstructMatches(
+                Chem.MolFromSmarts("[NH;D2;+0]")) or row.changes["net_inputs"] != "[OH3+]"
+                or row.changes.get("coproducts") != ("O", "[OH3+]")):
+            return None, row.template, "Check alpha hydrogen, amine and acid regeneration."
+        graph = Chem.RWMol(Chem.CombineMols(carbonyl, amine))
+        n = carbonyl.GetNumAtoms() + nitrogen
+        graph.GetBondBetweenAtoms(alpha, carbon).SetBondType(Chem.BondType.DOUBLE)
+        graph.GetAtomWithIdx(alpha).SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        graph.AddBond(carbon, n, Chem.BondType.SINGLE)
+        for i in (alpha, n):
+            graph.GetAtomWithIdx(i).SetNumExplicitHs(0)
+            graph.GetAtomWithIdx(i).SetNoImplicit(False)
+        graph.RemoveAtom(oxygens[0])
+        if Chem.SanitizeMol(graph, catchErrors=True):
+            return None, row.template, "Invalid enamine valence."
+        return graph, row.template, "Checked alpha C=C formation and C–N capture; no E/Z preference."
+    if ("terminal_opening" in row.changes or
+            (key in {"MeOH/H+", "EtOH/H+"} and "acid_epoxide" in row.changes)):
         from rdkit.Chem import rdChemReactions
 
-        alkoxy = "OC" if key == "MeOH/H+" else "OCC"
+        mechanism = "acidic epoxide opening"
+        if "terminal_opening" in row.changes:
+            site = row.changes["terminal_opening"]
+            incoming = {"NaOEt": "OCC", "H2O/H+": "O", "HCl": "Cl", "HBr": "Br"}.get(key)
+            aqueous = solvent.lower().strip() in {"water", "aqueous", "h2o"}
+            if aqueous and key in {"HCl", "HBr"} and row.template == "epoxide hydrolysis":
+                incoming = "O"
+            if key == "NaOEt":
+                mechanism = "epoxide opening"
+            rings = inputs[0].GetSubstructMatches(Chem.MolFromSmarts("[CH2]1[CX4][O]1"), uniquify=False)
+            if (not incoming or incoming != row.changes["incoming"] or
+                    not any(site == (a, b, o) or (key != "NaOEt" and site == (b, a, o))
+                            for a, b, o in rings)):
+                return None, mechanism, "Unexpected donor or attack site for this epoxide."
+        else:
+            incoming = "OC" if key == "MeOH/H+" else "OCC"
+            site = row.changes["acid_epoxide"]
         # Explicit donor replacement at the same ligand slot. The ring
         # digit precedes C2, just as the incoming alkoxy branch does.
         rx = rdChemReactions.ReactionFromSmarts(
-            f"[C@:1]1[C:2][O:3]1>>[C@:1]({alkoxy})[C:2][OH:3]")
+            f"[C@:1]1[C:2][O:3]1>>[C@:1]({incoming})[C:2][OH:3]")
         for (product,) in rx.RunReactants((inputs[0],)):
             sites = {a.GetIntProp("old_mapno"): (0, a.GetIntProp("react_atom_idx"))
                      for a in product.GetAtoms() if a.HasProp("old_mapno")}
-            if sites == row.sites and tuple(sites[n][1] for n in (1, 2, 3)) == row.changes["acid_epoxide"]:
+            if sites == row.sites and tuple(sites[n][1] for n in (1, 2, 3)) == site:
                 Chem.SanitizeMol(product)
                 Chem.AssignStereochemistry(product, cleanIt=True, force=True)
-                return product, "acidic epoxide opening", "Checked backside opening and retained C–O."
+                return product, mechanism, "Checked backside opening and retained C–O."
         return None, "", "Inconsistent epoxide attack site."
     if key in _internal_capture._KEYS:
         return _internal_capture._endpoint(inputs[0], row, key)

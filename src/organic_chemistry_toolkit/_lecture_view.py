@@ -8,8 +8,14 @@ from ._lecture_paths import _chapters, _lectures
 
 
 def _flow(inputs):
+    from ._lecture_replay import _comparison, _comparisons, _worked
     from .electron_flow import generate_mechanism
 
+    inputs = tuple(inputs)
+    if inputs in _comparisons:
+        return _comparison(_comparisons[inputs])
+    if inputs in _worked:
+        return _worked[inputs]()
     return generate_mechanism(*inputs[:3], second=inputs[3] if len(inputs) == 4 else None, show=False)
 
 
@@ -124,6 +130,7 @@ def _lecture_view(w, course, topic):
         from ._lecture_arrows import _conditions, _shown_products
         from ._lecture_structures import _reaction_image
 
+        inputs = report.get("branch_inputs", {}).get(number, inputs)
         products = _shown_products(inputs, report, number)
         steps = report["steps"]
         panels = [_reaction_image(w, inputs[0], ".".join(products), _conditions(inputs),
@@ -210,14 +217,19 @@ def _lecture_view(w, course, topic):
         # Select the illustrated branch, not necessarily the first or most favored.
         selected = current.get("selected") or _illustrated_path(report, course, unit, pages)
         overview = w.VBox()
-        labels = None
-        if course == "CHMB42" and unit == "2" and inputs[1] == "Br2/FeBr3":
+        branches = report.get("branch_inputs", {})
+        labels = {i: branch[2] for i, branch in branches.items()} or None
+        if not branches and course == "CHMB42" and unit == "2" and inputs[1] == "Br2/FeBr3":
             labels = _directing_sites(inputs[0], report["candidates"])
 
         def outline(rows):
             from ._answer_key import _arrow_panel
 
-            if rows[0].path == selected:
+            active = branches.get(rows[0].path, inputs)
+            if branches:
+                summary.value = (f"<b>{escape(name)} · {escape(active[2])}</b>"
+                                 f"<ol>{lines}</ol>")
+            elif rows[0].path == selected:
                 summary.value = f"<b>{escape(name)}</b><ol>{lines}</ol>"
             else:
                 alternatives = "".join(f"<li>{escape(step.action)}</li>" for step in rows)
@@ -229,8 +241,8 @@ def _lecture_view(w, course, topic):
                 draw_path(inputs, report, rows[0].path)
                 current["selected"] = rows[0].path
             panels = [w.HTML(f"<b>All {len(rows)} arrow steps · path {rows[0].path}</b> · "
-                             f"{escape(' · '.join(filter(None, inputs)))}")]
-            if labels:
+                             f"{escape(' · '.join(filter(None, active)))}")]
+            if labels and not branches:
                 site = labels[rows[0].path]
                 charges = "C2, C4 and C6" if site.startswith("meta") else "C1, C3 and C5"
                 panels.append(w.HTML(
@@ -238,7 +250,11 @@ def _lecture_view(w, course, topic):
                     f"In the σ complex, draw the positive charge at {charges} in turn. "
                     "These are resonance contributors of one intermediate."))
             for step in rows:
-                panels.append(w.HTML(f"<b>{step.step}. {escape(step.action)}</b><br>{escape(step.arrow_guide)}"))
+                caption = f"<b>{step.step}. {escape(step.action)}</b><br>{escape(step.arrow_guide)}"
+                if len(rows) == 1 and not labels:
+                    panels[0].value += "<br>" + caption
+                else:
+                    panels.append(w.HTML(caption))
                 panels.append(w.Image(value=_arrow_panel(step, full=True), format="png",
                                       layout=w.Layout(max_width="100%")))
             panels.append(w.HTML("<b>Final state</b>"))
@@ -248,8 +264,11 @@ def _lecture_view(w, course, topic):
 
         player = _player(w, report, selected, overview=outline, path_labels=labels)
         notes = "".join(f"<li>{escape(str(n))}</li>" for n in report["notes"])
-        lesson.children += (w.HTML(f"Practice model · initial path {selected} illustrates the lesson. "
-                                   "Other paths are alternatives, not later steps."
+        intro = ("Choose a separate worked example under Replay path. Check its starting structure "
+                 "and conditions before comparing products." if branches else
+                 f"Practice model · initial path {selected} illustrates the lesson. "
+                 "Other paths are alternatives, not later steps.")
+        lesson.children += (w.HTML(intro +
                                    f"<details><summary>Model assumptions</summary><ul>{notes}</ul></details>"),
                             player, overview)
 

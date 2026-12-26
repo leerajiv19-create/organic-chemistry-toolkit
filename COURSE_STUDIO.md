@@ -38,18 +38,66 @@ the snapshots do not assign atom identities across steps.
 In both views, **blue circles with −** mark negative formal charges and
 **red circles with +** mark positive ones. Read each sign next to its atom,
 even when the whole molecule is neutral. In **CHMB42 → L. 10 · Malonic
-ester synthesis**, look for the blue minus on the central carbon in
-Structure 2. It disappears when that carbon forms the new C–C bond.
+ester synthesis**, follow the negative charge through enolate formation
+and compare it with the state after the new C–C bond forms.
 
-- **Arrow playback** (98 examples): compare before and after drawings,
+- **Arrow playback** (172 examples): compare before and after drawings,
   charges and moving hydrogens. **Replay path** switches to a competing
   pathway and updates the whole sequence. **Export CDXML** saves the selected
   path. Some replays start after activation or summarize a workup; read
   the numbered explanation and model assumptions.
-- **Illustrated walkthrough** (82 examples): read the numbered explanation
+- **Illustrated walkthrough** (8 examples): read the numbered explanation
   alongside selected structures. These are teaching drawings, not independently
-  replayed electron transfers. For example, **L. 10 · Robinson annulation**
-  shows how a Michael addition sets up an intramolecular aldol condensation.
+  replayed electron transfers. For example, **Ch. 7 · Lindlar reduction**
+  shows the net effect of adding hydrogen on a catalyst surface.
+
+### Try the new playback controls
+
+1. In **CHMB42 → L. 2 · Aromatic directing effects**, open **Full mechanism**.
+   After the first attack, select **Resonance after**. Use **Compare** to
+   follow the same numbered atoms. The ortho and para paths each have four
+   modeled drawings, including oxygen donation. The meta path has three.
+   Changing steps clears the comparison. The viewer lists checked electron
+   shifts for supported closed-shell states, with a 24-drawing limit.
+2. In **L. 3 · McLafferty rearrangement**, start with the ion already formed.
+   Each fishhook moves one electron. Follow the hydrogen to oxygen and
+   identify the neutral fragment that the detector misses.
+3. In **L. 7–8 · Formaldehyde: iminium and cyclic aminal**, switch **Replay
+   path**. Check the starting amine again: these are separate experiments.
+4. In **L. 10 · Robinson annulation**, step through the eight transfers
+   and find where the second ring closes.
+
+### Practice in the mechanism editor
+
+Open **Reactions → Mechanism editor**. Under **Practice**, choose **CHMB41**
+or **CHMB42**, then a chapter or lecture and a lesson. The first number
+in a lesson is the PDF page or range. Choose **Path** before drawing:
+switching paths or lessons clears your attempts. The eight lessons marked
+**view only** have illustrations in the course tabs but no automatic grading.
+
+For example, choose **CHMB42 → Lecture 11 → 68–69 · Side-chain radical
+bromination**. Each fishhook carries one electron. Tap a source and then a
+destination. An amber dashed line marks a bond that is forming.
+
+1. Tap atom **8** and the amber **8–11** site. Then tap bond **1–11**
+   and **8–11**. The forming H–Br bond now has two electrons. Choose
+   **Check step**: the other electron of the old C–H bond is still missing.
+2. Tap **1–11** and atom **1**. The full text equivalent is
+   `8>8-11; 1-11>8-11; 1-11>1`. Check again and choose **Next step**.
+3. Draw bromine capture. **Hint** describes the change; a second click
+   identifies sources. **Show solution** opens playback with CDXML export.
+   Viewing a solution does not submit it.
+4. **Edit step** lets you revisit supplied intermediates. **Check mechanism**
+   checks all saved arrows, including their direction and multiplicity.
+   You may enter simultaneous arrows in any order. Correcting an earlier
+   answer requires checking it again.
+5. Once all steps pass, draw or type the final product and click **Compare
+   product**. Include the lesson's product fragments separated by dots,
+   with any specified stereochemistry. Omit balancing species.
+
+The editor checks the selected reference pathway. A mismatch does not
+rule out other chemically reasonable mechanisms. Choose **Custom** to
+return to your own substrate and reagent.
 
 ### Compare two mechanisms
 

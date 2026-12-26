@@ -39,8 +39,10 @@ def _player(w, report, selected, *, overview=None, path_labels=None):
     export = w.Button(description="Export CDXML", icon="download")
     caption, ledger, link = w.HTML(), w.HTML(), w.HTML()
     images = [w.Image(format="png", layout=w.Layout(width="49%")) for _ in range(2)]
+    comparisons = w.VBox()
 
     def render(*_):
+        comparisons.children = ()
         rows = paths[path.value]
         item = rows[step.value-1]
         previous.disabled = step.value == 1
@@ -95,5 +97,25 @@ def _player(w, report, selected, *, overview=None, path_labels=None):
     previous.on_click(move)
     following.on_click(move)
     export.on_click(download)
-    return w.VBox([w.HBox([path, export, link]), w.HBox([previous, play, following, step]),
-                   caption, w.HBox(images), ledger])
+    content = [w.HBox([path, export, link]), w.HBox([previous, play, following, step]),
+               caption, w.HBox(images), ledger]
+    if overview is not None:
+        before = w.Button(description="Resonance before")
+        after = w.Button(description="Resonance after")
+
+        def compare(button):
+            from ._resonance_player import _explore
+            play.playing = False
+            item = paths[path.value][step.value-1]
+            state = item.mapped_before if button is before else item.mapped_after
+            comparisons.children = ()
+            try:
+                result = _explore(w, state)
+            except (ValueError, RuntimeError) as exc:
+                result = w.HTML(f"Comparison unavailable: {escape(str(exc))}")
+            comparisons.children = (w.HTML(f"<b>{button.description} step {item.step}</b>"), result)
+
+        before.on_click(compare)
+        after.on_click(compare)
+        content.extend([w.HBox([before, after]), comparisons])
+    return w.VBox(content)

@@ -231,7 +231,7 @@ _tool_examples = {
     "formula_analysis": ("Composition", 'formula_analysis("C6H12O6")'),
     "combustion_analysis": ("Composition", "combustion_analysis(0.46069, 0.8802, 0.54045, 46.07)"),
     "verify_smiles": ("Composition", 'verify_smiles("CC(Br)CC", formula="C4H9Br", heavy_atoms=5)'),
-    "check_balance": ("Composition", 'check_balance(["CC=C", "[H][H]"], ["CCC"])'),
+    "check_balance": ("Composition", 'check_balance(["C=C", "[2H][2H]"], ["[2H]CC[2H]"], isotope_aware=True)'),
     "balance_reaction": ("Composition", 'balance_reaction(["CCO", "O=O"], ["O=C=O", "O"])'),
     "acid_base": ("Acid-base", "acid_base([-3, 1.99], pH=2)"),
     "acidic_sites": ("Acid-base", 'acidic_sites("NCC(=O)O")'),

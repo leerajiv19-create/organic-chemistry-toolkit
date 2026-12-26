@@ -35,7 +35,7 @@ synthesis_library.update(
         "aromatic nitration": "[cH:1]>>[c:1][N+](=O)[O-]",
         "aromatic bromination": _HALOGENATION_SITE + "Br",
         "aromatic chlorination": _HALOGENATION_SITE + "Cl",
-        "aromatic nitro reduction": "[c:1][N+](=O)[O-]>>[c:1]N",
+        "aromatic nitro reduction": "[c:1][N+:2](=O)[O-]>>[c:1][NH2+0:2]",
         "aromatic dehalogenation": "[c:1][Cl,Br,I]>>[cH:1]",
         # Alkene chemistry
         "alkene hydration": "[C:1]=[C:2]>>[C:1](O)[C:2]",
@@ -150,7 +150,7 @@ coupling_library.update(
         ),
         "Wittig reaction": "[CX3;!$(C(=O)[!#6;!#1]):1]=[O:2].[P+:3][C-:4]>>[C:1]=[C+0:4].[P+0:3]=[O:2]",
         "Grignard epoxide opening": "[#6:1][Mg][Cl,Br,I].[C:2]1[C:3][O:4]1>>[#6:1][C:2][C:3][OH:4]",
-        "imine formation": "[CX3;!$(C(=O)[!#6;!#1]):1]=O.[NH2:3][#6:4]>>[C:1]=[N:3][#6:4]",
+        "imine formation": "[CX3;+0;!$(C(=O)[!#6;!#1]):1]=O.[NH2;D1;+0:3]-[CX4,c:4]>>[C:1]=[NH0:3]-[*:4]",
         "reductive amination": "[CX3;!$(C(=O)[!#6;!#1]):1]=O.[NH2:3][#6:4]>>[C:1][NH:3][#6:4]",
         "Williamson ether synthesis": "[CX4:1][OH:2].[C@;X4;H2,H3:3][Cl,Br,I]>>[C:1][O:2][C@@:3]",
         "Claisen condensation": "[CX4;!H0:1][C:2](=[O:3])O[#6:4].[CH,$(C(=O)[#6]):6](=[O:7])!@O[#6]>>[C:6](=[O:7])[C:1][C:2](=[O:3])O[#6:4]",
@@ -1547,6 +1547,8 @@ def _family_rules():
     reaction_stereochemistry[_CN_ALKYL] = reaction_stereochemistry["halide to nitrile"]
     reaction_stereochemistry[_CN_SULFONATE] = reaction_stereochemistry["sulfonate to nitrile"]
     reaction_restrictions.update(_advanced_restrictions())
+    for name in ("Williamson ether synthesis", "phenol Williamson synthesis"):
+        reaction_restrictions.setdefault(name, {})["competing anhydride acylation"] = "C(=O)OC(=O)"
     # A competing acyl substitution or aqueous workup consumes an acid
     # halide before the nominal endpoint can be isolated.
     for name in ("Williamson ether synthesis", "phenol Williamson synthesis",

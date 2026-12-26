@@ -157,8 +157,8 @@ def _families():
         ("CC1SCCCS1", "CCBr"), ("CC1(CC)SCCCS1",),
     )
     yield (
-        "nitrile alpha alkylation", "[CX4;!H0:1][C:2]#[N:3].[CX4;H2,H3:4]Br>>[C:1]([C:4])[C:2]#[N:3]",
-        "[CX4:1](!@[CX4;H2,H3:4])[C:2]#[N:3]>>[C:1][C:2]#[N:3].[C:4]Br",
+        "nitrile alpha alkylation", "[C@;X4;!H0:1][C:2]#[N:3].[CX4;H2,H3:4]Br>>[C:1]([C:4])[C:2]#[N:3]",
+        "[C@;X4:1](!@[CX4;H2,H3:4])[C:2]#[N:3]>>[C:1][C:2]#[N:3].[C:4]Br",
         "Strong base then methyl or primary bromide; competing acidic sites possible",
         ("CC#N", "CCBr"), ("CCCC#N",),
     )

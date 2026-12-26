@@ -283,7 +283,7 @@ def _preference(m, partner, key, rows, medium, temperature):
             and all(b.GetBondType() == Chem.BondType.SINGLE for b in m.GetBonds())
             and m.HasSubstructMatch(Chem.MolFromSmarts("[CH2]1O[CX4;H0,H1]1-[CX4]"))):
         return ("Methoxide opens the strained ring by backside attack at the less hindered "
-                "terminal CH2. Methanol protonates the retained alkoxide.")
+                "terminal CH2. The schematic aqueous workup uses water to protonate the alkoxide.")
     if len(rows) == 1 and key in _carbon_substitution._KEYS:
         site = rows[0]["changes"]["carbon_substitution"]
         if key == _carbon_substitution._ALKYNE:

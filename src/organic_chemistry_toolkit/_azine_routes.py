@@ -12,7 +12,16 @@ _SUBSTITUTIONS = tuple(f"activated {prefix}azine substitution with a thiol"
                        for _, prefix in _HALIDES)
 _PHENOXIDES = tuple(f"activated {prefix}azine substitution with a phenol"
                     for _, prefix in _HALIDES)
-_STEPS = (*_CLOSURES, *_SUBSTITUTIONS, *_PHENOXIDES)
+_SULFONE = "methylsulfonyl azine substitution with a phenol"
+_FLUORO_ETHER = "activated aryl fluoride substitution with a phenolic oxygen"
+_STEPS = (*_CLOSURES, *_SUBSTITUTIONS, *_PHENOXIDES, _SULFONE, _FLUORO_ETHER)
+
+
+def _aryl_site():
+    from ._advanced_families import _activated_ipso
+
+    group = "[$(C#N),$([N+](=O)[O-]),$([CH]=O)]"
+    return _activated_ipso(f"c1ccccc1-{group}", f"c1ccc(-{group})cc1")
 
 
 def _families():
@@ -87,6 +96,36 @@ def _families():
             (halogen + "c1ccccn1", "Cc1ccc(O)cc1"), ("Cc1ccc(Oc2ccccn2)cc1", halogen),
         )
 
+    from ._advanced_families import _AZINE_SITES
+
+    azine = _activated_ipso(*_AZINE_SITES)
+    yield (
+        _SULFONE,
+        azine + "-[S;D4;+0:2](=[O:5])(=[O:6])-[CH3:7].[OH;D1;+0:3]-" + phenyl +
+        ">>[c:1]-[OH0:3]-[c:4].[S:2](=[O:5])(-[OH:6])-[CH3:7]",
+        azine + "-!@[O;D2;X2;+0:3]-!@" + phenyl +
+        ">>[c:1]S(=O)(=O)C.[OH:3]-[c:4]",
+        "Phenoxide attack at the azine carbon ortho or para to ring N. "
+        "Methanesulfinate leaves; methanesulfinic acid denotes formal acid workup. "
+        "Check competing ester exchange and hydrolysis. No site preference assigned.",
+        ("CS(=O)(=O)c1ccncc1", "Oc1ccccc1"), ("c1ccc(Oc2ccncc2)cc1", "CS(=O)O"),
+    )
+    # Ring nitrogens only meta to the hydroxyl: avoid lactam/lactim
+    # ambiguities of 2- and 4-hydroxypyridines. Retain the donor C-O bond.
+    donor = "[c;+0;$(c1c[c,n]c[c,n]c1):4]"
+    aryl = _aryl_site()
+    yield (
+        _FLUORO_ETHER,
+        aryl + "-[F;D1;+0:2].[OH;D1;+0:3]-" + donor +
+        ">>[c:1]-[OH0:3]-[c:4].[FH:2]",
+        aryl + "-!@[O;D2;X2;+0:3]-!@" + donor + ">>[c:1]F.[OH:3]-[c:4]",
+        "Phenol or meta-hydroxyazine with carbonate in polar aprotic medium. "
+        "Net O-arylation ortho or para to formyl, cyano or nitro on the same benzene ring. "
+        "HF is formal before base capture. Compare O/N attack and further substitution; "
+        "no preferred product assigned.",
+        ("N#Cc1ccc(F)cc1", "Oc1cccnc1"), ("N#Cc1ccc(Oc2cccnc2)cc1", "F"),
+    )
+
 
 def _restrictions():
     from ._advanced_families import _activated_ipso, _AZINE_ACTIVATION
@@ -129,6 +168,20 @@ def _restrictions():
         others = ",".join(x for x in ("F", "Cl", "Br", "I") if x != halogen)
         oxygen_rules[name] = {**phenoxide, "competing activated halide":
                               _activated_ipso(*_AZINE_ACTIVATION) + f"-[{others}]"}
+    competing = {
+        **phenoxide,
+        "protic nitrogen": "[nH,NH,NH2]",
+        "activated azine halide": haloazine,
+        "other activated aryl halide": _aryl_site() + "-[Cl,Br,I]",
+    }
+    oxygen_rules[_SULFONE] = {
+        **competing, "activated aryl fluoride": _aryl_site() + "-F",
+        "hydroxy sulfone": "[OH].cS(=O)(=O)C",
+    }
+    oxygen_rules[_FLUORO_ETHER] = {
+        **competing, "hydroxy fluoroarene": "[OH]." + _aryl_site() + "-F",
+        "competing methylsulfonyl azine": _activated_ipso(*_AZINE_ACTIVATION) + "-S(=O)(=O)C",
+    }
     return {**oxygen_rules,
             **{name: closure.copy() for name in _CLOSURES},
             **{name: substitution.copy() for name in _SUBSTITUTIONS}}

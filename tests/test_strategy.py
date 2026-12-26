@@ -23,8 +23,13 @@ def test_first_cut_and_cross_branch_lineage():
         "CCOC(C)=O", ["CCBr", "CC#N"], stock_only=True, show=False
     )
     assert result["skeletons"].iloc[0].pieces == 2
-    cut = result["disconnections"].iloc[0]
-    assert cut.reaction == "esterification"
+    cuts = result["disconnections"]
+    # Direct substitution uses the stocked bromide. The esterification
+    # branch still needs both the acid and the alcohol to be prepared.
+    direct = cuts.iloc[0]
+    assert direct.reaction == "carboxylate SN2 ester formation with a primary alkyl bromide"
+    assert direct.in_stock == ("CCBr",) and direct.same_skeleton_only == ("CC(=O)O",)
+    cut, = cuts[cuts.reaction == "esterification"].itertuples()
     assert not cut.in_stock and set(cut.same_skeleton_only) == {"CCO", "CC(=O)O"}
     last = next(
         steps.iloc[-1] for _, steps in result["steps"].groupby("route")

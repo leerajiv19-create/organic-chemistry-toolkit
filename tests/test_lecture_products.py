@@ -1,6 +1,6 @@
 """Reviewed teaching endpoints, in course menu order (not blind evaluation).
 
-Each token is one lesson. A bar separates illustrated sequences; a dot
+Each token is one lesson. A bar separates independent branches; a dot
 keeps coproducts together. Stereochemical examples specify a displayed
 representative, not a preference for that face.
 """
@@ -83,8 +83,14 @@ def test_selected_lecture_endpoints(course, units):
             if inputs:
                 report = _flow(inputs)
                 selected = _illustrated_path(report, course, unit, pages)
-                products = _shown_products(inputs, report, selected)
-                actual = [".".join(products)]
+                branches = report.get("branch_inputs", {selected: inputs})
+                actual = [".".join(_shown_products(branch, report, number))
+                          for number, branch in branches.items()]
+                if "branch_inputs" in report:
+                    assert selected == 1
+                    assert set(branches) == set(report["steps"].path)
+                    original = [seq.split()[-1] for seq in _frames[course][unit][pages].split("|")]
+                    assert list(map(_key, original)) == list(map(_key, expected.split("|"))), (unit, name)
             else:
                 actual = [seq.split()[-1] for seq in _frames[course][unit][pages].split("|")]
             assert list(map(_key, actual)) == list(map(_key, expected.split("|"))), (unit, name)

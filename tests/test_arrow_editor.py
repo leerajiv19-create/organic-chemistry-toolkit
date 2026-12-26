@@ -80,7 +80,76 @@ def test_text_only_protonation_and_capture(monkeypatch):
     assert not text.value and compare.disabled and "Step 1/" in ui[4].value
     reagent.value = "HBr/ROOR"
     load.click()
-    assert check.disabled and "No verified two-electron" in ui[9].value
+    assert not check.disabled and "Fishhooks" in ui[4].value
+    assert "bound method" not in ui[3].label
+    text.value = "3>0-3;0-1>1"
+    check.click()
+    assert "Missing 1 fishhook" in ui[9].value
+    text.value += ";0-1>3-0"
+    check.click()
+    assert not advance.disabled
+
+
+def test_course_fishhooks_whole_path_and_invalidation():
+    pytest.importorskip("anywidget")
+    ui = _open()
+    _, course, fields, conditions = ui[0].children
+    unit, lesson = fields.children
+    progress, tools, clue, solution, _ = ui[5].children
+    jump, hint, reveal, submit = tools.children
+    canvas, text = ui[6:8]
+    course.value = "CHMB42"
+    unit.value = "11"
+    lesson.index = next(i for i, (name, _) in enumerate(lesson.options)
+                        if "Side-chain radical bromination" in name)
+    assert "NBS" in conditions.value and canvas.scene["forming"] == ["8-11"]
+    hint.click()
+    assert "abstracts H" in clue.value
+    hint.click()
+    assert "Start at:" in clue.value
+    text.value = "8>8-11;1-11>8-11;1-11>1"
+    submit.click()
+    assert "Step 2: Missing" in ui[9].value
+    jump.value = 1
+    assert not clue.value and not canvas.arrows
+    text.value = "1>1-9;9-10>1-9;9-10>10"
+    submit.click()
+    assert "2/2 steps correct" in progress.value
+    reveal.click()
+    assert "Step 2 of 2" in solution.children[0].children[2].value
+    jump.value = 0
+    assert text.value.startswith("8>8-11") and not solution.children
+    text.value = "8-11>8"
+    submit.click()
+    assert "Reversed fishhook" in ui[9].value and ui[10].children[1].disabled
+    unit.value = "2"
+    lesson.index = next(i for i, (name, _) in enumerate(lesson.options) if "view only" in name)
+    assert not canvas.scene and not text.value and not ui[3].options and submit.disabled
+    assert "No verified arrow path" in ui[9].value
+    course.value = "CHMB41"
+    assert lesson.value and canvas.scene and not submit.disabled
+
+
+def test_course_duplicate_half_arrows_and_branch_change():
+    ui = _open()
+    _, course, fields, conditions = ui[0].children
+    unit, lesson = fields.children
+    course.value = "CHMB42"
+    unit.value = "3"
+    lesson.index = 1
+    check = ui[8].children[2]
+    ui[7].value = "1-2>2"
+    check.click()
+    assert "Missing 1 fishhook" in ui[9].value
+    ui[7].value += ";2-1>2"
+    check.click()
+    assert "Path complete" in ui[9].value
+    unit.value = "7–8"
+    lesson.index = next(i for i, (name, _) in enumerate(lesson.options) if "cyclic aminal" in name)
+    assert "pyrrolidine" in conditions.value and not ui[7].value
+    ui[7].value = "0>1"
+    ui[3].value = 2
+    assert "HCHO" in conditions.value and not ui[7].value
 
 
 @pytest.mark.parametrize("answer, message", [

@@ -83,6 +83,11 @@ def _stereo_check(smiles, target):
     if smiles == target:
         return "exact_match"
     a, b = map(Chem.MolFromSmiles, (smiles, target))
+    # Symmetric ring traversal can reverse both local @ tags without
+    # changing relative configuration. Compare isomeric keys before
+    # deciding that a stereocenter was left unspecified.
+    if _syn_key(a) == _syn_key(b):
+        return "exact_match"
     stripped = [Chem.Mol(m) for m in (a, b)]
     for m in stripped:
         Chem.RemoveStereochemistry(m)
@@ -203,7 +208,7 @@ _RETRO_TEMPLATES = [
     ),
     (
         "Imine from carbonyl and primary amine",
-        "[C:1]=[NX2:2][#6:3]>>[C:1]=O.[NH2:2][#6:3]",
+        "[CX3;+0;!$(C-[!#6]):1]=!@[NX2;+0:2]-[CX4,c:3]>>[C:1]=O.[NH2:2]-[*:3]",
         "imine formation",
         "C-N disconnection",
     ),
@@ -400,7 +405,7 @@ _RETRO_TEMPLATES = [
     ),
     (
         "Aniline from nitroarene reduction",
-        "[c:1][NH2]>>[c:1][N+](=O)[O-]",
+        "[c:1][NH2;+0:2]>>[c:1][NH0+:2](=O)[O-]",
         "aromatic nitro reduction",
         "Aromatic",
     ),

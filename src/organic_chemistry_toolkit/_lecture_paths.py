@@ -1,8 +1,11 @@
 """Original worked pathways, keyed by PDF page (not the printed slide number).
 
 Each | separates teaching stages, not necessarily elementary events.
-Optional playback inputs: substrate, reagent, solvent, second reactant.
+Optional prediction inputs: substrate, reagent, solvent, second reactant.
+Fixed course replays use a substrate and the displayed conditions instead.
 """
+
+from ._lecture_replay import _attach
 
 _chapters = {
     "2": [
@@ -144,7 +147,7 @@ _chapters = {
          "C–Br heterolysis leaves a tertiary cation.|Water removes a neighboring H. Its C–H electrons form the π bond, giving isobutene and hydronium. Solvent capture instead gives SN1.",
          "CC(C)(C)Br", "H2O"),
         ("118–120", "Allylic ionization",
-         "Heterolysis of an allylic C–Br bond gives a delocalized cation. The first two branches compare water capture of a practice substrate.|The two charge locations are resonance contributors of one intermediate. Move the π pair toward the cation without moving any atoms. Water can capture either end; another water removes H from the oxonium ion.|The third branch shows the lecture’s E1 example. Methanol removes a β-H from the end methyl group of the pentenyl cation, giving conjugated penta-1,3-diene."),
+         "Heterolysis of an allylic C–Br bond gives a delocalized cation. The first two branches compare water capture of a practice substrate.|The two charge locations are resonance contributors of one intermediate. Move the π pair toward the cation without moving any atoms. Water can capture either end; another water removes H from the oxonium ion.|The third branch adapts the lecture’s E1 discussion to a different acyclic substrate. Methanol removes a β-H from the end methyl group of the pentenyl cation, giving conjugated penta-1,3-diene."),
         ("121–127", "Competing SN2 and E2",
          "For substitution, methoxide attacks carbon opposite Br as Br leaves.|Alternatively, methoxide takes an anti β-H while C=C forms and Br leaves. These are parallel paths, not consecutive steps.",
          "CC(Br)CC", "NaOMe", "MeOH"),
@@ -494,8 +497,13 @@ _lectures = {
         ("63–67", "Pyridine: nucleophilic substitution",
          "Attack C2 of 2-chloropyridine with an amine. Shift ring π electrons toward N.|Transfer a proton to base. Restore the aromatic π system and expel chloride.|The amino substituent remains at C2. C4 also permits charge delocalization onto N."),
         ("68–69", "Side-chain radical bromination",
-         "Initiate a radical chain with heat or peroxide. Br• removes a benzylic H from ethylpyridine.|The resonance-stabilized radical takes Br from Br₂, releasing another Br•. NBS converts HBr into a low concentration of Br₂.|Radical recombination terminates chains. Use single-electron arrows for radical motions."),
+         "Initiate a radical chain with heat or peroxide. Br• removes a benzylic H from ethylpyridine.|The resonance-stabilized radical takes Br from Br₂, releasing another Br•. NBS converts HBr into a low concentration of Br₂.|Playback follows one propagation cycle with single-electron arrows. Initiation, NBS turnover and termination by radical recombination are outside the cycle.",
+         "CCc1ccccn1", "NBS, heat"),
         ("70", "Diazotization and pyridone formation",
          "Nitrosate the exocyclic amino group of 2-aminopyridine. Proton transfers and dehydration give a diazonium ion.|Replace the leaving N₂ with water and remove H to give 2-hydroxypyridine.|Solvent relays a proton from O to N as the ring π bonds rearrange, giving 2-pyridone."),
     ],
 }
+
+
+_attach("CHMB41", _chapters)
+_attach("CHMB42", _lectures)

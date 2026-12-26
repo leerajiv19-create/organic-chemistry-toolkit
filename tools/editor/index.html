@@ -1,15 +1,27 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Organic Chemistry Toolkit · Draw target</title>
 <link rel="stylesheet" href="editor.css">
 <style>
-body { margin:0; font:15px system-ui; color:#163949 }
+body { margin:0; font:15px system-ui; color:#163949; display:flex; flex-direction:column; height:100vh }
 header { display:flex; gap:10px; align-items:center; padding:10px; background:#eff7f7 }
 header input { flex:1; min-width:60px; padding:8px }
 header button { background:#11675d; color:white; padding:9px; border:0; border-radius:5px; cursor:pointer }
 header button:disabled { opacity:.5 }
-#editor { height:calc(100vh - 88px) }
+#editor { flex:1; min-height:0 }
+#editor svg[data-testid="canvas"] { touch-action:none; user-select:none; -webkit-user-select:none; -webkit-touch-callout:none }
+#touch-tools:not([hidden]) { display:flex; flex:none; gap:5px; overflow-x:auto; padding:4px 8px; background:#eff7f7 }
+#touch-tools button { flex:none; min-width:44px; height:44px; padding:0 10px; border:1px solid #8aafac;
+  border-radius:6px; color:#124f4a; background:white; font:600 15px system-ui; touch-action:manipulation }
+#touch-tools button:active, #touch-tools button[aria-pressed="true"] { background:#11675d; color:white }
+#touch-tools button:disabled { opacity:.5 }
+@media (any-pointer:coarse) {
+  header { padding:5px; gap:5px }
+  header button { min-height:44px; touch-action:manipulation }
+  header input { font-size:16px }
+}
 #status { padding:4px 10px }
 </style>
 <header>
@@ -18,6 +30,21 @@ header button:disabled { opacity:.5 }
   <button disabled id="load">Load</button>
   <button disabled id="use">Use drawing</button>
 </header>
+<div id="touch-tools" role="toolbar" aria-label="Touch drawing tools" hidden>
+  <button data-tool="clear-canvas">Clear</button>
+  <button data-tool="bond-single">Single</button>
+  <button data-tool="bond-double">Double</button>
+  <button data-tool="bond-triple">Triple</button>
+  <button data-tool="C-button">C</button>
+  <button data-tool="N-button">N</button>
+  <button data-tool="O-button">O</button>
+  <button data-tool="hand">Pan</button>
+  <button data-tool="erase">Erase</button>
+  <button data-tool="undo">Undo</button>
+  <button data-tool="redo">Redo</button>
+  <button data-tool="zoom-in" aria-label="Zoom in">+</button>
+  <button data-tool="zoom-out" aria-label="Zoom out">−</button>
+</div>
 <div id="status" role="status">Loading editor…</div>
 <div id="editor"></div>
 <script src="editor.js"></script>

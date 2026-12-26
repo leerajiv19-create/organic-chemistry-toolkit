@@ -186,8 +186,16 @@ def verify_smiles(
     )
 
 
-def check_balance(reactants, products):
-    """Check a complete equation using two lists of SMILES or (SMILES, positive coefficient) pairs. Deltas = products minus reactants, including H and net charge."""
+def check_balance(reactants, products, *, isotope_aware=False):
+    """Check two lists of SMILES or (SMILES, positive coefficient) pairs.
+
+    Deltas = products minus reactants, including H and net charge. By default
+    isotopes count toward their element. With isotope_aware=True, explicit
+    labels such as [2H] and [13C] count separately from unlabeled H and C.
+    This checks totals, not label positions or atom maps.
+    """
+    if not isinstance(isotope_aware, bool):
+        raise ValueError("isotope_aware must be True or False.")
 
     def total(items):
         if not isinstance(items, (list, tuple)) or not items:
@@ -199,7 +207,10 @@ def check_balance(reactants, products):
                 raise ValueError("Coefficients must be positive integers.")
             mol = Chem.AddHs(_parse_smiles(smi))
             for atom in mol.GetAtoms():
-                result[atom.GetSymbol()] += n
+                key = atom.GetSymbol()
+                if isotope_aware and atom.GetIsotope():
+                    key = f"[{atom.GetIsotope()}{key}]"
+                result[key] += n
             result["charge"] += n * Chem.GetFormalCharge(mol)
         return result
 

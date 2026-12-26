@@ -99,7 +99,41 @@ def _sources(step):
     return "; ".join(lines) or "Not mapped"
 
 
-def _guidance(reaction):
+def _grignard_guide(product):
+    """Describe the selected alcohol without implying an atom-mapped replay."""
+    guide = ("Grignard addition (schematic example): The C–Mg bond supplies the electron pair "
+             "for a new C–C bond at the carbonyl carbon. The C=O π electrons move to "
+             "oxygen. Acidic workup protonates the alkoxide.")
+    mol = Chem.MolFromSmiles(product) if product else None
+    if mol is None:
+        return guide
+    sites = mol.GetSubstructMatches(Chem.MolFromSmarts("[C;X4]-[O;H1;+0]"))
+    if len(sites) == 1:
+        carbon = mol.GetAtomWithIdx(sites[0][0])
+        degree = sum(atom.GetAtomicNum() == 6 for atom in carbon.GetNeighbors())
+        if degree in (1, 2, 3):
+            kind = ("primary", "secondary", "tertiary")[degree - 1]
+            guide += f" The product is a {kind} alcohol."
+    return guide
+
+
+def _guidance(reaction, product=None):
+    from ._carboxylate449 import _STEPS
+
+    if reaction in _STEPS:
+        return ("Carboxylate SN2: base removes the acid proton. A carboxylate oxygen attacks "
+                "the primary alkyl carbon from the back as the carbon–halogen bond breaks "
+                "to halide. The new O–C bond forms the ester.")
+    if reaction == "Grignard epoxide opening":
+        return ("The C–Mg bond supplies the electron pair for backside attack at an epoxide "
+                "carbon, usually the less hindered one. Its C–O bond breaks toward oxygen. "
+                "Protonate the resulting alkoxide only after ring opening.")
+    if reaction == "ester Grignard acyl substitution":
+        return ("The first C–Mg pair attacks the ester carbonyl. The tetrahedral alkoxide "
+                "reforms C=O and expels alkoxide. The transient ketone reacts with a second "
+                "equivalent of the same RMgX before workup.")
+    if reaction == "Grignard addition":
+        return _grignard_guide(product)
     if reaction in ("alkene bromomethoxylation", "alkene chloromethoxylation"):
         return ("Bridge the double bond with a halonium ion → methanol opens it from the opposite "
                 "face → deprotonate. The methoxy carbon comes from solvent. Check both alkene geometries.")
@@ -123,7 +157,7 @@ def _details(step):
     fields = [
         ("Reagents / conditions", step["conditions"]),
         ("Rationale", " ".join(filter(None, (step["rationale"], step["site_reason"])))),
-        ("Mechanism guide", _guidance(step["reaction"])),
+        ("Mechanism guide", _guidance(step["reaction"], step["forward_product"])),
         ("Stereo", f"{step['check'].replace('_', ' ')} · {step['stereo_scope']}. {step['stereo']}"),
         ("Selectivity", step["selectivity"]),
         ("Protection & cautions", " ".join(step["cautions"]) or "None flagged by this model."),
@@ -160,13 +194,47 @@ def _details(step):
     )
 
 
-def _replay(step):
+def _panels(frames):
     from base64 import b64encode
     from ._answer_key import _arrow_panel
+
+    html = []
+    for frame in frames.itertuples():
+        png = b64encode(_arrow_panel(frame)).decode("ascii")
+        html.append(f"<p>{escape(frame.action)}<br>{escape(frame.arrow_guide)}</p>"
+                    f'<img alt="Electron flow" style="max-width:100%" src="data:image/png;base64,{png}">')
+    return "".join(html)
+
+
+def _replay(step):
     from ._route_reagents import _inputs, _matches, _profiles
     from .electron_flow import _donors, generate_mechanism
+    from .templates import reaction_conditions
 
+    unavailable = "No arrow replay matched this exact template and forward product. See the mechanism guide."
     profile = step.get("reagent_profile") or step["conditions"].split(" · ")[0]
+    reaction = step["reaction"]
+    if reaction in {"Grignard addition", "ester Grignard acyl substitution"}:
+        from ._grignard_replay import _ESTER, _intermediate
+        from ._grignard_scope import _DRY
+
+        settings = step.get("settings", {})
+        if (len(step["inputs"]) != 2 or not all(step["inputs"])
+                or profile not in {"", reaction, reaction_conditions[reaction], "Grignard", "RMgX"}
+                or settings.keys() - {"solvent", "temperature", "enumerate_faces"}
+                or "".join(settings.get("solvent", "").lower().split()) not in _DRY):
+            return unavailable
+        if reaction == _ESTER and profile not in {"Grignard", "RMgX"}:
+            frames = _intermediate(step)
+            if frames is None:
+                return unavailable
+            return ("<b>Matching model: Grignard · ester addition and elimination</b>"
+                    "<p>First equivalent only: the transient ketone is not an isolated product. "
+                    "The ledger reserves a second equivalent of the same RMgX for ketone addition "
+                    "and two hydronium ions for later workup of both alkoxides. MgX+ represents "
+                    "the counterion. No proton transfer occurs in this step.</p>" + _panels(frames)
+                    + f"<p>Transient ketone: <code>{escape(step['forward_product'])}</code></p>")
+        profile = "Grignard"
     keys = [profile] if profile in _profiles else _profiles
     for key, path, row, others in _matches(step, [k for k in keys if k in _donors]):
         flow = generate_mechanism(**_inputs(step, key), path_number=path, show=False)
@@ -178,14 +246,15 @@ def _replay(step):
             continue
         html = [f"<b>Matching model: {escape(key)} · {escape(row.mechanism)}</b>",
                 f"<p>{escape(flow['reasoning'])}</p>", f"<p>{escape(row.assessment_reason)}</p>"]
-        for frame in frames.itertuples():
-            png = b64encode(_arrow_panel(frame)).decode("ascii")
-            html.append(f"<p>{escape(frame.action)}<br>{escape(frame.arrow_guide)}</p>"
-                        f'<img alt="Electron flow" style="max-width:100%" src="data:image/png;base64,{png}">')
+        if reaction == "Grignard addition":
+            html.append("<p>This step uses one equivalent of RMgX and then one workup proton. "
+                        "After ester substitution this is the second equivalent; the displaced "
+                        "alkoxide also needs a workup proton and is outside this ketone ledger.</p>")
+        html.append(_panels(frames))
         html.append("<p>Other predicted sets: " + escape("; ".join(" + ".join(g) for g in others)
                                                         or "none returned") + "</p>")
         return "".join(html) + escape(" ".join(flow["notes"]))
-    return "No arrow replay matched this exact template and forward product. See the mechanism guide."
+    return unavailable
 
 
 def _route_view(w, result, use_structure, *, exact_target=None, replan=None, open_board=None):

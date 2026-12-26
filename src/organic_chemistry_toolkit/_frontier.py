@@ -14,7 +14,7 @@ from ._thp_routes import _STEPS as _THP_STEPS
 from ._isoxazole_routes import _STEPS as _ISOXAZOLE_STEPS
 from ._advanced_families import (
     _DISCOVERY_STEPS,
-    _NBH, _AUX_RELEASE, _ACYL_AUX, _SULFIDE_ROUTE, _BENZYLIC_HYDROGENOLYSIS,
+    _NBH, _AUX_RELEASE, _ACYL_AUX, _SULFIDE_ROUTE, _BENZYLIC_HYDROGENOLYSIS, _ALKYNE_RELEASE,
     _SULFAMATE_STEPS, _DMP_STEPS, _PYRAZOLE_CHLORINATION, _SCN_STEPS, _SCN_ACTIVATION,
     _THIOETHER_STEPS, _NBS_METHYL, _BENZOTHIOPHENE, _URACIL_STEPS, _RING_DONORS, _THIO_KETONE,
     _EXPLICIT_PARTNERS, _AMINE_ANHYDRIDE, _KETONE_ACYL, _PYRAZOLE_CLOSURES, _ISOINDOLINE_STEPS,
@@ -36,7 +36,7 @@ _bridges = (
     _KETONE_ACYL, *_PYRAZOLE_CLOSURES, *_ISOINDOLINE_STEPS, *_CAPTURE_STEPS,
     *_THIOETHER_STEPS, _NBS_METHYL, *_URACIL_STEPS, *_EXPLICIT_PARTNERS,
     *_SULFAMATE_STEPS, *_DMP_STEPS, _PYRAZOLE_CHLORINATION, *_SCN_STEPS,
-    _BENZYLIC_HYDROGENOLYSIS,
+    _BENZYLIC_HYDROGENOLYSIS, _ALKYNE_RELEASE,
     *_SULFIDE_ROUTE,
     _NBH, _AUX_RELEASE, "secondary amine reductive amination", "LiAlH4 nitrile reduction",
     *_SULFONYL_STEPS, _O_SULFONYL, _CN_SULFONATE, _VINYL_ETHER,
@@ -83,6 +83,7 @@ _bridges = (
     "Sonogashira coupling", "Heck coupling",
     "halide to primary amine", "azide reduction", "NaBH4 ketone reduction",
     "Cbz alcohol deprotection", "Fmoc alcohol deprotection", "Cbz amine deprotection",
+    "Fmoc deprotection",
     "aryl alkyl urea formation", "aryl alkyl thiourea formation", "diaryl sulfide coupling",
     "acetylide alkylation", "internal alkene hydroboration", "sulfonate elimination",
     "Lindlar reduction", "dissolving metal reduction", "terminal alkyne hydration",
@@ -213,13 +214,190 @@ def _forward_index(stock, depth, budget, issues, excluded, priority):
     return incoming, expanded, truncated
 
 
-def _priority_function(search, stock, incoming):
+def _retained_partner(mol, partner):
+    """Recognize one new C–X bond to an otherwise intact stock X–H partner."""
+    # Symmetry can map the same atom set with the original NH on a
+    # different ring nitrogen. Check embeddings, not just sets of atoms.
+    for match in mol.GetSubstructMatches(partner, useChirality=True, uniquify=False):
+        joined = False
+        for atom, index in zip(partner.GetAtoms(), match):
+            actual = mol.GetAtomWithIdx(index)
+            if atom.GetIsotope() != actual.GetIsotope() or atom.GetFormalCharge() != actual.GetFormalCharge():
+                break
+            if actual.GetDegree() == atom.GetDegree() and actual.GetTotalNumHs() == atom.GetTotalNumHs():
+                continue
+            if (joined or atom.GetAtomicNum() not in (7, 8, 16)
+                    or actual.GetTotalNumHs() + 1 != atom.GetTotalNumHs()
+                    or actual.GetDegree() != atom.GetDegree() + 1):
+                break
+            joined = any(b.GetOtherAtomIdx(index) not in match and b.GetOtherAtom(actual).GetAtomicNum() == 6
+                         and b.GetBondType() == Chem.BondType.SINGLE for b in actual.GetBonds())
+            if not joined:
+                break
+        else:
+            if joined:
+                return True
+    return False
+
+
+# Require two carbon neighbours: the carbonyl itself satisfies a one-carbon query.
+_ACYL_DONOR = Chem.MolFromSmarts("[#6]-[CX3;+0](=[O;D1])-!@[Cl,Br,$([OX2;+0](-[#6])-[#6])]")
+_ACYL_JOIN = Chem.MolFromSmarts("[#6]-[CX3;+0](=[O;D1])-!@[c,n,N,O,S;H0,H1;+0]")
+_HALIDE_DONOR = Chem.MolFromSmarts("[CH2,CH3,c;+0]-!@[F,Cl,Br,I;D1]")
+_HETERO_JOIN = Chem.MolFromSmarts("[CH2,CH3,c;+0]-!@[N,O,S,n;H0,H1;+0]")
+
+
+def _joined_parts(mol, carbon, site):
+    """Label the donor end and return the intact hydrogen-capped partner."""
+    bond = mol.GetBondBetweenAtoms(carbon, site)
+    split = Chem.FragmentOnBonds(mol, [bond.GetIdx()], dummyLabels=[(0, 0)])
+    dummy = next(a for a in split.GetAtomWithIdx(site).GetNeighbors() if not a.GetAtomicNum())
+    dummy.SetAtomicNum(1)
+    indices = []
+    arm, partner = Chem.GetMolFrags(split, asMols=True, sanitizeFrags=False, fragsMolAtomMapping=indices)
+    if site in indices[0]:
+        arm, partner = partner, arm
+    return Chem.MolToSmiles(arm), partner
+
+
+def _halide_arms(feeds):
+    for feed in feeds:
+        if "." in feed or "*" in feed or not any(x in feed for x in ("Cl", "Br", "I", "F")):
+            continue
+        mol = Chem.MolFromSmiles(feed)
+        for carbon, halogen in mol.GetSubstructMatches(_HALIDE_DONOR):
+            # A primary alkyl fluoride is not an ordinary SN2 donor.
+            if mol.GetAtomWithIdx(halogen).GetAtomicNum() == 9 and not mol.GetAtomWithIdx(carbon).GetIsAromatic():
+                continue
+            yield _joined_parts(mol, carbon, halogen)[0]
+
+
+def _halide_meeting(smiles, arms, prepared):
+    """Order a substitution when both full fragments meet, not just carbon graphs."""
+    if "." in smiles or "*" in smiles:
+        return False
+    mol = Chem.MolFromSmiles(smiles)
+    for carbon, site in mol.GetSubstructMatches(_HETERO_JOIN):
+        arm, partner = _joined_parts(mol, carbon, site)
+        if arm in arms and not Chem.SanitizeMol(partner, catchErrors=True):
+            if Chem.MolToSmiles(Chem.RemoveHs(partner)) in prepared:
+                return True
+    return False
+
+
+def _acyl_splits(smiles, pattern):
+    """Key a transferable arm at its attachment point; cap the other side with H."""
+    if "." in smiles or "*" in smiles or "O" not in smiles or "=" not in smiles:
+        return
+    mol = Chem.MolFromSmiles(smiles)
+    # Either side of a diaryl ketone can be the transferred arm.
+    for _, carbon, _, site in mol.GetSubstructMatches(pattern, uniquify=False):
+        yield _joined_parts(mol, carbon, site)
+
+
+def _acyl_meeting(smiles, arms, prepared):
+    """Match an intact one-step product before acylation, never accept a route."""
+    for arm, partner in _acyl_splits(smiles, _ACYL_JOIN):
+        if arm not in arms:
+            continue
+        if Chem.SanitizeMol(partner, catchErrors=True):
+            continue
+        if Chem.MolToSmiles(Chem.RemoveHs(partner)) in prepared:
+            return True
+    return False
+
+
+@lru_cache(None)
+def _mapped_motifs(name):
+    """Join query positions by template map, never by serialized atom order."""
+    if len(_patterns(name)) != 2:
+        return ()
+    rule = rdChemReactions.ReactionFromSmarts(reaction_registry[name]["smarts"])
+    # GetProductTemplate returns a view owned by the reaction.
+    product = Chem.Mol(rule.GetProductTemplate(0))
+    positions = {a.GetAtomMapNum(): a.GetIdx() for a in product.GetAtoms() if a.GetAtomMapNum()}
+    if len(positions) < 7:
+        return ()
+    slots = []
+    for slot in _patterns(name):
+        pairs = [(a.GetIdx(), positions[a.GetAtomMapNum()]) for a in slot.GetAtoms()
+                 if a.GetAtomMapNum() in positions]
+        if 3 <= len(pairs) < len(positions):
+            slots.append((slot, product, pairs))
+    return tuple(slots)
+
+
+def _stock_motifs(stock, excluded):
+    """Index full donor matches, including the labels on the surviving atoms."""
+    by_size = defaultdict(list)
+    for s in sorted(stock):
+        if "." not in s and "*" not in s:
+            mol = Chem.MolFromSmiles(s)
+            by_size[mol.GetNumAtoms()].append(mol)
+    for name in _DISCOVERY_STEPS:
+        if name in excluded:
+            continue
+        for query, product, pairs in _mapped_motifs(name):
+            for mol in by_size[query.GetNumAtoms()]:
+                seen = set()
+                for match in mol.GetSubstructMatches(query, useChirality=True, uniquify=False, maxMatches=64):
+                    labels = tuple((j, mol.GetAtomWithIdx(match[i]).GetAtomicNum(),
+                                    mol.GetAtomWithIdx(match[i]).GetIsotope()) for i, j in pairs)
+                    if labels not in seen:
+                        seen.add(labels)
+                        yield product, labels
+
+
+def _has_stock_motif(mol, motifs):
+    for query, labels in motifs:
+        for match in mol.GetSubstructMatches(query, uniquify=False, maxMatches=64):
+            if all(mol.GetAtomWithIdx(match[i]).GetAtomicNum() == element and
+                   mol.GetAtomWithIdx(match[i]).GetIsotope() == isotope for i, element, isotope in labels):
+                return True
+    return False
+
+
+def _priority_function(search, stock, incoming, *, max_steps=None, excluded=(), supported_joins=()):
     # Only a direct edge from actual stock qualifies. A deeper forward
     # proposal may itself require several unresolved preparations.
     ready = {s for s, edges in incoming.items()
              if any(all(feed in stock for feed in inputs) for inputs, _ in edges)}
     graphs = _carbon_graphs(stock)
     nearby = _carbon_graphs(incoming)
+    split_feeds = [Counter(g.split(".")) for g in graphs if "." in g]
+    # A complete N/O/S partner plus the skeleton of a one-step stock
+    # product is stronger evidence than an arbitrary carbon partition.
+    partners = defaultdict(list)
+    ready_graphs = _carbon_graphs(ready)
+    acyl_arms = set()
+    halide_arms = set()
+    prepared_halides = set()
+    prepared_acyl = set()
+    prepared = set()
+    motifs = ()
+    if ready_graphs and search in ("guided", "hybrid", "learned"):
+        if max_steps is not None and max_steps >= 3:
+            motifs = tuple(_stock_motifs(stock, excluded))
+        acyl_arms = {arm for feed in stock for arm, _ in _acyl_splits(feed, _ACYL_DONOR)}
+        halide_arms = set(_halide_arms(stock))
+        if acyl_arms or halide_arms or (max_steps and max_steps >= 3):
+            # A net carbon deficit rules out this edge as evidence for a
+            # fully supplied partner. Equal counts are not proof of tracing.
+            prepared = {s for s in ready if any(
+                all(x in stock for x in inputs) and sum(_skeleton(x)[1] for x in inputs) >= _skeleton(s)[1]
+                for inputs, _ in incoming[s])}
+            if max_steps and max_steps >= 3:
+                # Either side may be made first. Keep the orientations
+                # separate: two prepared partners would need an extra step.
+                prepared_halides = set(_halide_arms(prepared))
+                prepared_acyl = {arm for s in prepared for arm, _ in _acyl_splits(s, _ACYL_DONOR)}
+        for feed in stock:
+            graph = _skeleton(feed)[0]
+            if graph and "." not in feed and any(x in feed for x in ("N", "O", "S", "nH")):
+                partner = Chem.MolFromSmiles(feed)
+                if any(a.GetAtomicNum() in (7, 8, 16) and a.GetTotalNumHs() for a in partner.GetAtoms()):
+                    partners[graph].append(partner)
+    partner_parts = [(Counter(g.split(".")), candidates) for g, candidates in partners.items()]
     counts = {_skeleton(s)[1] for s in stock}
 
     def environments(s):
@@ -239,11 +417,28 @@ def _priority_function(search, stock, incoming):
         hint = _stock_hint(stock)
 
     @lru_cache(None)
-    def distance(s):
+    def distance(s, allow_join, allow_acyl):
         if s in incoming:
+            return 1
+        if allow_join and s in supported_joins and search in ("guided", "hybrid", "learned"):
+            return 0
+        if allow_acyl and ((prepared_halides and _halide_meeting(s, prepared_halides, stock)) or
+                           (prepared_acyl and _acyl_meeting(s, prepared_acyl, stock))):
+            # Both fragments match exactly. A real one-step meeting still
+            # has the separate ready bonus, and replay charges both steps.
+            return 0
+        if allow_acyl and prepared and (
+                (acyl_arms and _acyl_meeting(s, acyl_arms, prepared)) or
+                (halide_arms and _halide_meeting(s, halide_arms, prepared))):
+            # Stronger than a skeleton match but no exact-meeting bonus.
             return 1
         graph, size, _, rings, _ = _skeleton(s)
         if graph in graphs:
+            return 2
+        # A multi-atom stock partner can enter a new ring or form C-C
+        # bonds, destroying a skeleton match. This is only a queue hint:
+        # no second forward layer, new intermediate or free reaction.
+        if allow_acyl and motifs and _has_stock_motif(Chem.MolFromSmiles(s), motifs):
             return 2
         if graph in nearby:
             return 3
@@ -251,11 +446,24 @@ def _priority_function(search, stock, incoming):
         # fragment without changing their C-C edges (e.g. N-alkylation).
         if "." in graph:
             parts = graph.split(".")
+            components = Counter(parts)
+            if allow_join:
+                for fragment, candidates in partner_parts:
+                    if fragment < components and ".".join(sorted((components - fragment).elements())) in ready_graphs:
+                        mol = Chem.MolFromSmiles(s)
+                        if any(_retained_partner(mol, partner) for partner in candidates):
+                            return 2
             for part in set(parts) & graphs:
                 rest = parts.copy()
                 rest.remove(part)
                 if ".".join(rest) in nearby:
                     return 4
+            # Removing heteroatoms can split a single stock molecule into
+            # several carbon components. Consume the entire multiset once.
+            if split_feeds:
+                for feed in split_feeds:
+                    if feed < components and ".".join(sorted((components - feed).elements())) in nearby:
+                        return 4
         # A guide, not a lower bound: large fragments and rings are often
         # cheaper to obtain by coupling than by changing one group at a time.
         if known:
@@ -269,7 +477,11 @@ def _priority_function(search, stock, incoming):
         cost = sum(_cost(step) for step in chain)
         # Each distinct unsatisfied molecule needs at least one producing step.
         bound = cost + len(missing)
-        guide = sum(distance(s) for s in missing)
+        # Preparing a partner and then coupling it takes at least two
+        # operations. With one left, keep only the ordinary distance hint.
+        allow_join = max_steps is None or len(chain) + 2 <= max_steps
+        allow_acyl = max_steps is None or len(chain) + len(missing) + 1 <= max_steps
+        guide = sum(distance(s, allow_join, allow_acyl) for s in missing)
         if search == "astar":
             return (bound, guide)
         if search == "hybrid" and chain and any(s not in incoming for s in missing):

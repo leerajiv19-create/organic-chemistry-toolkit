@@ -4,6 +4,10 @@
 # Each row includes a small product witness for forward-replay checks.
 _inverses = {
     "C-C disconnection": [
+        # The last alpha hydrogen was consumed in forming the C-C bond.
+        # Break only the acyclic aldol bond; neither centre records the
+        # configuration of the planar enolate or aldehyde.
+        ("aldol addition", "[C@;X4;H0;+0:1](-[C:2]=[O:3])-!@[C@H;+0:4]-[OH:5]>>[CH:1]-[C:2]=[O:3].[CH:4]=[OH0:5]", "COC(=O)C(C)(C)C(O)c1ccccc1"),
         ("four-membered enolate closure", "[C;$(C(C(=O)O[#6])C(=O)O[#6]):2]1[CH2:3][CH2:4][CH2:5]1>>[C:2][CH2:3][CH2:4][CH2:5]Cl", "CCOC(=O)C1(CCC1)C(=O)OCC"),
         ("five-membered enolate closure", "[C;$(C(C(=O)O[#6])C(=O)O[#6]):2]1[CH2:3][CH2:4][CH2:5][CH2:6]1>>[C:2][CH2:3][CH2:4][CH2:5][CH2:6]Cl", "CCOC(=O)C1(CCCC1)C(=O)OCC"),
         ("malonic ester alkylation", "[C:1](=[O:5])([O:6][#6:7])[CX4:2]([C:3](=[O:8])[O:9][#6:10])!@[CH2,CH3:4]>>[C:1](=[O:5])([O:6][#6:7])[C:2][C:3](=[O:8])[O:9][#6:10].[C:4]Br", "CCOC(=O)C(C)C(=O)OCC"),

@@ -15,6 +15,54 @@ from jupyter_server.serverapp import list_running_servers
 from playwright.sync_api import expect, sync_playwright
 
 
+def touch_drawing(page, frame):
+    """Use actual Chromium touch input, not a synthetic mouse drag or SMILES load."""
+    tools = frame.locator("#touch-tools")
+    canvas = frame.locator('svg[data-testid="canvas"]')
+    expect(tools).to_be_visible()
+    tools.get_by_text("Clear", exact=True).tap()
+    expect(tools.get_by_text("Single", exact=True)).to_have_attribute("aria-pressed", "true")
+    expect(canvas.locator("text").filter(has_text="O").first).not_to_be_visible()
+    canvas.scroll_into_view_if_needed()
+    box = canvas.bounding_box()
+    x, y = round(box["x"] + box["width"] * .35), round(box["y"] + box["height"] * .5)
+    session = page.context.new_cdp_session(page)
+    try:
+        for end in ("touchCancel", "touchEnd"):
+            for kind, points in (("touchStart", [{"x": x, "y": y}]),
+                                 ("touchMove", [{"x": x+26, "y": y-15}]),
+                                 ("touchMove", [{"x": x+53, "y": y-30}]), (end, [])):
+                session.send("Input.dispatchTouchEvent", {"type": kind, "touchPoints": points})
+    finally:
+        session.detach()
+    # A cancelled stroke must leave no fragment. Extend the rightmost carbon
+    # by tapping, then change the new terminal atom to oxygen.
+    carbons = canvas.locator("text:visible").filter(has_text=re.compile("^C$"))
+    expect(carbons).to_have_count(2)
+
+    def rightmost():
+        atoms = [atom.bounding_box() for atom in carbons.all()]
+        atom = max(atoms, key=lambda a: a["x"])
+        return round(atom["x"] + atom["width"]/2), round(atom["y"] + atom["height"]/2)
+
+    first = rightmost()
+    page.touchscreen.tap(*first)
+    expect(carbons).to_have_count(2)
+    last = rightmost()
+    assert last[0] > first[0] + 10, (first, last)
+    tools.get_by_text("O", exact=True).tap()
+    page.touchscreen.tap(*last)
+    expect(carbons).to_have_count(1)
+    tools.get_by_text("Undo", exact=True).tap()
+    expect(carbons).to_have_count(2)
+    assert rightmost() == last
+    tools.get_by_text("Redo", exact=True).tap()
+    expect(carbons).to_have_count(1)
+    frame.locator("#use").tap()
+    frame.get_by_text("SMILES updated.", exact=True).wait_for()
+    expect(frame.locator("#structure")).to_have_value("CCO")
+
+
 def check(root):
     from PIL import Image
 
@@ -43,33 +91,37 @@ def check(root):
     with subprocess.Popen([sys.executable, "-m", "jupyterlab", "--no-browser", "--ServerApp.ip=127.0.0.1",
                            f"--ServerApp.port={port}", "--ServerApp.log_level=ERROR"], cwd=root, env=env) as server:
         try:
-            deadline = monotonic() + 60
+            deadline = monotonic() + 120
             while not (info := next(list_running_servers(runtime_dir=str(runtime)), None)):
                 if server.poll() is not None or monotonic() > deadline:
                     raise RuntimeError("JupyterLab did not start.")
                 sleep(.25)
             with sync_playwright() as pw:
                 browser = pw.chromium.launch(channel=os.environ.get("OCTK_BROWSER_CHANNEL"))
-                page = browser.new_page(viewport={"width": 1500, "height": 1100})
+                page = browser.new_page(viewport={"width": 1500, "height": 1100}, has_touch=True)
                 page.set_default_timeout(60000)
                 page.goto(info["url"] + "lab/tree/release.ipynb?token=" + token)
-                page.get_by_text("Python 3 (ipykernel) | Idle", exact=True).first.wait_for()
+                page.get_by_text("Python 3 (ipykernel) | Idle", exact=True).first.wait_for(timeout=120000)
                 cell = page.locator(".jp-Notebook .jp-CodeCell .cm-content").first
                 cell.click()
                 page.keyboard.press("Shift+Enter")
                 frame = page.frame_locator('iframe[title="Draw a molecule"]')
                 try:
-                    frame.get_by_text("Edit the molecule, then choose Use drawing.", exact=True).wait_for(timeout=30000)
+                    page.locator('iframe[title="Draw a molecule"]').wait_for(timeout=90000)
+                    frame.get_by_text("Edit the molecule, then choose Use drawing.", exact=True).wait_for(timeout=90000)
                 except Exception:
                     print(page.locator("body").inner_text()[-1800:].replace(token, "[redacted]"))
                     print("Frames:", len(page.frames))
+                    for child in page.main_frame.child_frames:
+                        print("Frame content:", child.locator("body").inner_text(timeout=3000)[-400:].replace(token, "[redacted]"))
                     raise
-                frame.locator("#structure").fill("CCO")
+                # Start with a different molecule so stale input cannot pass
+                # the touch-to-SMILES transfer check.
+                frame.locator("#structure").fill("CO")
                 frame.locator("#load").click()
                 # Wait for the actual structure to change, not just the text box.
                 expect(frame.locator("#editor svg text").filter(has_text="O").first).to_be_visible(timeout=15000)
-                frame.locator("#use").click()
-                frame.get_by_text("SMILES updated.", exact=True).wait_for()
+                touch_drawing(page, frame)
                 expect(page.locator(".widget-text").filter(has_text="Active SMILES").locator("input")
                        ).to_have_value("CCO", timeout=15000)
                 page.locator("button.widget-button").filter(has_text="Name structure").click(timeout=15000)
@@ -98,6 +150,24 @@ def check(root):
                     page.locator("button.widget-button:visible").filter(
                         has_text=re.compile(r"^\s*" + re.escape(label) + r"\s*$")).click(timeout=20000)
 
+                # The previous tab also has a Workflow dropdown. Wait for
+                # the synthesis options before Playwright binds to its select.
+                workflow = dropdown("Workflow")
+                expect(workflow.locator("option").filter(has_text="Compare reactions")).to_have_count(
+                    1, timeout=45000)
+                workflow.select_option(label="Compare reactions")
+                expect(start).to_have_value("CC(O)CC")
+                click("Run synthesis")
+                expect(page.get_by_text("Showing 3 of 4 product sets", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=15000)
+                sets = page.get_by_text("Product sets per reaction", exact=True).filter(
+                    visible=True).locator("..").locator("input")
+                sets.fill("4")
+                sets.press("Tab")
+                click("Run synthesis")
+                expect(page.get_by_text("Product set: C=CCC", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=15000)
+                dropdown("Workflow").select_option(label="Synthesis Studio")
                 click("Field guide")
                 page.locator("summary:visible").filter(has_text=re.compile("^Synthesis Studio$")).click()
                 expect(page.locator("dd:visible").filter(has_text="Second molecule consumed")).to_be_visible()
@@ -146,6 +216,17 @@ def check(root):
                 dropdown("Node").select_option(label="M2")
                 expect(node).to_have_value("CCC#N", timeout=15000)
                 dropdown("Example collection").select_option(label="General")
+                dropdown("Studio example").select_option(label="Advanced · Double Grignard")
+                click("Run example")
+                for edge in ("A2", "A3"):
+                    dropdown("Inspect").select_option(label=edge)
+                    click("Replay arrow")
+                    expect(page.get_by_text(f"Arrow {edge}", exact=True).first).to_be_visible(timeout=20000)
+                    panels = page.locator('img[alt="Electron flow"]:visible')
+                    expect(panels).to_have_count(2)
+                    for panel in panels.all():
+                        expect(panel).to_have_js_property("complete", True)
+                        assert panel.evaluate("img => img.naturalWidth > 0")
                 dropdown("Studio example").select_option(label="Advanced · E/Z fork")
                 apply_example()
                 dropdown("Edit arrow").select_option(label="A4")
@@ -217,13 +298,49 @@ def check(root):
                 expect(slide_image).to_have_js_property("naturalWidth", 240)
                 click("Hide lecture")
                 page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
-                expect(page.get_by_text("Follow the numbered structures", exact=False).first).to_be_visible()
+                expect(page.get_by_text("All 8 arrow steps", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=45000)
+                click("Next step")
+                expect(page.get_by_text("Step 2 of 8", exact=False).filter(visible=True).first).to_be_visible()
+                lecture.select_option(label="L. 2 · Aromatic directing effects")
+                expect(net).to_be_visible(timeout=20000)
+                page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
+                click("Resonance after")
+                comparison = page.get_by_text("Same nuclei, different electron placement", exact=False)
+                expect(comparison.filter(visible=True)).to_be_visible(timeout=30000)
+                dropdown("Compare").select_option(index=1)
+                click("Next step")
+                expect(comparison.filter(visible=True)).to_have_count(0)
+                lecture.select_option(label="L. 11 · Side-chain radical bromination")
+                expect(net).to_be_visible(timeout=20000)
+                page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
+                expect(page.get_by_text("Br radical abstracts H", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=30000)
+                lecture.select_option(label="L. 7–8 · Formaldehyde: iminium and cyclic aminal")
+                expect(net).to_be_visible(timeout=20000)
+                page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
+                paths = dropdown("Replay path")
+                expect(paths.locator("option:checked")).to_contain_text("Pyrrolidine", timeout=45000)
+                paths.select_option(index=1)
+                expect(page.get_by_text("HCHO, mild acid", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=45000)
+                lecture.select_option(label="L. 2 · Diazotization and diazonium substitution")
+                expect(net.first).to_be_visible(timeout=20000)
+                page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
+                expect(page.get_by_text("Follow the numbered structures", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=20000)
                 visit("Retro")
                 dropdown("Example level").select_option(label="Challenge")
                 dropdown("Example").select_option(label="Converge on ethyl pentanoate")
                 click("Load route example")
                 expect(dropdown("Reverse search").locator("option:checked")).to_have_text("Compare routes")
                 click("Compare routes")
+                expect(dropdown("Step").locator("option:checked")).to_have_text(
+                    "5 · carboxylate SN2 ester formation with a primary alkyl bromide", timeout=45000)
+                dropdown("Route").select_option(index=1)
+                expect(dropdown("Step").locator("option:checked")).to_have_text("6 · esterification")
+                # The static report has independent disclosure controls.
+                page.locator("summary:visible").filter(has_text="Route 2 · 6 steps").click()
                 expect(page.locator("details[open] b:visible").filter(
                     has_text="esterification").first).to_be_visible(timeout=45000)
                 dropdown("Example level").select_option(label="All examples")
@@ -509,6 +626,29 @@ def check(root):
                 answer.press("Tab")
                 click("Compare product")
                 expect(arrows).to_contain_text("Exact product match: CCO")
+                dropdown("Practice").select_option(label="CHMB42")
+                dropdown("Lecture").select_option(label="11")
+                dropdown("Lesson").select_option(label="68–69 · Side-chain radical bromination")
+                expect(arrows).to_contain_text("Fishhooks")
+                click("Hint")
+                expect(arrows).to_contain_text("Br radical abstracts H")
+                for site in ("8", "8-11", "1-11", "8-11", "1-11", "1"):
+                    arrows.locator(f'[data-site="{site}"]').tap()
+                expect(arrows.locator("path.octk-flow")).to_have_count(3)
+                click("Check mechanism")
+                expect(arrows).to_contain_text("Step 2: Missing")
+                dropdown("Edit step").select_option(label="2")
+                entry = arrows.locator(".widget-text:visible").filter(has_text="Arrows").locator("input")
+                expect(entry).to_have_value("")
+                entry.fill("1>1-9;9-10>1-9;9-10>10")
+                entry.press("Tab")
+                click("Check mechanism")
+                expect(arrows).to_contain_text("2/2 steps correct")
+                click("Show solution")
+                expect(arrows).to_contain_text("Step 2 of 2", timeout=20000)
+                click("Hide solution")
+                dropdown("Practice").select_option(label="Custom")
+                expect(entry).to_have_value("")
                 visit("Validation")
                 click("Run validation")
                 expect(page.get_by_text("Complete", exact=True).filter(visible=True).first).to_be_visible(timeout=30000)
@@ -517,6 +657,8 @@ def check(root):
                 click("Run sequence")
                 expect(page.locator("code:visible").filter(has_text="CC(C)[O-]")).to_be_visible(timeout=15000)
                 expect(dropdown("Inspect branch").locator("option:checked")).to_contain_text("CC(C)O")
+                expect(page.get_by_text("competing primary alcohol", exact=False).filter(
+                    visible=True)).to_have_count(0)
                 dropdown("Sequence example").select_option(label="Invert an alcohol via acetate")
                 click("Load sequence")
                 expect(page.locator(".widget-text:visible").filter(has_text="Starting SMILES").locator("input")

@@ -74,7 +74,9 @@ def check(args):
         run("-c", "from organic_chemistry_toolkit.chmc42 import course_checks; "
             "checks = course_checks(); assert checks.passed.all(), checks[~checks.passed]; "
             "print('CHMC42 checks:', len(checks))")
-        tests = ["dashboard_install", "editor", "dashboard_shell", "practice_library",
+        tests = ["dashboard_install", "dashboard_edits", "synthesis_outputs", "grignard_context", "origin_options460",
+                 "editor", "dashboard_shell", "practice_library", "transfer470", "lecture470",
+                 "autonomous_phase5", "ring_extensions", "reagent466",
                  "reaction_view", "mechanism_player", "lecture_mechanisms", "lecture_products", "endpoint_transfer", "acetal_transfer",
                  "mechanism_cdxml", "saponification_replay",
                  "fischer_replay", "self_aldol", "acid_epoxy", "metal_amount", "condition_composition",

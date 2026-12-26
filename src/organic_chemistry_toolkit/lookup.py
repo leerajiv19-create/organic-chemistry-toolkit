@@ -110,12 +110,27 @@ def reaction_allowed(mol, reaction, verbose=False):
         mol = molecule(mol)
 
     canonical = _SYNTHESIS_ALIASES.get(reaction, reaction)
-    restrictions = reaction_restrictions.get(canonical, {})
-    for group, smarts in restrictions.items():
-        pattern = _restriction_query(smarts)
-        if mol.HasSubstructMatch(pattern):
+    return _input_allowed(mol, canonical, 0, verbose)
+
+
+def _input_restrictions(reaction, slot):
+    restrictions = reaction_restrictions.get(reaction, {})
+    if reaction == "Friedel-Crafts acylation" and slot == 1:
+        # The aroyl chloride is the electrophile, not the ring undergoing
+        # substitution. Keep Lewis-base and additional carbonyl exclusions.
+        restrictions = restrictions.copy()
+        restrictions.pop("multiple deactivating halides on one ring")
+        restrictions.pop("deactivating aryl carbonyl")
+        restrictions["additional aryl carbonyl"] = "c[CX3;!$(C(=O)Cl)](=O)"
+        restrictions["multiple acid chlorides"] = "C(=O)Cl.C(=O)Cl"
+    return restrictions
+
+
+def _input_allowed(mol, reaction, slot, verbose=False):
+    for group, smarts in _input_restrictions(reaction, slot).items():
+        if mol.HasSubstructMatch(_restriction_query(smarts)):
             if verbose:
-                print(f"{canonical} blocked: contains {group}")
+                print(f"{reaction} blocked: contains {group}")
             return False
     return True
 

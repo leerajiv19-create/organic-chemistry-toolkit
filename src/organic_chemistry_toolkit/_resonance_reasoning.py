@@ -29,6 +29,112 @@ def _same_inventory(first, second):
             [b.GetStereo() for b in second.GetBonds()])
 
 
+def _drawing_forms(mol, limit=256):
+    """Bounded indexed Lewis forms. Keep bond orders, including both Kekulé drawings."""
+    from rdkit.Chem import rdDepictor
+
+    source = Chem.Mol(mol)
+    rdDepictor.Compute2DCoords(source)
+    flags = Chem.KEKULE_ALL | Chem.ALLOW_CHARGE_SEPARATION
+    supplier = Chem.ResonanceMolSupplier(source, flags, limit + 1)
+    seen, forms = set(), []
+
+    def add(form):
+        if not _same_inventory(source, form):
+            return
+        key = (tuple(a.GetFormalCharge() for a in form.GetAtoms()),
+               tuple(b.GetBondType() for b in form.GetBonds()))
+        if key not in seen:
+            seen.add(key)
+            forms.append(form)
+
+    # Some donor-substituted arenium ions give an empty supplier. Keep
+    # the actual ledger state even when only its octet form is supplied.
+    initial = Chem.Mol(source)
+    Chem.Kekulize(initial, clearAromaticFlags=True)
+    add(initial)
+    for raw in supplier:
+        form = Chem.Mol(raw)
+        # Aromatic flags would cause drawing preparation to reassign the
+        # alternating bonds and erase the distinction between contributors.
+        for atom in form.GetAtoms():
+            atom.SetIsAromatic(False)
+        for bond in form.GetBonds():
+            bond.SetIsAromatic(False)
+        form.UpdatePropertyCache()
+        add(form)
+        if len(forms) > limit:
+            return forms[:limit], True
+
+    # Include neutral phenol/aniline and ester donation, often omitted
+    # by the supplier. Continue an anionic shift along alternating bonds.
+    for form in forms:
+        # A neighbouring pi pair can fill a carbon vacancy. Alternatively
+        # a neutral O/N may donate a lone pair directly into that vacancy.
+        for vacancy in form.GetAtoms():
+            if (vacancy.GetAtomicNum() != 6 or vacancy.GetFormalCharge() != 1
+                    or vacancy.GetNumRadicalElectrons() or vacancy.GetTotalValence() != 3):
+                continue
+            for first in vacancy.GetBonds():
+                middle = first.GetOtherAtom(vacancy)
+                if (first.GetBondType() != Chem.BondType.SINGLE or first.GetBondDir()
+                        or middle.GetFormalCharge() or middle.GetNumRadicalElectrons()):
+                    continue
+                if middle.GetAtomicNum() in (7, 8):
+                    choices = [(None, middle)]
+                elif middle.GetAtomicNum() == 6:
+                    choices = [(b, b.GetOtherAtom(middle)) for b in middle.GetBonds()
+                               if b.GetBondType() == Chem.BondType.DOUBLE and not b.GetStereo()]
+                else:
+                    continue
+                for second, end in choices:
+                    if second and (end.GetAtomicNum() != 6 or end.GetFormalCharge()
+                                   or end.GetNumRadicalElectrons()):
+                        continue
+                    shifted = Chem.Mol(form)
+                    shifted.GetAtomWithIdx(vacancy.GetIdx()).SetFormalCharge(0)
+                    shifted.GetAtomWithIdx(end.GetIdx()).SetFormalCharge(1)
+                    shifted.GetBondWithIdx(first.GetIdx()).SetBondType(Chem.BondType.DOUBLE)
+                    if second:
+                        shifted.GetBondWithIdx(second.GetIdx()).SetBondType(Chem.BondType.SINGLE)
+                    shifted.UpdatePropertyCache(strict=False)
+                    if not any(a.HasValenceViolation() for a in shifted.GetAtoms()):
+                        add(shifted)
+                    if len(forms) > limit:
+                        return forms[:limit], True
+        neutral = not any(a.GetFormalCharge() for a in form.GetAtoms())
+        for donor in form.GetAtoms():
+            if donor.GetNumRadicalElectrons():
+                continue
+            if neutral:
+                if donor.GetAtomicNum() not in (7, 8):
+                    continue
+            elif donor.GetFormalCharge() != -1 or donor.GetAtomicNum() not in (6, 7, 8):
+                continue
+            for first in donor.GetBonds():
+                middle = first.GetOtherAtom(donor)
+                if (first.GetBondType() != Chem.BondType.SINGLE or middle.GetAtomicNum() != 6
+                        or middle.GetFormalCharge() or first.GetBondDir() != Chem.BondDir.NONE):
+                    continue
+                for second in middle.GetBonds():
+                    end = second.GetOtherAtom(middle)
+                    if (second.GetBondType() != Chem.BondType.DOUBLE or second.GetStereo()
+                            or end.GetFormalCharge() or end.GetAtomicNum() not in (6, 7, 8)
+                            or end.GetNumRadicalElectrons()):
+                        continue
+                    shifted = Chem.Mol(form)
+                    shifted.GetBondWithIdx(first.GetIdx()).SetBondType(Chem.BondType.DOUBLE)
+                    shifted.GetBondWithIdx(second.GetIdx()).SetBondType(Chem.BondType.SINGLE)
+                    shifted.GetAtomWithIdx(donor.GetIdx()).SetFormalCharge(donor.GetFormalCharge()+1)
+                    shifted.GetAtomWithIdx(end.GetIdx()).SetFormalCharge(-1)
+                    shifted.UpdatePropertyCache(strict=False)
+                    if not any(a.HasValenceViolation() for a in shifted.GetAtoms()):
+                        add(shifted)
+                    if len(forms) > limit:
+                        return forms[:limit], True
+    return forms, len(supplier) > limit
+
+
 def _unmapped_smiles(mol):
     copy = Chem.Mol(mol)
     for atom in copy.GetAtoms():

@@ -195,6 +195,12 @@ def _shown_products(inputs, report, number):
 
 def _conditions(inputs):
     """Overall reagents, including the actual second partner and sequential workup."""
+    from ._lecture_replay import _comparisons, _worked
+
+    if tuple(inputs) in _comparisons:
+        return _comparisons[tuple(inputs)][0][1]
+    if tuple(inputs) in _worked:
+        return "SOCl₂, pyridine" if inputs[1] == "SOCl₂" else inputs[1]
     _, key, *rest = inputs
     if key in {"Grignard", "NaOMe"}:
         from rdkit import Chem

@@ -13,7 +13,7 @@ _STEPS = tuple(
 )
 
 
-def _ring(offset, *, attached, query):
+def _ring(offset, *, attached, query, fused=False):
     # Start at the attacking N (3). The original NH is 3, 4 or 5; traversing
     # the cycle in both directions also reaches positions 7 and 6. Keep the
     # other atoms in place, including substituents and isotope labels.
@@ -26,7 +26,7 @@ def _ring(offset, *, attached, query):
             if query:
                 atom += f";D{degree};+0;R1;!$(n1nnnn1)"
         else:
-            atom = "$([c;X3]),$([nH0;D2]);+0;R1" if query else "*"
+            atom = "$([c;X3]),$([nH0;D2]);+0" + ("" if fused else ";R1") if query else "*"
         atoms.append(f"[{atom}:{3+i}]")
     return atoms[0] + "1:" + ":".join(atoms[1:]) + ":1"
 

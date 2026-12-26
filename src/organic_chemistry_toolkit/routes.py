@@ -37,7 +37,8 @@ def _rank_routes(g, strategy, k, depth):
             routes.append(
                 dict(
                     path=path,
-                    steps=steps,
+                    steps=[label for label, _ in steps],
+                    outcomes=[group for _, group in steps],
                     cost=float(cost),
                     **dict(
                         zip(
@@ -74,7 +75,7 @@ def _rank_routes(g, strategy, k, depth):
                         cost + 1 + np.dot(flags, _weights[strategy]),
                         next(serial),
                         path + [dest],
-                        steps + [label],
+                        steps + [(label, outcome)],
                         totals + flags,
                     ),
                 )

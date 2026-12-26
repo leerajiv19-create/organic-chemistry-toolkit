@@ -107,10 +107,16 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
             for i, idx in enumerate(original):
                 mol.GetAtomWithIdx(i).SetProp("atomNote", str(idx))
     Chem.Kekulize(mol, clearAromaticFlags=True)
-    rdDepictor.Compute2DCoords(mol)
+    fixed = mol.HasProp("_fixed_electron_layout") and mol.GetNumConformers()
+    if not fixed:
+        rdDepictor.Compute2DCoords(mol)
 
     width, height = 900, 500
     drawer = rdMolDraw2D.MolDraw2DCairo(width, height)
+    if fixed:
+        from rdkit.Geometry import Point2D
+        xy = mol.GetConformer().GetPositions()[:, :2]
+        drawer.SetScale(width, height, Point2D(*(xy.min(axis=0)-1.3)), Point2D(*(xy.max(axis=0)+1.3)))
     options = drawer.drawOptions()
     options.addAtomIndices = numbering and not focus and not acceptors
     options.padding = .08 if route_arrows and mol.GetNumAtoms() >= 12 else .2
@@ -157,11 +163,18 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
             from ._charge_marks import _drawing_ink
 
             ink = _drawing_ink(image, 225)
+        used = {}
+        badges = []
         for number, (source, target, curvature) in enumerate(arrows, 1):
             color = ("#155e75", "#a43270", "#854d0e", "#4338ca")[(number - 1) % 4]
             a, b = position(source), position(target)
             if route_arrows:
                 curvature = _clear_arc(a, b, curvature, ink)
+                if single_electron:
+                    # Two fishhooks can share endpoints but not the same arc.
+                    if (source, target) in used:
+                        curvature = -used[source, target]
+                    used[source, target] = curvature
             distance = np.linalg.norm(b - a)
             # Bond midpoints can be very close to the accepting atom. Leave
             # enough arc for an arrowhead and keep the number off the shaft.
@@ -197,6 +210,13 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
                 dx, dy = b - a
                 offset = curvature / 2 + (1 if curvature >= 0 else -1) * 19 / max(distance, 1)
                 bend = (a + b) / 2 + offset * np.array([-dy, dx])
+                if single_electron and route_arrows:
+                    for shift in (0, 21, -21, 42, -42):
+                        point = bend + shift * np.array([dx, dy]) / max(distance, 1)
+                        if all(np.linalg.norm(point - old) > 19 for old in badges):
+                            bend = point
+                            break
+                    badges.append(bend)
                 ax.annotate(str(number), bend, ha="center", va="center", color=color,
                             fontsize=8, bbox=dict(boxstyle="circle,pad=.18", fc="white", ec=color))
 

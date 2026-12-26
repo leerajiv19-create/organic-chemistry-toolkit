@@ -47,6 +47,10 @@ _fields = {
         "Major product requested": "Ask for a supported preference. If the model cannot rank the alternatives, inspect all candidates.",
         "Product": "In Reactions select a predicted product to reuse. In the editor enter your proposed final product as SMILES, including required stereo.",
         "Path": "Select the modeled mechanism to practice. The same substrate can have more than one pathway.",
+        "Practice / Chapter / Lecture / Lesson": "Choose Custom for your own inputs or CHMB41 or CHMB42 for course practice. Select the unit and PDF page range. View-only lessons have no graded arrow path.",
+        "Edit step": "Move between supplied intermediates without losing the arrows you entered. Changing the lesson, inputs or path clears your attempts.",
+        "Check step / Check mechanism": "Grade the current arrows or every step of the selected path. Arrow order within one step is flexible; direction, count and endpoints matter. Use Compare product separately for product stereo.",
+        "Hint / Show solution": "Ask for the action, then the electron sources. Show solution opens the worked path at the current step without filling in your answer.",
         "Arrows": "Click an electron source then its destination, or type 3>1; 1-2>2. Here 3 is an atom, 1-2 a bond. Use the displayed zero-based indices, including explicit H. Separate arrows in one step with semicolons.",
     },
     "Reaction sequences": {
@@ -89,6 +93,7 @@ _fields = {
         "Templates / Restrict to listed templates": "One allowed rule per line. Enable the restriction to search only those rules.",
         "Steps": "One operation per line, in order. For a coupling write the template name, a vertical bar and partner SMILES.",
         "Compare": "One template per line to try independently on the same starting material.",
+        "Product sets per reaction": "Maximum illustrated sets for each template. Raise this number and rerun to see more. The comparison table includes all returned sets, including those marked replay only.",
         "Choose intermediates": "Tell the chain which product to follow, for example 1=CCCCO. Separate choices with semicolons.",
         "Follow a unique major product": p["auto_major"], "Leaving group": p["leaving_group"], "Bulky base": p["bulky_base"],
         "Show / Mechanism / Check": "Select the library or analysis to display, the mechanism to illustrate, or the validation panel to run.",

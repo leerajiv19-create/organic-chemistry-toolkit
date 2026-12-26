@@ -20,8 +20,11 @@ def _families():
 
 def _restrictions():
     return {_AMMONOLYSIS: {
-        "competing acyl group or carbonyl": "C=O.C=O",
-        "free amine or thiol": "[$([NX3;H1,H2]),$([SH])]",
+        # A disubstituted urea is resonance-deactivated at both nitrogens
+        # and lacks the ester alkoxide leaving group. Still require replay.
+        "competing acyl group or carbonyl": "[C;!$(C([NH][#6])[NH][#6])]=O."
+                                           "[C;!$(C([NH][#6])[NH][#6])]=O",
+        "free amine or thiol": "[$([NX3;H1,H2;!$([NH]([#6])C(=O)[NH][#6])]),$([SH])]",
         "alkyl or sulfonyl halide": "[$([CX4][Cl,Br,I]),$(S(=O)(=O)[Cl,Br])]",
         "epoxide or conjugate acceptor": "[$([O;r3]),$(C=C-C=O)]",
     }}
@@ -124,6 +127,10 @@ _ACID = Chem.MolFromSmarts(
     "[C;X4;R0;+0](-[O;X2;+0]-[#1])(-[O+;X3](-[#1])-[C;X4;+0])(-[#6,#1])-[O;X2;+0]-[#1]")
 
 
+_CHLOROFORMATE = Chem.MolFromSmarts("[CX3;+0](=[O;D1;+0])(-[Cl;D1;+0])-O-[CX4;!H0]")
+_PHENOL_O = Chem.MolFromSmarts("[O;X2;+0](-[#1])-c1ccccc1")
+
+
 def _review_acyl(atoms, kind, first, second):
     """Review both carbonyl labels; leave legacy ketone/halide scope intact."""
     n, i = first["target"]
@@ -141,7 +148,7 @@ def _review_acyl(atoms, kind, first, second):
                for a in center.GetNeighbors()):
             return
         if not Chem.GetShortestPath(mol, center.GetIdx(), atoms[n].GetIdx()):
-            for ester, donor in ((_ESTER, _NU), (_ACTIVE, _WATER)):
+            for ester, donor in ((_ESTER, _NU), (_ACTIVE, _WATER), (_CHLOROFORMATE, _PHENOL_O)):
                 if (any(m[:2] == (center.GetIdx(), atoms[x].GetIdx())
                         for m in mol.GetSubstructMatches(ester))
                         and any(m[0] == atoms[n].GetIdx() for m in mol.GetSubstructMatches(donor))):

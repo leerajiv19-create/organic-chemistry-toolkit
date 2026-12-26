@@ -3,6 +3,7 @@ from rdkit import Chem
 from rdkit.Chem import Descriptors
 from rdkit.Chem import Draw
 from numbers import Integral
+import re
 from IPython.display import display
 from importlib import import_module
 import numpy as np
@@ -151,6 +152,28 @@ _group_patterns = {
 }
 
 
+def _unclosed_ring(text):
+    """Identify unmatched ring labels only for SMILES-like input after parsing fails."""
+    # Preserve formula lookups (N2O, PCl3, etc.) when each element appears once.
+    elements = re.findall(r"([A-Z][a-z]?)\d*", text)
+    if len(elements) == len(set(elements)) and re.fullmatch(r"(?:[A-Z][a-z]?\d*)+", text):
+        return None
+    # Ignore isotope, atom-map and hydrogen counts inside bracket atoms.
+    tokens = re.findall(r"\[[^\[\]\s]+\]|Cl|Br|[BCNOPSFIbcnops*]|%\d{2}|\d|[-=#$:/\\().]", text)
+    if "".join(tokens) != text:
+        return None
+    opened = {}
+    for i, token in enumerate(tokens):
+        if token.isdecimal() or token.startswith("%"):
+            if token in opened:
+                del opened[token]
+            else:
+                opened[token] = i
+    # A trailing number alone is ambiguous with a compound name or formula.
+    return next((label for label, i in opened.items()
+                 if i and any(t[0].isalpha() or t[0] in "[*" for t in tokens[i+1:])), None)
+
+
 def molecule(name):
     """Return a copy of an RDKit molecule, or resolve SMILES, a name, or a PubChem CID.
 
@@ -170,6 +193,11 @@ def molecule(name):
             mol = Chem.MolFromSmiles(key)
         if mol is not None:
             return mol
+        if label := _unclosed_ring(key):
+            raise ValueError(
+                f"Invalid SMILES: unclosed ring {label}. Use {label} again at the other "
+                "end of the ring bond, or remove it for an open chain."
+            )
         cache_key = ("name", key.lower())
     else:
         cid = int(name)
@@ -217,10 +245,15 @@ def view3D(name):
 
 
 def resonance(name, max_display=12):
-    """Enumerate and draw resonance structures for a molecule."""
+    """Draw indexed resonance contributors with fixed nuclei (bounded enumeration)."""
+    from ._resonance_reasoning import _drawing_forms
+    if not isinstance(max_display, int) or isinstance(max_display, bool) or max_display < 1:
+        raise ValueError("max_display must be a positive integer")
     mol = molecule(name)
-    structures = list(Chem.ResonanceMolSupplier(mol))
+    structures, capped = _drawing_forms(mol)
     print("Resonance structures:", len(structures))
+    if capped:
+        print("Search capped; more contributors may exist.")
     if not structures:
         return Draw.MolToImage(mol, size=(400, 300))
 
@@ -609,6 +642,16 @@ def partial_charges(name):
     return Draw.MolToImage(mol, size=(500, 400))
 
 
+def _chemical_copy(name):
+    """Ignore reaction bookkeeping without changing atom indices or the caller's molecule."""
+    mol = molecule(name)
+    if any(a.GetAtomMapNum() for a in mol.GetAtoms()):
+        for atom in mol.GetAtoms():
+            atom.SetAtomMapNum(0)
+        Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
+    return mol
+
+
 def _face_diagram(parent, nucleus):
     """Use shared labels when distinct environments cannot be assigned to individual atoms."""
     from .spectroscopy import _signals
@@ -638,7 +681,7 @@ def _face_diagram(parent, nucleus):
 
 def carbon_nmr(name):
     """Estimate symmetry-distinct ¹³C NMR environments using canonical ranking."""
-    mol = molecule(name)
+    mol = _chemical_copy(name)
     diagram = _face_diagram(mol, "C")
     if diagram is not None:
         return diagram
@@ -699,8 +742,10 @@ def organic(name):
 
 
 def unsaturation(name):
-    """Compute the degree of unsaturation (DBE) and display the structure."""
+    """Compute the degree of unsaturation (DBE) for one connected structure."""
     base_mol = molecule(name)
+    if len(Chem.GetMolFrags(base_mol)) != 1:
+        raise ValueError("Calculate unsaturation for one connected molecule at a time.")
     mol = Chem.AddHs(base_mol)
     elements = [atom.GetSymbol() for atom in mol.GetAtoms()]
 
@@ -733,10 +778,16 @@ def _has_unassigned_stereo(mol):
     return False
 
 
+def _isotope_connectivity(mol):
+    copy = Chem.Mol(mol)
+    Chem.RemoveStereochemistry(copy)
+    return Chem.MolToSmiles(copy)
+
+
 def compare_isomers(name1, name2):
     """Determine the isomeric relationship between two structures."""
-    mol1 = molecule(name1)
-    mol2 = molecule(name2)
+    originals = [molecule(name1), molecule(name2)]
+    mol1, mol2 = map(_chemical_copy, originals)
 
     formula1 = rdMolDescriptors.CalcMolFormula(mol1)
     formula2 = rdMolDescriptors.CalcMolFormula(mol2)
@@ -756,8 +807,12 @@ def compare_isomers(name1, name2):
         result = "Not isomers"
     elif s1 == s2:
         result = "Identical compounds"
+    elif rdMolDescriptors.CalcMolFormula(mol1, True) != rdMolDescriptors.CalcMolFormula(mol2, True):
+        result = "Different isotopic composition"
     elif c1 != c2:
         result = "Constitutional isomers"
+    elif _isotope_connectivity(mol1) != _isotope_connectivity(mol2):
+        result = "Positional isotopomers"
     elif _has_unassigned_stereo(mol1) or _has_unassigned_stereo(mol2):
         result = "Stereoisomers or same compound (unassigned stereochemistry present)"
     elif Chem.MolToSmiles(mirror, isomericSmiles=True) == s2:
@@ -767,7 +822,7 @@ def compare_isomers(name1, name2):
 
     print(result)
     return Draw.MolsToGridImage(
-        [mol1, mol2],
+        originals,
         legends=[_mol_label(name1), _mol_label(name2)],
         subImgSize=(300, 300),
     )
@@ -812,7 +867,7 @@ def carbon_types(name):
 def hydrogen_nmr(name):
     """Estimate symmetry-distinct ¹H NMR environments and proton counts."""
     from .spectroscopy import _signal_ranks
-    parent = molecule(name)
+    parent = _chemical_copy(name)
     diagram = _face_diagram(parent, "H")
     if diagram is not None:
         return diagram
@@ -822,8 +877,9 @@ def hydrogen_nmr(name):
     counts = {}
 
     for atom in mol.GetAtoms():
-        if atom.GetSymbol() == "H":
-            rank = ranks[atom.GetIdx()] if atom.GetIdx() < len(ranks) else ranks[atom.GetNeighbors()[0].GetIdx()]
+        if atom.GetAtomicNum() == 1 and atom.GetIsotope() in (0, 1):
+            site = atom.GetNeighbors()[0] if atom.GetDegree() == 1 else atom
+            rank = ranks[site.GetIdx()]
             if rank not in environments:
                 label = len(environments) + 1
                 environments[rank] = label

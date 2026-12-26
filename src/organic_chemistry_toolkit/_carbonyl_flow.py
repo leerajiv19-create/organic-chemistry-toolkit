@@ -278,19 +278,28 @@ def _grignard(m, row, partner, c, o):
 
 
 def _enamine(m, row, partner, c, o, target):
-    if not _chain(m, 8) or not _chain(partner, 7):
-        raise ValueError("Requires a straight-chain alkanal and secondary dialkylamine.")
-    aldehyde = m.GetSubstructMatch(Chem.MolFromSmarts("C-[CH2]-[CH]=O"))
+    if (partner is None or m.GetRingInfo().NumRings() or m.GetStereoGroups()
+            or any(a.GetAtomMapNum() for mol in (m, partner) for a in mol.GetAtoms())
+            or sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 1
+            or not (_chain(partner, 7) or Chem.MolToSmiles(partner) in {"C1CCNC1", "C1CCNCC1"})):
+        raise ValueError("Requires an isolated alkanal or acetone and a supported secondary amine.")
+    pattern = "[CH3]-C=O" if Chem.MolToSmiles(m) == "CC(C)=O" else "[CX4;!H0]-[CH]=O"
+    sites = m.GetSubstructMatches(Chem.MolFromSmarts(pattern))
     amine = partner.GetSubstructMatch(Chem.MolFromSmarts("C-[NH]-C"))
-    if not aldehyde or not amine:
-        raise ValueError("Requires an aldehyde with an alpha methylene and a secondary amine.")
-    beta, alpha, carbon, _ = aldehyde
+    if not sites or not amine:
+        raise ValueError("Requires an alkanal with an alpha H or acetone and a secondary amine.")
+    # Either equivalent methyl can supply the proton in acetone.
+    if row.sites.get(1) not in {(0, site[0]) for site in sites}:
+        raise ValueError("Enamine sites must identify an alpha carbon bearing hydrogen.")
+    _, alpha = row.sites[1]
     left, n, right = amine
     _check(row, "enamine formation", "enamine formation",
-           {1: (0, alpha), 2: (0, carbon), 4: (1, n), 5: (1, left), 6: (1, right)})
-    geometry, = (b.GetStereo() for b in Chem.MolFromSmiles(target).GetBonds()
-                 if b.GetBondType() == Chem.BondType.DOUBLE)
-    if geometry not in (Chem.BondStereo.STEREOE, Chem.BondStereo.STEREOZ):
+           {1: (0, alpha), 2: (0, c), 4: (1, n), 5: (1, left), 6: (1, right)})
+    product = Chem.MolFromSmiles(target)
+    alkene, = (b for b in product.GetBonds() if b.GetBondType() == Chem.BondType.DOUBLE)
+    geometry = alkene.GetStereo()
+    if (geometry == Chem.BondStereo.STEREONONE and any(
+            s.type == Chem.StereoType.Bond_Double for s in Chem.FindPotentialStereo(product))):
         raise ValueError("Select an explicit E or Z enamine.")
     n += m.GetNumAtoms()
     state = Chem.CombineMols(m, partner)
@@ -304,14 +313,23 @@ def _enamine(m, row, partner, c, o, target):
     path.step("Nitrogen forms C=N as water leaves, giving an iminium ion",
               (n, (n, c), 0.35), ((c, o), o, -0.35))
     h = path.hydrogen(alpha)
-    label = "E" if geometry == Chem.BondStereo.STEREOE else "Z"
-    path.step(f"No N–H remains: water removes alpha H; C=C forms and C=N returns a pair to N ({label})",
+    label = {Chem.BondStereo.STEREOE: " (E)", Chem.BondStereo.STEREOZ: " (Z)"}.get(geometry, "")
+    path.step(f"No N–H remains: water removes alpha H; C=C forms and C=N returns a pair to N{label}",
               (acid, (acid, h), 0.35), ((alpha, h), (alpha, c), -0.35), ((c, n), n, 0.35))
-    bond = path.state.GetBondBetweenAtoms(alpha, c)
-    refs = (beta, n) if bond.GetBeginAtomIdx() == alpha else (n, beta)
-    bond.SetStereoAtoms(*refs)
-    bond.SetStereo(geometry)
-    Chem.SetDoubleBondNeighborDirections(path.state)
+    if geometry != Chem.BondStereo.STEREONONE:
+        # Either beta substituent may be first in the input. Match the local
+        # arrangement against the exact target rather than assuming CIP order.
+        bond = path.state.GetBondBetweenAtoms(alpha, c)
+        for atom in m.GetAtomWithIdx(alpha).GetNeighbors():
+            beta = atom.GetIdx()
+            if beta == c:
+                continue
+            refs = (beta, n) if bond.GetBeginAtomIdx() == alpha else (n, beta)
+            bond.SetStereoAtoms(*refs)
+            bond.SetStereo(geometry)
+            Chem.SetDoubleBondNeighborDirections(path.state)
+            if path.matches(target, ["O", "[OH3+]"]):
+                break
     return path, ["O", "[OH3+]"]
 
 

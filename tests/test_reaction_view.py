@@ -64,6 +64,27 @@ def test_checked_path_tracks_selected_product(view):
     assert "3D approach:" not in _html(panel)
 
 
+@pytest.mark.parametrize("substrate,key,solvent,partner,n", [
+    ("CC1CO1", "HBr", "", "", 2),
+    ("CC1CO1", "H2O/H+", "water", "", 3),
+    ("CC1CO1", "NaOEt", "EtOH", "", 2),
+    ("CC(C)=O", "secondary amine/H+", "", "CNC", 6),
+])
+def test_opening_and_condensation_replay_selected_path(view, substrate, key, solvent, partner, n):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = key
+    fields["Substrate"].value = substrate
+    fields["Partner"].value = partner
+    fields["Solvent"].value = solvent
+    fields["Predict reaction"].click()
+    assert not fields["Explain selected path"].disabled
+    fields["Product"].value = fields["Product"].options[-1][1]
+    fields["Explain selected path"].click()
+    assert len(reports[-1]["steps"]) == n
+    assert set(reports[-1]["steps"].path) == {fields["Product"].value[0]}
+    assert "Independent electron count: pass" in _html(panel)
+
+
 def test_ester_aminolysis_replay_from_partner_fields(view):
     fields, reports, _, _, panel = view
     fields["Reagent"].value = "acyl chloride + nucleophile"

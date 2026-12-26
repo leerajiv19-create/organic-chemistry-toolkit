@@ -27,7 +27,7 @@ def _review(step):
         lines.append("Formed together: " + " + ".join(step.products))
     if other:
         lines.append("Other candidate sets: " + "; ".join(other))
-    lines.append(_guidance(step.template))
+    lines.append(_guidance(step.template, step.product))
     return [text for text in lines if text]
 
 

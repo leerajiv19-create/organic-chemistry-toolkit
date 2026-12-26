@@ -124,8 +124,9 @@ _levels = {
     "Challenge": {
         "Converge on ethyl pentanoate": _Exercise(
             "CCOC(=O)CCCC", "CCCC(=O)O; CCBr; O=C=O", 6,
-            "Build a five-carbon acid from a four-carbon acid and CO2. Prepare the alcohol separately. "
-            "Which two branches meet in the last step?"),
+            "Build a five-carbon acid from a four-carbon acid and CO2. Compare using ethyl bromide "
+            "directly with preparing ethanol separately. Which route joins two prepared branches?",
+            diverse=True),
         "Extend an acid and make an amide": _Exercise(
             "CNC(=O)CCCC", "CCCC(=O)O; CN; O=C=O", 5,
             "Account for all six carbons. Which carbon becomes the new carbonyl, and which stays on nitrogen?"),

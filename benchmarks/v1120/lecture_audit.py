@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 from io import BytesIO
 import re
+from xml.etree import ElementTree as ET
 
 import ipywidgets as w
 import numpy as np
@@ -14,6 +15,7 @@ from organic_chemistry_toolkit._answer_key import _arrow_panel, _cation_migratio
 from organic_chemistry_toolkit._arrow_editor import _ledger_mol
 from organic_chemistry_toolkit._lecture_arrows import _conditions, _labels, _shown_products
 from organic_chemistry_toolkit._lecture_focus import _annotate, _sites
+from organic_chemistry_toolkit._mechanism_cdxml import _cdxml
 from organic_chemistry_toolkit._reaction_focus import _MARK
 from organic_chemistry_toolkit._lecture_structures import _frames, _illustration, _reaction_image, _reaction_images
 from organic_chemistry_toolkit._lecture_view import _chapters, _lectures, _flow, _illustrated_path, _lecture_file
@@ -74,22 +76,58 @@ def _snapshot(course, unit, pages, stats, render):
                 stats["snapshot grids"] += 1
 
 
+def _check_export(report, number, path):
+    doc = ET.fromstring(_cdxml(report, number))
+    nodes = {node.attrib["id"]: node for node in doc.iter("n")}
+    used = set()
+    curves = iter(doc.iter("curve"))
+    for item, step in zip(doc.iter("step"), path.itertuples(), strict=True):
+        for _ in step.transfers:
+            assert next(curves).get("CurveType") == ("32" if step.electrons_per_arrow == 1 else "8")
+        pairs = item.attrib["ReactionStepAtomMap"].split()
+        for side, state in enumerate((step.mapped_before, step.mapped_after)):
+            for key, atom in zip(pairs[side::2], _ledger_mol(state).GetAtoms(), strict=True):
+                assert key not in used
+                used.add(key)
+                node = nodes[key]
+                assert int(node.get("AtomNumber")) == atom.GetIdx() + 1
+                assert int(node.get("Element")) == atom.GetAtomicNum()
+                assert int(node.get("Isotope", "0")) == atom.GetIsotope()
+                assert int(node.get("Charge", "0")) == atom.GetFormalCharge()
+                assert (node.get("Radical") == "Doublet") == bool(atom.GetNumRadicalElectrons())
+    assert next(curves, None) is None and used == nodes.keys()
+
+
 def _playback(course, unit, pages, inputs, stats, render):
     report = _flow(inputs)
     selected = _illustrated_path(report, course, unit, pages)
     steps = report["steps"]
     assert selected in steps.path.values
     assert set(steps.path) == set(range(1, len(report["candidates"]) + 1))
+    branches = report.get("branch_inputs", {})
+    if branches:
+        assert selected == 1 and set(branches) == set(steps.path)
+        assert len(branches) == len(_frames[course][unit][pages].split("|"))
+        stats["comparisons"] += 1
+        stats["comparison paths"] += len(branches)
     for number, path in steps.groupby("path"):
+        _check_export(report, number, path)
+        stats["CDXML exports"] += 1
         stats["paths"] += 1
         assert path.step.tolist() == list(range(1, len(path) + 1))
         assert path.verified.all() and path.independent_electrons.eq("pass").all()
         assert path.mapped_before.tolist()[1:] == path.mapped_after.tolist()[:-1]
-        products = _shown_products(inputs, report, number)
+        active = branches.get(number, inputs)
+        products = _shown_products(active, report, number)
+        if branches:
+            source = Counter(Chem.CanonSmiles(s) for s in path.iloc[0].before.split("."))
+            assert not Counter(map(Chem.CanonSmiles, active[0].split("."))) - source
+            original = _frames[course][unit][pages].split("|")[number-1].split()[-1]
+            assert Counter(map(Chem.CanonSmiles, original.split("."))) == Counter(map(Chem.CanonSmiles, products))
         actual = Counter(Chem.CanonSmiles(s) for s in path.iloc[-1].after.split("."))
         assert not Counter(map(Chem.CanonSmiles, products)) - actual
         if render:
-            picture = _reaction_image(w, inputs[0], ".".join(products), _conditions(inputs), path=path)
+            picture = _reaction_image(w, active[0], ".".join(products), _conditions(active), path=path)
             _check_image(picture.value, overall=True)
             stats["reaction images"] += 1
         for step in path.itertuples():
@@ -99,7 +137,11 @@ def _playback(course, unit, pages, inputs, stats, render):
             for (source, sink), (tail, head, _) in zip(step.transfers, step.drawing_arrows, strict=True):
                 stats["arrows"] += 1
                 assert tail == source
-                if isinstance(sink, tuple) and not before.GetBondBetweenAtoms(*sink):
+                assert step.electrons_per_arrow in (1, 2)
+                if step.electrons_per_arrow == 1:
+                    assert head == sink
+                    stats["fishhooks"] += 1
+                elif isinstance(sink, tuple) and not before.GetBondBetweenAtoms(*sink):
                     donors = source if isinstance(source, tuple) else (source,)
                     assert set(sink).difference(donors) == {head}
                     stats["new bond arrows"] += 1
@@ -120,15 +162,50 @@ def _playback(course, unit, pages, inputs, stats, render):
                     stats["arrow panels"] += 1
 
 
+def _lesson(course, unit, pages, name, inputs, render):
+    stats = Counter()
+    try:
+        if inputs:
+            _playback(course, unit, pages, inputs, stats, render)
+            stats["interactive"] += 1
+        else:
+            _snapshot(course, unit, pages, stats, render)
+            stats["illustrated"] += 1
+    except Exception as exc:
+        import traceback
+        return Counter(), (course, unit, name, traceback.extract_tb(exc.__traceback__)[-1].lineno, repr(exc))
+    return stats, None
+
+
 def main():
+    from concurrent.futures import ProcessPoolExecutor
+    from contextlib import nullcontext
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--render", action="store_true")
     parser.add_argument("--local-pages", action="store_true")
+    parser.add_argument("--jobs", type=int, default=1, help="Independent rendering processes (default: 1)")
     args = parser.parse_args()
-    assert __debug__
+    if args.jobs < 1:
+        parser.error("--jobs must be positive")
+    if not __debug__:
+        parser.error("Do not disable assertions during an audit")
+    with (ProcessPoolExecutor(args.jobs) if args.jobs > 1 else nullcontext()) as pool:
+        _audit(args, pool)
+
+
+def _audit(args, pool):
     errors = []
     for course, units in (("CHMB41", _chapters), ("CHMB42", _lectures)):
         stats = Counter()
+        # Recheck retained reference sequences, including those superseded by
+        # mapped replays. Count and render only the currently displayed mode.
+        references = Counter()
+        for unit, examples in _frames[course].items():
+            for pages in examples:
+                _snapshot(course, unit, pages, references, False)
+        print(course, "reference illustrations", references, flush=True)
+        tasks = []
         for unit, rows in units.items():
             if args.local_pages:
                 import pypdfium2 as pdf
@@ -137,17 +214,13 @@ def main():
                         assert all(1 <= int(n) <= len(doc) for n in re.findall(r"\d+", pages))
                     stats["PDFs"] += 1
             for pages, name, _, *inputs in rows:
-                try:
-                    if inputs:
-                        _playback(course, unit, pages, inputs, stats, args.render)
-                        stats["interactive"] += 1
-                    else:
-                        _snapshot(course, unit, pages, stats, args.render)
-                        stats["illustrated"] += 1
-                except Exception as exc:
-                    import traceback
-                    errors.append((course, unit, name, traceback.extract_tb(exc.__traceback__)[-1].lineno, repr(exc)))
-                    print(errors[-1], flush=True)
+                tasks.append((course, unit, pages, name, inputs, args.render))
+        results = pool.map(_lesson, *zip(*tasks)) if pool else (_lesson(*task) for task in tasks)
+        for counts, error in results:
+            if error:
+                errors.append(error)
+                print(error, flush=True)
+            stats.update(counts)
         print(course, stats, flush=True)
     assert not errors, len(errors)
 

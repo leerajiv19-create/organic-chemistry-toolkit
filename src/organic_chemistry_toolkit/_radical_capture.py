@@ -78,10 +78,17 @@ def _cycle(m, hit, tag, shift=None):
 
 
 def _predict(m, faces, notes):
+    aza = [a for a in m.GetAtoms() if a.GetAtomicNum() == 7]
+    if aza and (len(aza) != 1 or not aza[0].GetIsAromatic() or aza[0].GetTotalNumHs()
+                or not aza[0].IsInRingSize(6) or aza[0].GetDegree() != 2):
+        return None
     if (len(Chem.GetMolFrags(m)) != 1 or m.GetStereoGroups()
-            or any(a.GetAtomicNum() != 6 or a.GetFormalCharge() or a.GetNumRadicalElectrons()
+            or any(a.GetAtomicNum() not in (6, 7) or a.GetFormalCharge() or a.GetNumRadicalElectrons()
                    or a.GetIsotope() or a.GetAtomMapNum() for a in m.GetAtoms())):
         return None
+    if aza:
+        notes.append("Neutral pyridine model. Check protonation at ring nitrogen by HBr and "
+                     "further side-chain bromination; no site or face preference assigned.")
     notes.append("Propagation only: NBS maintains low Br₂ by reaction with HBr. The ledger begins "
                  "with Br₂ and a Br radical. Initiation, NBS turnover and termination are omitted.")
     rows = {}

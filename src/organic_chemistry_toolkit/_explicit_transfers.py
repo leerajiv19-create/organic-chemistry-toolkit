@@ -18,13 +18,23 @@ def _families():
     boc = "[C:4]" + arm
     retained = "[C:4](=[O:5])[O:6][C:7]"
     leaving = f"[O:11][C:12](=[O:13])[O:14][{tert}:15]"
+    # Match N once, even on a cyclic secondary amine. Map 1 is the H-count
+    # reset site in both directions, including bracketed 15N.
+    free = "[NX3;+0;$([NH2][CX4]),$([NH]([CX4])[CX4]):1]"
+    # Avoid promoting direct amine alkylation (overalkylation risk) over
+    # Boc-first N-alkylation. Leave cuts at detachable methyl/primary
+    # arms to the alkylation rule, except cyanoethyl arms which can be
+    # installed by conjugate addition before protection.
+    masked = ("[NX3;+0;$(N([CX4])[CX4]),$([NH][CX4]);"
+              "!$([NH0;!$(NCCC#N)]-!@[CX4;H2,H3]):1]")
     yield (
         _BOC_TRANSFER,
-        f"[CX4:2][NX3;+0;H2,$([NH]([CX4])[CX4]):1].[C:4]({leaving}){arm}"
-        f">>[C:2][N:1]{retained}.[O:11]=[C:12]=[O:13].[OH:14][C:15]",
-        None,
+        f"{free}.[C:4]({leaving}){arm}"
+        f">>[N:1]{retained}.[O:11]=[C:12]=[O:13].[OH:14][C:15]",
+        f"{masked}-!@{boc}>>[N:1].CC(C)(C)OC(=O)O{retained}",
         "Primary or secondary alkylamine, explicit Boc2O and mild base. Net acyl substitution with "
-        "carbonate decomposition to carbon dioxide and tert-butanol. Check competing O-acylation.",
+        "carbonate decomposition to carbon dioxide and tert-butanol. Check competing O-acylation. "
+        "For amino acids assume buffered aqueous base and neutral acid workup.",
         ("CCN", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C"), ("CCNC(=O)OC(C)(C)C", "O=C=O", "CC(C)(C)O"),
     )
     nh = "[CX4:2][NH;D2;+0:1]" + boc
@@ -65,16 +75,29 @@ def _families():
 
 
 def _restrictions():
+    # One tertiary carboxamide can be a spectator. Exclude its N and O
+    # from the carbamate counts, but keep all other functionality screened.
+    nitrogen = "[#7;!$(N([CX4])([CX4])C(=O)[#6])]"
+    oxygen = "[O;!$(O=C([#6])N([CX4])[CX4])]"
+    # Only established spectators are exempt from the second-N veto.
+    active = ("[#7;!$(N#C);!$([nH0]);!$(N(-[#6])(-[#6])-[#6]);"
+              "!$(N-C(=O));!$(N-S(=O)=O)]")
     return {
         _BOC_TRANSFER: {
-            "additional nitrogen": "[#7].[#7]", "thiol": "[SH]", "nonalcohol OH": "[OH;!$(O[CX4])]",
-            "multiple hydroxyls": "[OH].[OH]", "charged site": "[!+0]",
-            "acyl halide": "C(=O)[Cl,Br]", "alkyl halide": "[CX4][Cl,Br,I]",
+            "competing nitrogen": active + "." + active,
+            "thiol": "[SH]", "charged site": "[!+0]", "isotopic N-H": "N-[#1]",
+            # One alcohol or the acid of a substituted alpha-amino acid.
+            "other OH": "[OH;!$(O[CX4]);!$(OC(=O)[CX4]([#6])[NX3;H1,H2])]",
+            "multiple hydroxyls": "[OH].[OH]",
+            "acyl halide": "C(=O)[F,Cl,Br,I]", "alkyl halide": "[CX4][Cl,Br,I]",
+            "aldehyde": "[CH]=O", "epoxide": "[O;r3]", "isocyanate": "N=C=O",
+            "anhydride": "[#6]C(=O)OC(=O)", "Michael acceptor": "C=C-C=O",
         },
         _BOC_ALKYL: {
             "functionalized halide": "[Cl,Br,I].[!#6;!Cl;!Br;!I]",
             "halide on carbamate": "N.[Cl,Br,I]",
-            "additional nitrogen": "[#7].[#7]", "additional oxygen": "O.O.O",
+            "additional nitrogen": ".".join([nitrogen]*2), "additional oxygen": ".".join([oxygen]*3),
+            "multiple amides": "N-C=O.N-C=O.N-C=O",
             "sulfur": "[#16]", "multiple leaving groups": "[Cl,Br,I].[Cl,Br,I]",
             "protic group": "[O,S;H1]", "charged site": "[!+0]", "terminal alkyne": "[CH]#C",
         },

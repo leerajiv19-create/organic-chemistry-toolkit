@@ -1,4 +1,4 @@
-"""Guided two-electron arrow practice against generate_mechanism ledgers."""
+"""Indexed pair and fishhook practice against verified reaction and course paths."""
 
 from collections import Counter
 from html import escape
@@ -35,14 +35,18 @@ def _ledger_mol(text):
     return mol
 
 
-def _sites(mol):
+def _sites(mol, step=None):
     labels = {}
     for a in mol.GetAtoms():
         q = a.GetFormalCharge()
         symbol = ("D" if a.GetIsotope() == 2 and a.GetAtomicNum() == 1 else a.GetSymbol())
-        labels[_site(a.GetIdx())] = symbol + (f"{q:+}" if q else "")
+        labels[_site(a.GetIdx())] = symbol + (f"{q:+}" if q else "") + "•" * a.GetNumRadicalElectrons()
     for b in mol.GetBonds():
         labels[_site((b.GetBeginAtomIdx(), b.GetEndAtomIdx()))] = str(b.GetBondType()).lower()
+    if step is not None and step.electrons_per_arrow == 1:
+        for _, target, _ in step.drawing_arrows:
+            if isinstance(target, tuple):
+                labels.setdefault(_site(target), "forming bond")
     return labels
 
 
@@ -70,6 +74,19 @@ def _check(step, mol, arrows):
     expected = Counter((_site(s), _site(t)) for s, t, _ in step.drawing_arrows)
     given = Counter(arrows)
     extra, missing = given - expected, expected - given
+    if step.electrons_per_arrow == 1:
+        if extra:
+            s, t = next(iter(extra))
+            if (t, s) in missing:
+                raise ValueError(f"Reversed fishhook {s}→{t}. Start at the unpaired electron or splitting bond.")
+            if (s, t) in expected:
+                raise ValueError(f"Too many fishhooks from {s} to {t}. Each carries one electron.")
+            if any(a == s for a, _ in missing):
+                raise ValueError(f"Wrong destination for {s}→{t}. Aim at the atom or bond receiving one electron.")
+            raise ValueError(f"Unexpected source {s}. Check the radical or splitting bond.")
+        if missing:
+            raise ValueError(f"Missing {sum(missing.values())} fishhook(s). Account for each electron "
+                             "separately, including both electrons of a forming bond.")
     if extra:
         s, t = next(iter(extra))
         if (s, t) in expected:
@@ -119,7 +136,7 @@ def _compare(text, products):
     return f"Product mismatch. Check connectivity, charge and fragments. Expected: {expected}"
 
 
-def _scene(mol):
+def _scene(mol, step=None):
     rdDepictor.Compute2DCoords(mol)
     drawer = rdMolDraw2D.MolDraw2DSVG(-1, -1)
     opts = drawer.drawOptions()
@@ -136,7 +153,20 @@ def _scene(mol):
     for b in mol.GetBonds():
         i, j = b.GetBeginAtomIdx(), b.GetEndAtomIdx()
         sites[_site((i, j))] = [(x + y) / 2 for x, y in zip(sites[str(i)], sites[str(j)])]
-    return dict(svg=drawer.GetDrawingText(), sites=sites)
+    forming = []
+    if step is not None:
+        for name, label in _sites(mol, step).items():
+            if label != "forming bond":
+                continue
+            left, right = name.split("-")
+            x, y = [(a+b)/2 for a, b in zip(sites[left], sites[right])]
+            # Keep the selectable new bond clear of existing atom/bond targets.
+            while any((x-a)**2 + (y-b)**2 < 32**2 for a, b in sites.values()):
+                y += 34
+            sites[name] = [x, y]
+            forming.append(name)
+    return dict(svg=drawer.GetDrawingText(), sites=sites, forming=forming,
+                radical=step is not None and step.electrons_per_arrow == 1)
 
 
 _ESM = """
@@ -148,21 +178,24 @@ function render({model, el}) {
     parent.append(n);
     return n;
   };
-  let flow, sites, source;
+  let flow, sites, source, radical;
   function paint() {
     if (!flow) return;
     flow.replaceChildren();
+    const seen=new Set();
     for (const [s,t] of model.get("arrows")) {
       if (!sites[s] || !sites[t]) continue;
       const [x,y] = sites[s], [u,v] = sites[t];
       const dx=u-x, dy=v-y, len=Math.hypot(dx,dy);
       if (!len) continue;
-      const bend=Math.min(80, Math.max(34, len*.32));
+      const key=s+">"+t;
+      const bend=Math.min(80, Math.max(34, len*.32))*(seen.has(key)?-1:1);
+      seen.add(key);
       const a=(x+u)/2+dy*bend/len, b=(y+v)/2-dx*bend/len;
       const r=14/Math.hypot(u-a,v-b), X=u+(a-u)*r, Y=v+(b-v)*r;
       node("path", {class:"octk-flow", d:`M${x} ${y} Q${a} ${b} ${X} ${Y}`,
                     stroke:"#743baf", "stroke-width":3, fill:"none"}, flow);
-      node("path", {d:"M0 0 L-10 -5 L-10 5 Z",fill:"#743baf",
+      node("path", {d:radical?"M0 0 L-11 -6 L-8 0 Z":"M0 0 L-10 -5 L-10 5 Z",fill:"#743baf",
                     transform:`translate(${X} ${Y}) rotate(${Math.atan2(Y-b,X-a)*180/Math.PI})`},flow);
     }
   }
@@ -172,8 +205,10 @@ function render({model, el}) {
     const scene=model.get("scene");
     if (!scene.svg) return;
     sites=scene.sites;
+    radical=scene.radical;
     const svg=new DOMParser().parseFromString(scene.svg,"image/svg+xml").documentElement;
-    const {width,height}=svg.viewBox.baseVal;
+    const width=svg.viewBox.baseVal.width;
+    const height=Math.max(svg.viewBox.baseVal.height,...Object.values(sites).map(p=>p[1]));
     svg.setAttribute("viewBox",`-65 -65 ${width+130} ${height+130}`);
     svg.setAttribute("width",width+130);
     svg.setAttribute("height",height+130);
@@ -184,10 +219,20 @@ function render({model, el}) {
     status.textContent="Select a source.";
     el.style.overflow="auto";
     el.append(status,svg);
+    for (const id of scene.forming) {
+      const [x,y]=sites[id];
+      for (const atom of id.split("-")) {
+        const [a,b]=sites[atom];
+        node("line",{x1:a,y1:b,x2:x,y2:y,stroke:"#b45309","stroke-width":2,
+                     "stroke-dasharray":"5 4","pointer-events":"none"},svg);
+      }
+    }
     flow=node("g", {"pointer-events":"none"},svg);
     for (const [id,[x,y]] of Object.entries(sites)) {
-      const label=(id.includes("-")?"Bond ":"Atom ")+id;
-      const c=node("circle",{cx:x,cy:y,r:15,fill:"#07888b","fill-opacity":.1,stroke:"#07888b",
+      const forming=scene.forming.includes(id);
+      const label=(forming?"Forming bond ":id.includes("-")?"Bond ":"Atom ")+id;
+      const color=forming?"#b45309":"#07888b";
+      const c=node("circle",{cx:x,cy:y,r:15,fill:color,"fill-opacity":.1,stroke:color,
                   "data-site":id,role:"button",tabindex:0,"aria-label":label,cursor:"pointer"},svg);
       node("title",{},c).textContent=label;
       function select() {
@@ -230,6 +275,20 @@ def _canvas():
 
 def _arrow_editor(w, shared):
     from .electron_flow import _donors
+    from ._lecture_view import _chapters, _lectures, _flow, _illustrated_path
+    from ._lecture_arrows import _conditions, _shown_products
+
+    course = w.Dropdown(description="Practice", options=["Custom", "CHMB41", "CHMB42"])
+    unit = w.Dropdown(description="Unit")
+    lesson = w.Dropdown(description="Lesson", layout=w.Layout(width="98%"))
+    course_fields = w.VBox([unit, lesson])
+    course_fields.layout.display = "none"
+    conditions, progress, clue = w.HTML(), w.HTML(), w.HTML()
+    solution = w.VBox()
+    jump = w.Dropdown(description="Edit step", layout=w.Layout(width="200px"))
+    hint, reveal, submit = (w.Button(description=s) for s in
+                            ("Hint", "Show solution", "Check mechanism"))
+    tools = w.HBox([jump, hint, reveal, submit], layout=w.Layout(flex_flow="row wrap"))
     substrate = w.Text(description="SMILES", value="CCBr", continuous_update=False)
     reagent = w.Combobox(description="Reagent", value="NaOH", options=sorted(_donors), continuous_update=False)
     second = w.Text(description="Partner", placeholder="Optional SMILES", continuous_update=False)
@@ -239,6 +298,8 @@ def _arrow_editor(w, shared):
                         selected_index=None)
     extra.set_title(0, "Partner and conditions")
     load = w.Button(description="Load arrows")
+    custom = w.HBox([substrate, reagent, load], layout=w.Layout(flex_flow="row wrap"))
+    partners = w.VBox([shared["structure_picker"](substrate), extra])
     paths = w.Dropdown(description="Path", layout=w.Layout(width="95%"))
     heading, feedback, result, notes = (w.HTML() for _ in range(4))
     text = w.Text(description="Arrows", continuous_update=False, layout=w.Layout(width="95%"))
@@ -253,77 +314,138 @@ def _arrow_editor(w, shared):
     steps = []
     index = epoch = 0
     mol = None
+    attempts = {}
+    passed = set()
+    inputs = ()
+    restoring = False
+    hint_level = 0
+
+    def update_progress():
+        progress.value = (f"<b>{len(passed)}/{len(steps)} steps correct</b> · "
+                          "Edit step keeps your arrows for this path. Changing paths resets them."
+                          if steps else "")
+        compare.disabled = not steps or len(passed) != len(steps)
+        advance.disabled = index not in passed or index + 1 >= len(steps)
 
     def reset():
-        nonlocal epoch
+        nonlocal epoch, restoring, hint_level
         epoch += 1
+        restoring = True
         text.value = product.value = ""
+        restoring = False
+        clue.value = ""
+        hint_level = 0
+        solution.children = ()
+        reveal.description = "Show solution"
         feedback.value = result.value = heading.value = ""
         advance.disabled = compare.disabled = check.disabled = True
+        hint.disabled = reveal.disabled = submit.disabled = not steps
+        update_progress()
         if canvas is not None:
             canvas.scene = {}
             canvas.arrows = []
 
     def show_step():
-        nonlocal mol
+        nonlocal mol, restoring
         reset()
         if not steps:
             return
         step = steps[index]
         mol = _mapped(step)
-        labels = ", ".join(f"{s}: {name}" for s, name in _sites(mol).items())
-        heading.value = (f"<b>Step {index+1}/{len(steps)} · {escape(step.action)}</b> "
-                         f"({len(step.transfers)} pairs)<br>{escape(step.before)}<br>{escape(labels)}")
+        sites = _sites(mol, step)
+        labels = ", ".join(f"{s}: {name}" for s, name in sites.items())
+        kind = ("Fishhooks · one electron each. Aim at the dashed amber site for a forming bond."
+                if step.electrons_per_arrow == 1 else
+                "Curved arrows · two electrons each. For a new bond aim at the receiving atom.")
+        heading.value = (f"<b>Step {index+1}/{len(steps)}</b> · {kind}<br>"
+                         f"<code>{escape(step.before)}</code><br>{escape(labels)}")
         check.disabled = False
         if canvas is not None:
-            canvas.scene = dict(_scene(mol), epoch=epoch)
+            canvas.scene = dict(_scene(mol, step), epoch=epoch)
+        restoring = True
+        text.value = attempts.get(index, "")
+        restoring = False
+        update_progress()
 
     def select(change):
         nonlocal steps, index
         index = 0
         steps = []
+        attempts.clear()
+        passed.clear()
+        conditions.value = ""
         if paths.value is not None:
             frame = report["steps"]
             steps = list(frame[frame.path == paths.value].itertuples())
+            if inputs:
+                active = report.get("branch_inputs", {}).get(paths.value, inputs)
+                conditions.value = (f"<b>{escape(active[0])}</b> · "
+                                    + escape(_conditions(active)).replace("\n", "<br>"))
+        jump.options = [(str(i+1), i) for i in range(len(steps))]
+        if steps:
+            jump.value = 0
         show_step()
 
     def invalidate(change=None):
-        nonlocal report, steps
+        nonlocal report, steps, inputs
+        inputs = ()
         paths.options = ()
+        jump.options = ()
+        attempts.clear()
+        passed.clear()
+        conditions.value = ""
         steps = []
         report = None
         reset()
         notes.value = "Load arrows for the edited inputs."
 
     def start(_):
-        nonlocal report
+        nonlocal report, inputs
         invalidate()
         try:
-            report = generate_mechanism(substrate.value.strip(), reagent.value.strip(), show=False,
-                                        solvent=solvent.value.strip(), second=second.value.strip() or None,
-                                        enumerate_faces=faces.value)
+            if course.value == "Custom":
+                report = generate_mechanism(substrate.value.strip(), reagent.value.strip(), show=False,
+                                            solvent=solvent.value.strip(), second=second.value.strip() or None,
+                                            enumerate_faces=faces.value)
+            else:
+                if lesson.value is None:
+                    return
+                pages, _, _, *args = lesson.value
+                if not args:
+                    notes.value = f"{course.value} · PDF p. {pages} · Illustrated walkthrough only."
+                    feedback.value = "No verified arrow path. Open this lesson in the course tab to review it."
+                    return
+                inputs = tuple(args)
+                report = _flow(inputs)
             options = []
             if not report["steps"].empty:
                 for number, group in report["steps"].groupby("path"):
-                    if group.verified.all() and group.electrons_per_arrow.eq(2).all():
+                    if (group.verified.all() and group.independent_electrons.eq("pass").all()
+                            and group.electrons_per_arrow.isin([1, 2]).all()):
                         row = group.iloc[0]
-                        options.append((f"{number} · {row.mechanism} · {row.rank}", int(number)))
+                        branch = report.get("branch_inputs", {}).get(number)
+                        label = branch[2] if branch else f"{row.mechanism} · {row['rank']}"
+                        options.append((f"{number} · {label}", int(number)))
             notes.value = escape(" ".join(report["notes"]))
             if not options:
-                feedback.value = "No verified two-electron path available for these inputs."
+                feedback.value = "No verified arrow path available for these inputs."
                 return
+            preferred = _illustrated_path(report, course.value, unit.value, pages) if inputs else options[0][1]
             paths.options = options
-            paths.value = options[0][1]
+            paths.value = preferred
         except (ValueError, RuntimeError, KeyError) as exc:
             invalidate()
             feedback.value = escape(str(exc))
 
     def edit(change):
-        advance.disabled = compare.disabled = True
         feedback.value = result.value = ""
         if steps:
+            if not restoring:
+                attempts[index] = text.value
+                passed.discard(index)
+                update_progress()
             try:
-                arrows = _parse(text.value, _sites(mol))
+                arrows = _parse(text.value, _sites(mol, steps[index]))
             except ValueError as exc:
                 feedback.value = escape(str(exc))
                 arrows = []
@@ -336,37 +458,109 @@ def _arrow_editor(w, shared):
 
     def clear_step(_):
         if steps:
+            attempts.pop(index, None)
+            passed.discard(index)
             show_step()
+
+    def grade(i):
+        step = steps[i]
+        before = _mapped(step)
+        arrows = _parse(attempts.get(i, ""), _sites(before, step))
+        message = _check(step, before, arrows)
+        passed.add(i)
+        return message
 
     def validate(_):
         if steps:
             try:
-                message = _check(steps[index], mol, _parse(text.value, _sites(mol)))
-                advance.disabled = index + 1 == len(steps)
-                compare.disabled = not advance.disabled
+                message = grade(index)
+                update_progress()
                 if not compare.disabled:
-                    message += " Path complete. Compare candidate products only; omit balance species."
+                    message += " Path complete. Compare the lesson products; omit balance species."
                 feedback.value = escape(message)
                 if not advance.disabled:
                     feedback.value += "<br>Next intermediate:<br>" + _scene(_mapped(steps[index+1]))["svg"]
             except ValueError as exc:
                 feedback.value = escape(str(exc))
 
-    def next_step(_):
+    def grade_all(_):
+        if not steps:
+            return
+        issues = []
+        passed.clear()
+        for i in range(len(steps)):
+            try:
+                grade(i)
+            except ValueError as exc:
+                issues.append(f"Step {i+1}: {exc}")
+        update_progress()
+        feedback.value = ("<br>".join(map(escape, issues)) if issues else
+                          "Path complete. All arrow steps correct. Compare your final product below.")
+
+    def explain(_):
+        nonlocal hint_level
+        if steps:
+            hint_level += 1
+            step = steps[index]
+            clue.value = escape(step.action if hint_level == 1 else
+                                "Start at: " + ", ".join(_site(s) for s, _, _ in step.drawing_arrows))
+
+    def solve(_):
+        if solution.children:
+            solution.children = ()
+            reveal.description = "Show solution"
+        elif steps:
+            from ._mechanism_player import _player
+            frame = report["steps"]
+            selected = dict(report, steps=frame[frame.path == paths.value])
+            player = _player(w, selected, paths.value)
+            player.children[1].children[-1].value = index + 1
+            solution.children = (player,)
+            reveal.description = "Hide solution"
+
+    def navigate(change):
         nonlocal index
-        if not advance.disabled:
-            index += 1
+        if change["new"] is not None and change["new"] != index:
+            index = change["new"]
             show_step()
 
     def finish(_):
         if not compare.disabled:
             try:
-                result.value = escape(_compare(product.value, report["candidates"].iloc[paths.value-1].products))
+                active = report.get("branch_inputs", {}).get(paths.value, inputs)
+                expected = (_shown_products(active, report, paths.value) if inputs else
+                            report["candidates"].iloc[paths.value-1].products)
+                result.value = escape(_compare(product.value, expected))
             except ValueError as exc:
                 result.value = escape(str(exc))
 
+    def choose_unit(*_):
+        if unit.value is None:
+            return
+        rows = (_chapters if course.value == "CHMB41" else _lectures)[unit.value]
+        lesson.index = None
+        lesson.options = [(f"{row[0]} · {row[1]}" + (" (view only)" if len(row) == 3 else ""), row)
+                          for row in rows]
+        lesson.index = 0
+
+    def choose_course(*_):
+        manual = course.value == "Custom"
+        custom.layout.display = partners.layout.display = "" if manual else "none"
+        course_fields.layout.display = "none" if manual else ""
+        if manual:
+            start(None)
+        else:
+            first = course.value == "CHMB41"
+            unit.description = "Chapter" if first else "Lecture"
+            unit.index = None
+            unit.options = list(_chapters if first else _lectures)
+            unit.index = 0
+
+    course.observe(choose_course, "value")
+    unit.observe(choose_unit, "value")
+    lesson.observe(start, "value")
     for field in substrate, reagent, second, solvent, faces:
-        field.observe(invalidate, "value")
+        field.observe(lambda change: invalidate() if course.value == "Custom" else None, "value")
     paths.observe(select, "value")
     text.observe(edit, "value")
     product.observe(lambda _: setattr(result, "value", ""), "value")
@@ -376,16 +570,20 @@ def _arrow_editor(w, shared):
     undo.on_click(lambda _: setattr(text, "value", text.value.rpartition(";")[0].strip()))
     clear.on_click(clear_step)
     check.on_click(validate)
-    advance.on_click(next_step)
+    advance.on_click(lambda _: setattr(jump, "value", index+1) if not advance.disabled else None)
+    jump.observe(navigate, "value")
+    hint.on_click(explain)
+    reveal.on_click(solve)
+    submit.on_click(grade_all)
     compare.on_click(finish)
     start(None)
     return w.VBox([
-        w.HTML("<b>Curved arrow practice</b> · Match a verified two-electron replay. "
-               "Other mechanisms are not assessed."),
-        w.HBox([substrate, reagent, load]), w.VBox([shared["structure_picker"](substrate), extra]), paths, heading,
-        w.HTML("Click a lone-pair atom or bond, then the receiving atom or existing bond. "
-               "For new bonds aim at the acceptor. Or type zero-based source&gt;target pairs "
-               "separated by ; (bonds: i-j). Submit all simultaneous arrows together."),
+        w.VBox([w.HTML("<b>Curved arrow practice</b> · Match the selected verified path. "
+                       "Other mechanisms are not assessed."), course, course_fields, conditions]),
+        custom, partners, paths, heading,
+        w.VBox([progress, tools, clue, solution, w.HTML(
+            "Tap a source, then its destination. Or type zero-based source&gt;target pairs "
+            "separated by ; (bonds: i-j). Submit all simultaneous arrows together.")]),
         canvas if canvas is not None else w.HTML("Text mode · use the indexed sites above."),
         text, w.HBox([undo, clear, check, advance]), feedback, w.HBox([product, compare]), result, notes,
         shared["structure_picker"](product),

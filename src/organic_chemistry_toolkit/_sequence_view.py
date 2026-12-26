@@ -112,6 +112,7 @@ def _sequence_view(w, shared, field, button, line):
 
     def structure(smiles, label):
         image = w.Image(format="png", value=_drawing(Chem.MolFromSmiles(smiles), label, True))
+        image.layout = w.Layout(width="300px", max_width="100%", height="auto")
         send = action("Open in Workspace", "pencil", lambda _: shared["send_to"](smiles, "Workspace"))
         restart = action("Use as start", "repeat", lambda _: setattr(start, "value", smiles))
         return w.VBox([image, w.HTML(f"<code>{escape(smiles)}</code>"), line(send, restart)])

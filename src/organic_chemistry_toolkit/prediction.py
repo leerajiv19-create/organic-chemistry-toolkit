@@ -50,10 +50,11 @@ from . import _diene_exchange, _substitution_sites, _tethered_acylation
 from . import _alcohol_shift
 from . import _allylic_competition as _competition
 from ._borohydride import _carbonyl_plan
-from ._acid_epoxide import _predict as _acid_epoxide
+from ._acid_epoxide import _predict as _acid_epoxide, _terminal as _terminal_opening
 from ._reagent_interpreter import _LDA
 from . import _pair_paths
 from . import _polar_prediction
+from . import _reagent466
 from . import _additional_paths
 from ._reactivity import _compare_sites, _compatibility, _features, _multiple_acceptors, _roles, _organometals
 
@@ -385,7 +386,7 @@ _add(
     "PCC|pyridinium chlorochromate",
     "oxidation",
     "Chromate ester elimination oxidizes the alcohol. Dry conditions limit aldehyde hydration.",
-    "Assumes dry conditions; a second oxidizable alcohol can compete.",
+    "Assumes dry conditions to limit aldehyde hydration.",
     "CCO",
     "PCC primary alcohol oxidation",
     "PCC secondary alcohol oxidation",
@@ -732,6 +733,7 @@ _partners[_williamson._KEY] = "CI"
 _pair_paths._register(_add, _partners)
 _additional_paths._register(_add, _partners)
 _polar_prediction._register(_add, _partners)
+_reagent466._register(_add, _partners)
 _add("BH3 then PCC", "hydroboration and oxidation",
      "Boron adds at the terminal carbon. Alkaline peroxide replaces C–B with C–OH. "
      "After isolation, PCC oxidizes the primary alcohol to an aldehyde.",
@@ -1377,6 +1379,7 @@ def _profile_key(reagent, second):
     return key
 
 
+@_reagent466._named
 @_audited
 def predict_reaction(substrate, reagent, solvent="", temperature=None, second=None, show=False,
                      *, enumerate_faces=False, product_formula=""):
@@ -1457,6 +1460,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     special = None
     if medium_blocks:
         special = []
+    elif key in _reagent466._NET:
+        special = _reagent466._net(m, key, medium, temperature, notes, enumerate_faces)
+    elif key in _reagent466._CAPTURE:
+        special = _reagent466._acyl(m, partner, key, medium, notes)
     elif key == _aluminate_event._KEY:
         special = _aluminate_event._predict(m, medium, temperature, notes)
     elif key in {_carbonyl_tautomer._KEY, _carbonyl_tautomer._ENOL}:
@@ -1477,6 +1484,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         special = _grignard_scope._predict(m, partner, scope, notes)
     elif blocks:
         special = []
+    elif key in {"NaOEt", "HCl", "HBr", "H2O/H+"} and (
+            opening := _terminal_opening(m, key, medium, notes)) is not None:
+        special = opening
+        halide = False
     elif key == _diene_exchange._KEY:
         special = _diene_exchange._predict(m, medium, temperature, notes)
     elif key == "Diels-Alder":
@@ -1652,7 +1663,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     elif key == _polar_prediction._SHIFT:
         special = _polar_prediction._rearrange(m, medium, temperature, notes)
     elif key in _polar_prediction._NEW or key == _polar_prediction._ACYL:
+        prior_notes = len(notes)
         special = _polar_prediction._from_search(m, key, medium, notes, partner, temperature)
+        if key == _polar_prediction._ACYL and not special and m.HasSubstructMatch(
+                Chem.MolFromSmarts("[#6]C(=O)Cl")):
+            search_notes = len(notes)
+            special = _reagent466._acyl(m, partner, key, medium, notes)
+            if special:
+                del notes[prior_notes:search_notes]
         if key == "NaNH2" and special is None:
             special = _haloalcohol(m, medium, notes)
     elif key == _pair_paths._PAIR:
@@ -1697,6 +1715,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     else:
         special = _additional_paths._special(key, m, medium, temperature, notes, partner,
                                              enumerate_faces=enumerate_faces)
+        if key == "SOCl2/pyridine" and not special:
+            special = _reagent466._chlorination(m, medium)
     from ._pericyclic_selectivity import _blocked_enyne
     blocked_enyne = (key == "Diels-Alder" and not blocks and not hint
                      and _blocked_enyne(m, partner, medium, temperature))
@@ -1954,7 +1974,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             m, rx, partner, explain=True, apply_anti=False, single_event_profile=True,
             bulky_base=profile.family == "bulky base" and rx in {_E2, _SULFONATE_E2},
             enumerate_faces=enumerate_faces)
-        irrelevant = ((rx == "Jones secondary alcohol oxidation"
+        irrelevant = ((rx.endswith(" secondary alcohol oxidation")
                        and not m.HasSubstructMatch(Chem.MolFromSmarts("[CH;X4][OH]")))
                       or (rx == "Grignard nitrile addition" and "nitrile" not in features[0]))
         if report["blocked"] and not irrelevant:
@@ -2202,6 +2222,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 changes["allylic_abstraction"] = trace["template_sites"][1][1] in allylic_sites
             if key == "Br2/hv" and _hydrocarbon(m):
                 changes.update(net_inputs="[Br].BrBr", coproducts=("Br", "[Br]"))
+            if (key == "secondary amine/H+" and rx == "enamine formation"
+                    and sites.get(4, (None,))[0] == 1
+                    and not any(a.GetIsotope() for mol in (m, partner) for a in mol.GetAtoms())):
+                changes.update(net_inputs="[OH3+]", coproducts=("O", "[OH3+]"))
             candidate = dict(
                 products=products,
                 mechanism=mechanism,
@@ -2469,7 +2493,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         and not incomplete
         and not competing_sites
         and not competing_effects
-        and not any(r["changes"].get("fused_epoxide") for r in rows)
+        and not any(r["changes"].get("fused_epoxide") or "terminal_opening" in r["changes"] for r in rows)
         and not shift_risk
         and key not in {"Furan [4+2]", "Diels-Alder", _dipolar_capture._KEY, _nitrone._KEY}
         and key not in _base_equilibria._KEYS
@@ -2607,6 +2631,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         reagent=key,
         discovered_paths={i: r["_history"] for i, r in enumerate(rows, 1) if "_history" in r},
         reactivity={"features": features, "roles": _roles(key, (
+            rows[0]["mechanism"] if rows and "terminal_opening" in rows[0]["changes"] else
             rows[0]["mechanism"] if rows and "alkyne_path" in rows[0]["changes"] else
             "ether cleavage" if rows and "ether_site" in rows[0]["changes"] else
             "vinylic elimination" if rows and "vinyl_elimination" in rows[0]["changes"] else
@@ -2622,7 +2647,7 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         reasoning=(
             "The enyne cannot adopt the diene geometry needed for ordinary thermal cycloaddition."
             if blocked_enyne else
-            rows[0]["selectivity"] if rows and {"acyl_exchange", "haloform", "vinyl_elimination", "enone_site",
+            rows[0]["selectivity"] if rows and {"terminal_opening", "acyl_exchange", "haloform", "vinyl_elimination", "enone_site",
                                                "ether_site", "grignard_scope", "alkyne_path",
                                                "tertiary_capture", "alcohol_shift", "acid_epoxide", "role_plan"} & rows[0]["changes"].keys() else
             "Compare bromide capture and loss of water from the protonated allylic alcohol. "
