@@ -129,7 +129,19 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
     for atom in mol.GetAtoms():
         if atom.HasProp("_migrating_methyl") and not atom.GetIsotope():
             options.atomLabels[atom.GetIdx()] = "CH<sub>3</sub>"
-    _draw(drawer, mol)
+    try:
+        _draw(drawer, mol)
+    except RuntimeError as exc:
+        if fixed or "Cannot normalize a zero length vector" not in str(exc):
+            raise
+        # Some Intel RDKit builds fail on collinear explicit-H layouts.
+        # Keep the ledger and highlights; discard the partial Cairo frame.
+        from rdkit.Chem import rdCoordGen
+        rdCoordGen.AddCoords(mol)
+        retry = rdMolDraw2D.MolDraw2DCairo(width, height)
+        retry.SetDrawOptions(options)
+        _draw(retry, mol)
+        drawer = retry
 
     coords = {}
     for atom in mol.GetAtoms():

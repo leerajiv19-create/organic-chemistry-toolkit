@@ -189,6 +189,32 @@ def test_nbs_propagation_uses_two_fishhooks_per_new_bond():
     assert _parts(steps.iloc[-1].after) == _parts("CC(Br)c1ccccn1.Br.[Br]")
 
 
+def test_ether_drawing_recovers_from_degenerate_layout(monkeypatch):
+    from io import BytesIO
+    import numpy as np
+    from PIL import Image
+    from organic_chemistry_toolkit import _reaction_focus
+    from organic_chemistry_toolkit._answer_key import _arrow_panel
+
+    step = _comparison("CHMB41", "10", "46–47")["steps"].iloc[1]
+    draw = _reaction_focus._draw
+    attempts = []
+
+    def draw_frame(drawer, mol):
+        attempts.append((drawer, Chem.MolToSmiles(mol)))
+        if len(attempts) == 1:
+            raise RuntimeError("Cannot normalize a zero length vector")
+        draw(drawer, mol)
+
+    monkeypatch.setattr(_reaction_focus, "_draw", draw_frame)
+    with Image.open(BytesIO(_arrow_panel(step, full=True))) as image:
+        pixels = np.asarray(image.convert("RGB"), dtype=np.int16)
+        for color in ((5, 74, 161), (164, 20, 68), (255, 219, 102)):
+            assert np.all(abs(pixels - color) < 6, axis=2).sum() > 30
+    first, second = attempts
+    assert first[0] is not second[0] and first[1] == second[1]
+
+
 def test_comparison_choice_resets_reaction_player_and_export():
     w = pytest.importorskip("ipywidgets")
     from organic_chemistry_toolkit._course_examples import _course_lessons
@@ -202,6 +228,7 @@ def test_comparison_choice_resets_reaction_player_and_export():
     first = bytes(reaction.children[0].value)
     tabs.selected_index = 1
     player, overview = lesson.children[-2:]
+    assert isinstance(player, w.VBox), getattr(overview, "value", "Missing playback controls")
     path, export, link = player.children[0].children
     slider = player.children[1].children[-1]
     slider.value = 2
