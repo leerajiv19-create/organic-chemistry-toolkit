@@ -282,6 +282,26 @@ def check(root):
                 expect(page.get_by_text("All 3 arrow steps", exact=False).first).to_be_visible(timeout=30000)
                 click("Next step")
                 expect(page.get_by_text("Step 2 of 3", exact=False).first).to_be_visible()
+                page.locator("button:visible").filter(has_text="Predict first").click(timeout=20000)
+                expect(page.get_by_text("All 3 arrow steps", exact=False).first).to_be_hidden()
+                for site in ("2-10", "1"):
+                    page.locator(f'circle[data-site="{site}"]:visible').click()
+                click("Check prediction")
+                expect(page.get_by_text("Step 2 correct.", exact=False).filter(visible=True)).to_be_visible()
+                transfer = page.locator('input[aria-label="Transfer position"]:visible')
+                expect(transfer).to_be_enabled()
+                page.get_by_role("button", name="Play transfer", exact=True).click()
+                expect(page.get_by_text("After transfer", exact=True).filter(visible=True)).to_be_visible(timeout=15000)
+                transfer.press("Home")
+                expect(transfer).to_have_value("0")
+                click("Next step")
+                expect(transfer).to_have_count(0)
+                click("Reveal transfer")
+                expect(transfer).to_be_visible()
+                if os.environ.get("OCTK_COURSE_VIDEOS"):
+                    click("Watch path video")
+                    expect(page.locator("video:visible")).to_have_js_property("videoWidth", 1280, timeout=15000)
+                    click("Hide path video")
                 visit("CHMB42")
                 # Both course tabs have this selector; wait for the new course's options.
                 lecture = dropdown("Lecture mechanism")
@@ -309,6 +329,8 @@ def check(root):
                 comparison = page.get_by_text("Same nuclei, different electron placement", exact=False)
                 expect(comparison.filter(visible=True)).to_be_visible(timeout=30000)
                 dropdown("Compare").select_option(index=1)
+                page.get_by_text("Animate electron pairs", exact=True).filter(visible=True).click()
+                expect(page.get_by_text("Gold dots trace pairs", exact=False).filter(visible=True)).to_be_visible()
                 click("Next step")
                 expect(comparison.filter(visible=True)).to_have_count(0)
                 lecture.select_option(label="L. 11 · Side-chain radical bromination")
@@ -325,6 +347,11 @@ def check(root):
                 expect(page.get_by_text("HCHO, mild acid", exact=False).filter(
                     visible=True).first).to_be_visible(timeout=45000)
                 lecture.select_option(label="L. 2 · Diazotization and diazonium substitution")
+                expect(net.first).to_be_visible(timeout=20000)
+                page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
+                expect(page.get_by_text("Acidify nitrite", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=30000)
+                lecture.select_option(label="L. 2 · Convert a nitroarene to a phenol")
                 expect(net.first).to_be_visible(timeout=20000)
                 page.get_by_text("Full mechanism", exact=True).filter(visible=True).click()
                 expect(page.get_by_text("Follow the numbered structures", exact=False).filter(
@@ -360,6 +387,29 @@ def check(root):
                                         exact=False).first).to_be_attached(timeout=45000)
                 expect(page.locator("details[open] b:visible").filter(
                     has_text="PCC primary alcohol oxidation").first).to_be_visible(timeout=45000)
+                dropdown("Search order").select_option(label="bidirectional")
+                click("Compare routes")
+                expect(page.get_by_text("Target-cut replay:", exact=False).first
+                       ).to_be_attached(timeout=45000)
+                expect(page.get_by_text("Input portions", exact=False).first
+                       ).to_be_attached(timeout=45000)
+                for label, text in (("Target", "COC(C)=C(C)C(C)=O"),
+                                    ("In stock · separate with ;",
+                                     "CC(=O)CC(C)=O; CI; CC[O-].[Na+]; CI; CC[O-].[Na+]")):
+                    field = page.locator(".widget-text:visible").filter(
+                        has=page.get_by_text(label, exact=True)).locator("input")
+                    field.fill(text)
+                    field.press("Tab")
+                click("Compare routes")
+                expect(page.get_by_text("ketone enolate O-alkylation", exact=False).first
+                       ).to_be_attached(timeout=45000)
+                click("Replay arrows")
+                player = page.frame_locator('iframe[title*="alpha C"]:visible').first
+                expect(player.get_by_label("Transfer position")).to_be_enabled(timeout=30000)
+                player.get_by_role("button", name="Play transfer").click()
+                player.get_by_role("button", name=re.compile(r"^2\.")).click()
+                expect(player.locator("canvas")).to_be_visible()
+                dropdown("Search order").select_option(label="guided")
                 for example, reactions in (
                     ("Prepare both amide partners", ("azide reduction", "ester aminolysis")),
                     ("Trace carbon from labelled CO2", ("Grignard formation", "Grignard addition to CO2")),
@@ -438,6 +488,7 @@ def check(root):
                 expect(dropdown("Product").locator("option")).to_have_count(2, timeout=15000)
                 expect(page.get_by_text("as the ring closes", exact=False).first).to_be_visible(timeout=15000)
                 for structure, conditions, formula in [
+                    ("CC=CC(C)=O", "Luche", "C5H10O"),
                     ("OCCO", "butanal, TsOH", "C6H12O2"),
                     ("C=CC#N", "1,3-butadiene, heat", "C7H9N"),
                     ("NCC(=O)OC", "N-acetyl-L-alanine, DCC, THF", "C8H14N2O4"),
@@ -447,6 +498,10 @@ def check(root):
                     page.locator(".widget-text:visible").filter(has_text="Typed reagent").locator("input").fill(conditions)
                     page.get_by_role("button", name="Predict reaction", exact=True).click(timeout=20000)
                     expect(dropdown("Product").locator("option:checked")).to_contain_text(formula, timeout=15000)
+                    if conditions == "Luche":
+                        click("Show mechanisms")
+                        expect(page.get_by_text("1,2 addition: transfer hydride", exact=False).filter(
+                            visible=True).first).to_be_visible(timeout=30000)
                 page.locator(".widget-text:visible").filter(has_text="Substrate").locator("input").fill("CCC#CC=CC")
                 page.locator(".widget-text:visible").filter(has_text="Typed reagent").locator("input").fill("maleic anhydride")
                 page.get_by_role("button", name="Predict reaction", exact=True).click(timeout=20000)

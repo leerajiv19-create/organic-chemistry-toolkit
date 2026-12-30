@@ -20,7 +20,7 @@ _STEPS = (*_CLOSURES, *_SUBSTITUTIONS, *_PHENOXIDES, _SULFONE, _FLUORO_ETHER)
 def _aryl_site():
     from ._advanced_families import _activated_ipso
 
-    group = "[$(C#N),$([N+](=O)[O-]),$([CH]=O)]"
+    group = "[$(C#N),$([N+](=O)[O-]),$([CH]=O),$(C(=O)O[CX4]),$(S(=O)(=O)[#6])]"
     return _activated_ipso(f"c1ccccc1-{group}", f"c1ccc(-{group})cc1")
 
 
@@ -120,7 +120,9 @@ def _families():
         ">>[c:1]-[OH0:3]-[c:4].[FH:2]",
         aryl + "-!@[O;D2;X2;+0:3]-!@" + donor + ">>[c:1]F.[OH:3]-[c:4]",
         "Phenol or meta-hydroxyazine with carbonate in polar aprotic medium. "
-        "Net O-arylation ortho or para to formyl, cyano or nitro on the same benzene ring. "
+        "Net O-arylation ortho or para to formyl, cyano, nitro, alkoxycarbonyl "
+        "or a sulfone on the same benzene ring. Keep the "
+        "sulfone attached. Check ester exchange and hydrolysis. "
         "HF is formal before base capture. Compare O/N attack and further substitution; "
         "no preferred product assigned.",
         ("N#Cc1ccc(F)cc1", "Oc1cccnc1"), ("N#Cc1ccc(Oc2cccnc2)cc1", "F"),

@@ -1,6 +1,7 @@
 """Net nitrogen transfers. Keep tautomers distinct for exact matching."""
 
 _CYANO = "secondary amine cyanation with cyanogen bromide"
+_C2 = "indole reduction at substituted C2 and unsubstituted C3"
 _HYDROXY = ("cyanamide addition of hydroxylamine (imino form)",
             "cyanamide addition of hydroxylamine (hydroxyimino form)")
 _INDOLINE = ("indole reduction at unsubstituted C2 and C3",
@@ -10,7 +11,7 @@ _OXAZOLINE = "oxazoline closure with 2-bromoethylamine and an acyl chloride"
 _BENZYL = "benzyl bromide N-substitution on a benzene-formylated indole"
 _DIAMINE = "chloroazine mono-substitution with an unprotected piperazine"
 _GLYCOL = "chloroazine mono-substitution with ethylene glycol"
-_STEPS = (_CYANO, *_HYDROXY, *_INDOLINE, _UREA, _OXAZOLINE, _BENZYL, _DIAMINE, _GLYCOL)
+_STEPS = (_CYANO, *_HYDROXY, *_INDOLINE, _C2, _UREA, _OXAZOLINE, _BENZYL, _DIAMINE, _GLYCOL)
 
 
 def _families():
@@ -26,6 +27,7 @@ def _families():
             name, site + f"-[Cl:2].[{atom};H1:3]>>[c:1]-[{symbol}H0:3].[ClH:2]",
             site + f"-!@[{atom};H0:3]>>[c:1]Cl.[{symbol}H:3]",
             ("Excess neutral piperazine and mild base. Compare both free N sites. "
+             "Avoid strong base that could activate a secondary carboxamide spectator. "
              if name == _DIAMINE else "Excess ethylene glycol with controlled alkoxide formation. ") +
             "Limit haloazine and check bis-substitution, cyclization and other activated "
             "halides. HCl represents the acid equivalent trapped by base.",
@@ -63,6 +65,15 @@ def _families():
             "sensitivity. No face assigned at C3.",
             ("c1ccc2[nH]cc" + side + "c2c1",), ("c1ccc2NCC" + side + "c2c1",),
         )
+    start = "[nH:1]1:[cH0;R1;$(c-!@[#6]):2]:[cH;R1:3]:[c;R2;$(c1ccccc1):4]:[c;R2:5]:1"
+    end = "[NH:1]1-[CH;R1;$(C-!@[#6]):2]-[CH2;R1:3]-[c;R2;$(c1ccccc1):4]:[c;R2:5]-1"
+    yield (
+        _C2, start + ">>" + end, end + ">>" + start,
+        "Acid-promoted protonation at C3 and hydride capture at C2, then neutral "
+        "workup. Allow for protonation of a pendant aniline. No face is assigned "
+        "at C2; check alternate reduction sites and acid sensitivity.",
+        ("Cc1cc2ccccc2[nH]1",), ("CC1Cc2ccccc2N1",),
+    )
     aryl = "$(N(-[CX4])-c)"
     yield (
         _UREA, f"[NH;D2;+0;{aryl}:1].[N;X2;$(N-[CX4]):2]=[C:3]=[O:4]"
@@ -105,12 +116,16 @@ def _restrictions():
     single = {**mild, "primary amine": "[NH2]", "additional NH": "[NH,nH].[NH,nH]"}
     return {
         _DIAMINE: {**mild, "other NH": "[NH2,nH]", "extra NH": "[NH].[NH].[NH]",
-                   "NH on electrophile": "cCl.[NH]", "Michael acceptor": "C=C-C=O"},
+                   "NH on electrophile": "cCl.[NH;!$(N(-[CX4])-C(=O)-c)]",
+                   "Michael acceptor": "C=C-C=O"},
         _GLYCOL: {**mild, "free OH": "[OH].cCl", "other NH": "[NH,NH2,nH]",
                   "ester exchange": "[#6]C(=O)O[CX4]"},
         _CYANO: {**single, "tertiary amine or sulfide": "[$([N;D3;!$(N-C=O)]),SX2]"},
         **{n: {**mild, "extra nitrile": "C#N.C#N", "ester": "[#6]C(=O)O",
                "other NH": "[NH,nH,$([NH2]-[#6])]"} for n in _HYDROXY},
+        _C2: {**single, "primary amine": "[NH2;!$(N-c)]", "multiple anilines": "[NH2].[NH2]",
+              "acid sensitive group": "[$(C(O)O),$(OC(C)(C)C),$(O[Si])]",
+              "other reducible group": "[$(C=C),$(C=N),$(C#N),$(N=O)]"},
         **{n: {**single, "acid sensitive group": "[$(C(O)O),$(OC(C)(C)C),$(O[Si])]",
                "other reducible group": "[$(C=C),$(C=N),$(C#N),$(N=O)]"} for n in _INDOLINE},
         _UREA: {**single, "multiple isocyanates": "N=C=O.N=C=O", "amino isocyanate": "[NH].N=C=O"},

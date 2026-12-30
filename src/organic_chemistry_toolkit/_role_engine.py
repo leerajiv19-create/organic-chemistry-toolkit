@@ -92,11 +92,14 @@ def _drawn_donor(raw):
     from ._pair_paths import _simple
 
     ion = _free_anion(raw)
-    if not ion or ion == "NaOtBu":
+    if not ion:
         return None
     if ion in _anions:
         return _ANIONS.get(_anions[ion], _ANIONS.get(_anions[ion].lower()))
     mol = Chem.MolFromSmiles(ion)
+    if any(a.GetIsotope() for a in mol.GetAtoms()):
+        # Isotope transfer is checked for the single explicit pair only.
+        return None
     oxygen = _carboxylate(mol)
     if oxygen is not None:
         return Chem.MolToSmiles(mol, rootedAtAtom=oxygen)

@@ -37,7 +37,20 @@ def _is_profile(operation):
     return operation in _profiles or operation not in reaction_registry
 
 
-def _predict(substrate, operation, partner, *, solvent="", temperature=None, enumerate_faces=False):
+def _predict(substrate, operation, partner, *, solvent="", temperature=None, enumerate_faces=False, alkoxide=None):
+    if alkoxide is not None:
+        from . import _enol_ether
+        if operation not in _enol_ether._MODES or not partner or solvent or temperature is not None:
+            raise ValueError("Ordered capture needs the ketone, halide and alkoxide in dry THF.")
+        paths = tuple(_enol_ether._replay(Chem.MolFromSmiles(substrate), Chem.MolFromSmiles(partner), alkoxide))
+        net = reaction_outcomes(substrate, operation, partner)
+        mode = _enol_ether._MODES[operation]
+        rival = "C" if mode == "O" else "O"
+        competitors = sorted({p["product"] for p in paths if p["mode"] == rival})
+        reason = f"1. {alkoxide} in dry THF; 2. {partner}. Competing {rival} capture: " + "; ".join(competitors)
+        return [((p,), operation, "unranked", reason) for p, in net["outcomes"]
+                if any(row["mode"] == mode and row["product"] == p for row in paths)], bool(
+                    net["hit_match_cap"] or net["invalid_outcomes"])
     if _is_profile(operation):
         report = predict_reaction(substrate, operation, second=partner, solvent=solvent,
                                   temperature=temperature, enumerate_faces=enumerate_faces)

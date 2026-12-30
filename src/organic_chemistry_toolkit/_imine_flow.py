@@ -3,20 +3,22 @@
 from rdkit import Chem
 
 
-def _chain(mol, heteroatom):
+def _chain(mol, heteroatom, *, allow_labeled_nitrogen=False):
     """Single saturated, unbranched alkyl chain apart from the reacting group."""
     return (mol is not None and len(Chem.GetMolFrags(mol)) == 1
             and not mol.GetRingInfo().NumRings()
             and sum(a.GetAtomicNum() == heteroatom for a in mol.GetAtoms()) == 1
             and all(a.GetAtomicNum() in (6, heteroatom) and a.GetDegree() <= 2
-                    and not (a.GetFormalCharge() or a.GetIsotope() or a.GetNumRadicalElectrons())
+                    and not (a.GetFormalCharge() or a.GetNumRadicalElectrons())
+                    and (not a.GetIsotope() or (allow_labeled_nitrogen and a.GetAtomicNum() == 7))
                     for a in mol.GetAtoms())
             and sum(b.GetBondType() != Chem.BondType.SINGLE for b in mol.GetBonds())
             == (1 if heteroatom == 8 else 0))
 
 
 def _sites(m, partner):
-    if (not _chain(partner, 7) or len(Chem.GetMolFrags(m)) != 1 or m.GetStereoGroups()
+    if (not _chain(partner, 7, allow_labeled_nitrogen=True)
+            or len(Chem.GetMolFrags(m)) != 1 or m.GetStereoGroups()
             or m.GetRingInfo().NumRings()
             or any(a.GetIsotope() or a.GetFormalCharge() or a.GetNumRadicalElectrons()
                    or a.GetAtomMapNum() for a in m.GetAtoms())

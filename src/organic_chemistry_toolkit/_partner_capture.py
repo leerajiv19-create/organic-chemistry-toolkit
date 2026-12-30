@@ -91,8 +91,16 @@ def _restrictions():
         **common, "charged species": "[!+0]", "amino donor": "[NH,NH2].N=C=[O,S]",
         "multiple donors": "N=C=[O,S].N=C=[O,S]", "activated ester": "C(=O)Oc",
     }
+    # A single carbamate NH on the amine feed is not a second free
+    # nucleophile. Keep the donor-side amino veto and reject diamines.
+    acyl_capture = {k: v for k, v in capture.items() if k != "multiple NH sites"}
+    acyl_capture.update({
+        "competing nitrogen": "[NH,NH2;!$([NH]-C(=O)O[CX4])].[NH,NH2;!$([NH]-C(=O)O[CX4])]",
+        "multiple carbamates": "[NH]C(=O)O.[NH]C(=O)O",
+    })
     return {
         **{name: capture.copy() for name in _CAPTURES},
+        "primary amine addition to acyl isothiocyanate": acyl_capture,
         _LACTAM: {
             **{k: v for k, v in capture.items() if k != "multiple NH sites"},
             "additional NH": "[NH].[NH].[NH]", "primary amine": "[NH2]",

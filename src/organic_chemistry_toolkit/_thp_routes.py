@@ -24,7 +24,8 @@ def _families():
         alcohol + "." + dhp + ">>" + protected,
         ether + ">>" + free + ".[CH:1]1=[CH:4][CH2:5][CH2:6][CH2:7][O:8]1",
         "Unsubstituted DHP, catalytic PPTS under dry conditions. Net protonation at "
-        "C3 and alcohol capture at C2; the new acetal configurations are unranked.",
+        "C3 and alcohol capture at C2; the new acetal configurations are unranked. "
+        "A tertiary aniline may bind acid; check catalyst availability.",
         inputs, product,
     )
     # Match the full auxiliary before dropping it. The reverse proposal adds
@@ -54,7 +55,7 @@ def _restrictions():
             **acid_sensitive,
             "existing acetal or ketal": acetal,
             "multiple hydroxyls": "[OH].[OH]",
-            "free amine": "[NX3;+0;!$(N-[C,S,P]=[O,S])]",
+            "free amine": "[NX3;+0;!$(N-[C,S,P]=[O,S]);!$(N(-c)(-[CX4])-[CX4])]",
             "free thiol": "[SH]",
             "competing enol ether on alcohol": "[OH].C=C-O",
         },

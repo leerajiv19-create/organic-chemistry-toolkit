@@ -66,7 +66,7 @@ def _arrow_error(mol, arrow):
 
 
 def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron, *, figure=None,
-                      route_arrows=False):
+                      route_arrows=False, animation=None):
     import io
     from matplotlib.patches import FancyArrowPatch
     from PIL import Image
@@ -156,6 +156,12 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
         drawer.FinishDrawing()
         image = Image.open(io.BytesIO(drawer.GetDrawingText()))
 
+    if animation is not None:
+        from base64 import b64encode
+        png = io.BytesIO()
+        image.save(png, format="PNG")
+        animation.update(image=b64encode(png.getvalue()).decode("ascii"), tracks=[],
+                         width=width, height=height, single=single_electron)
     if figure is None:
         fig, ax = _subplots(figsize=figsize)
     else:
@@ -231,6 +237,13 @@ def _mechanism_figure(smiles, arrows, numbering, title, figsize, single_electron
                     badges.append(bend)
                 ax.annotate(str(number), bend, ha="center", va="center", color=color,
                             fontsize=8, bbox=dict(boxstyle="circle,pad=.18", fc="white", ec=color))
+                if animation is not None:
+                    guide = (a+b)/2 + curvature*np.array([-dy, dx])
+                    def trim(p, site):
+                        length = 2 if isinstance(site, tuple) else 13
+                        return (p+(guide-p)*min(.32, length/max(1, np.linalg.norm(guide-p)))).tolist()
+                    animation["tracks"].append(dict(start=trim(a, source), control=guide.tolist(),
+                                                    end=trim(b, target), badge=bend.tolist(), color=color))
 
     if title:
         from textwrap import fill

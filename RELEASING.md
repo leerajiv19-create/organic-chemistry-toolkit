@@ -11,6 +11,10 @@
 
 ## Prepare a version
 
+Use GitHub Actions with native Node.js 24 support for checkout, Python setup
+and artifact transfers. Check the Tests run for Node.js 20 warnings and
+confirm the dashboard jobs downloaded the tested distributions before tagging.
+
 1. Update `project.version` in `pyproject.toml`, the changelog and the guide links.
    Update every `/blob/v.../` tag in `PYPI.md` to that version. After publication,
    open the rendered PyPI links and verify they resolve to the tagged guides.
@@ -24,7 +28,11 @@
    python -m twine check --strict dist/*
    ```
 
-3. Commit the package, tests, workflows and versioned PDF. Review the staged file
+3. Compare the installed wheel's version, Python requirement, extras and
+   description with `pyproject.toml` and `PYPI.md`. Try the fresh JupyterLab
+   instructions in a clean environment. Check current playback and public
+   API counts against the installed catalog; keep historical counts in the
+   changelog. Commit the package, tests, workflows and versioned PDF. Review the staged file
    list before pushing. Open **Actions → Tests** and check both Python versions.
 4. On GitHub → **Releases → Draft a new release**, create a tag such as `v1.7.1`
    at the tested commit. Paste the changelog and publish the release.

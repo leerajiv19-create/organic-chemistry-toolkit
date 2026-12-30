@@ -97,10 +97,10 @@ def synthesis_regression_tests():
         (next(iter(products("C/C=C\\C", "epoxidation"))),)
     ]
 
-    # Epoxide regioselectivity (acidic HBr -> more substituted; hydride -> less substituted)
-    assert reaction_outcomes("CC1CO1", "epoxide bromide opening", major_only=True)["outcomes"] == [
-        (_syn_key(molecule("CC(Br)CO")),)
-    ]
+    # HBr leaves both openings unranked; hydride prefers the less substituted carbon.
+    bromide = reaction_outcomes("CC1CO1", "epoxide bromide opening", major_only=True)
+    assert not bromide["major_outcomes"]
+    assert set(bromide["outcomes"]) == {("CC(Br)CO",), ("CC(O)CBr",)}
     assert reaction_outcomes("CC1CO1", "epoxide reduction", major_only=True)["outcomes"] == [
         (_syn_key(molecule("CC(O)C")),)
     ]
@@ -112,7 +112,7 @@ def synthesis_regression_tests():
         ("C[C@@H]1CO1", "C[C@H](Br)CO", "C[C@@H](O)CBr"),
     ):
         report = reaction_outcomes(epoxide, "epoxide bromide opening")
-        assert report["major_outcomes"] == [(_syn_key(molecule(inverted)),)]
+        assert not report["major_outcomes"]
         assert {group[0] for group in report["outcomes"]} == {
             _syn_key(molecule(inverted)),
             _syn_key(molecule(retained)),
@@ -150,9 +150,9 @@ def synthesis_regression_tests():
 def synthesis_explanation_tests():
     """Check general atom tracing, per-product ranking, and failure explanations."""
     report = explain_product("C[C@H]1CO1", "epoxide bromide opening", return_details=True)
-    major, minor = report["ranked_outcomes"]
-    assert major["label"] == "major" and minor["label"] == "minor"
-    why = major["why"]
+    assert all(row["label"] == "unranked" for row in report["ranked_outcomes"])
+    why = next(row["why"] for row in report["ranked_outcomes"]
+               if row["products"] == (_syn_key(molecule("C[C@@H](Br)CO")),))
     assert "opens the epoxide at C[1]" in why["site_explanation"]
     assert "has 2 carbon neighbor(s)" in why["site_explanation"]
     assert 1 in why["changes"]["input_atom_highlights"][0]

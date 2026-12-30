@@ -218,6 +218,19 @@ result = octk.predict_reaction("CC(Br)CC", "NaOEt", temperature=80)
 print(result["candidates"][["rank", "products", "geometry_options"]])
 ```
 
+Check **Compare stereochemistry** to replay both geometries separately.
+Rotation can place either hydrogen on the adjacent CH₂ opposite bromine.
+The internal alkene is still preferred, but the model cannot pick one
+geometry. If the starting configurations fix the anti elimination, this
+option does not add the opposite geometry.
+
+```python
+result = octk.predict_reaction("CC(Br)CC", "NaOEt", temperature=80,
+                               enumerate_faces=True)
+print(result["favored_groups"])  # Both internal alkene geometries
+print(result["favored"])         # None: no single winner
+```
+
 ## Choose a search order
 
 - **guided** (default): prioritize molecules reachable from inventory and

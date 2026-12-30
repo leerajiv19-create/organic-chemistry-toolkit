@@ -29,7 +29,7 @@ reaction_conditions.update(
         "carbonyl reduction": "NaBH4 model",
         "ester reduction": "LiAlH4 model, aqueous workup",
         "carboxylic acid reduction": "LiAlH4 model, aqueous workup",
-        "borane carboxylic acid reduction": "Borane, aqueous workup",
+        "borane carboxylic acid reduction": "Borane, aqueous workup. Formal carbonyl oxygen retention; oxygen exchange is not modeled.",
         "lactone hydrolysis": "Aqueous hydrolysis; neutral product convention",
         "lactam hydrolysis": "Hydrolysis; neutral product convention",
         "acid chloride hydrolysis": "Water",

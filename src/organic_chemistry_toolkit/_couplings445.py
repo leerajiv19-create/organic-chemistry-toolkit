@@ -7,6 +7,8 @@ _AMINATIONS = tuple(
     for partner, cyclic in (("a secondary diarylamine", False), ("carbazole", True))
 )
 _ETHER = "Mitsunobu ether formation with a phenol"
+_CENTER = ("[C@;X4;+0;!H0;R0,R1;!$(C([!#6;!#1])[!#6;!#1]);"
+           "!$(C[CX4]([#6])([#6])[#6]);!$(C-C=C):3]")
 _STEPS = (_SUZUKI, *(name for name, *_ in _AMINATIONS), _ETHER)
 
 
@@ -46,8 +48,7 @@ def _families():
 
     # One explicit neighbour at the reaction centre on each side: flip
     # local parity, without assuming that the CIP descriptor must change.
-    center = ("[C@;X4;+0;!H0;R0,R1;!$(C([!#6;!#1])[!#6;!#1]);"
-              "!$(C[CX4]([#6])([#6])[#6]);!$(C-C=C):3]")
+    center = _CENTER
     phenyl = "[c;+0;$(c1ccccc1):1]"
     yield (
         _ETHER,
@@ -57,7 +58,8 @@ def _families():
         "Phenol and accessible alcohol, PPh3 and DIAD in THF. Backside "
         "substitution retains phenolic oxygen and inverts the alcohol centre. "
         "Water is formal dehydration bookkeeping; alcohol oxygen actually "
-        "enters phosphine oxide. Check elimination, especially at secondary sites.",
+        "enters phosphine oxide. Check elimination, especially at secondary sites. "
+        "A remote secondary amide or carbamate may survive; check N-alkylation.",
         ("Oc1ccccc1", "C[C@H](O)CC"), ("C[C@@H](Oc1ccccc1)CC", "O"),
     )
 
@@ -96,7 +98,10 @@ def _restrictions():
         _ETHER: {
             **common,
             "additional hydroxyl": "[OH].[OH]",
-            "competing N-H": nh,
+            "competing N-H": "[NH,NH2,nH;!$([NH](-[CX4])-C(=O)-[#6,O])]",
+            "multiple NH sites": "[NH].[NH]",
+            **{f"tethered NH ({n} carbons)": "[NH]" + "[CX4]" * n + "[OH]"
+               for n in range(1, 6)},
             "azide": "N=[N+]=[N-]",
             "boron partner": "[#5]",
         },

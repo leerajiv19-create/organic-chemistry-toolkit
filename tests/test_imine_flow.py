@@ -69,3 +69,23 @@ def test_reject_other_product_even_with_matching_sites():
     row = _rows("CCCC=O", "CN")[0]._replace(products=("C/C=N/CC",))
     with pytest.raises(ValueError, match="products differ"):
         _imine_path(Chem.MolFromSmiles("CCCC=O"), Chem.MolFromSmiles("CN"), row)
+
+
+def test_nitrogen_label_survives_both_imine_geometries():
+    import organic_chemistry_toolkit as octk
+
+    report = octk.generate_mechanism("CC=O", "primary amine/H+", second="C[15NH2]", show=False)
+    steps = report["steps"]
+    assert steps.groupby("path").size().tolist() == [6, 6]
+    assert steps.verified.all() and steps.independent_electrons.eq("pass").all()
+    for step in steps.itertuples():
+        assert step.before.count("[15N") == step.after.count("[15N") == 1
+        assert octk.check_balance(step.before.split("."), step.after.split("."),
+                                  isotope_aware=True)["balanced"]
+    products = {r"C/C=[15N]\C", "C/C=[15N]/C"}
+    assert set(report["candidates"].products) == {(s,) for s in products}
+    assert {Chem.MolToSmiles(Chem.MolFromSmiles(s)) for s in steps[steps.step == 6].after} == {
+        f"{s}.O.[OH3+]" for s in products}
+    row = _rows("CC=O", "CN")[0]
+    with pytest.raises(ValueError, match="products differ"):
+        _imine_path(Chem.MolFromSmiles("CC=O"), Chem.MolFromSmiles("C[15NH2]"), row)

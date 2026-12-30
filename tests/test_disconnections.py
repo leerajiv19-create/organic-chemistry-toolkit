@@ -6,6 +6,16 @@ from organic_chemistry_toolkit._disconnections import _inverses
 from organic_chemistry_toolkit._families import _families
 
 
+@pytest.mark.parametrize("hand", ["@", "@@"])
+def test_inverse_alkyne_hydroboration_removes_bracket_h(hand):
+    target = f"CC[C{hand}H](F)[13CH2][13CH]=O"
+    precursor = Chem.CanonSmiles(f"CC[C{hand}H](F)[13C]#[13CH]")
+    cuts = [(row["precursors"],row["forward_status"])
+            for row in retrosynthesis(target, return_details=True)
+            if row["forward_reaction"] == "terminal alkyne hydroboration"]
+    assert cuts == [((precursor,), "exact_match")]
+
+
 @pytest.mark.parametrize("reaction,group", [
     ("terminal alkene hydroboration", "O"),
     ("anti-Markovnikov HBr addition", "Br"),
@@ -108,7 +118,11 @@ def test_inverse_has_exact_forward_witness(name, product):
     ("primary alcohol to azide", ["CCO"], "CCN=[N+]=[N-]"),
     ("oxime dehydration", ["CC=NO"], "CC#N"),
     ("benzyl alcohol oxidation", ["OCc1ccccc1"], "O=Cc1ccccc1"),
+    ("benzyl alcohol oxidation", ["[2H][13CH]([18OH])c1ccccc1"], "[2H][13C](=[18O])c1ccccc1"),
     ("allylic alcohol oxidation", ["C=CC(O)C"], "C=CC(C)=O"),
+    ("allylic alcohol oxidation", ["C=C[13CH2][18OH]"], "C=C[13CH]=[18O]"),
+    ("allylic alcohol oxidation", ["C=C[13CH]([18OH])C"], "C=C[13C](=[18O])C"),
+    ("Luche reduction", ["C=C[13C](=[18O])C"], "C=C[13CH]([18OH])C"),
 ])
 def test_new_pair_reproduces_inputs(name, inputs, product):
     def key(s):
@@ -121,6 +135,24 @@ def test_new_pair_reproduces_inputs(name, inputs, product):
         and sorted(option["precursors"]) == sorted(map(key, inputs))
         for option in retrosynthesis(product, return_details=True)
     )
+
+
+@pytest.mark.parametrize("site", ["@", "@@"])
+def test_allylic_oxidation_only_erases_carbinol_configuration(site):
+    source = Chem.MolFromSmiles(f"C/C=C/[C{site}H]([18OH])C[C@H](F)C")
+    expected = Chem.CanonSmiles("C/C=C/C(=[18O])C[C@H](F)C")
+    for root in (0, source.GetNumAtoms()-1):
+        text = Chem.MolToSmiles(source, rootedAtAtom=root)
+        result = reaction_outcomes(text, "allylic alcohol oxidation")
+        assert not result["invalid_outcomes"]
+        assert result["outcomes"] == [(expected,)]
+
+
+def test_allylic_oxidation_does_not_silently_remove_deuterium():
+    for text in ("C=CCO[2H]", "C=CC([2H])(O)C", "C=CC([2H])O"):
+        result = reaction_outcomes(text, "allylic alcohol oxidation")
+        assert not result["invalid_outcomes"]
+        assert result["outcomes"] == ([("[2H]C(=O)C=C",)] if text == "C=CC([2H])O" else [])
 
 
 def test_no_organometallic_shortcuts():

@@ -2,8 +2,10 @@
 
 from rdkit import Chem
 from rdkit.Chem import rdChemReactions
+from ._fluoride495 import _REDUCE
 
 
+_N_ACYL = Chem.MolFromSmarts("NC=O")
 _ESTER = Chem.MolFromSmarts("[#6]-[CX3;+0](=[OX1])-!@[OX2;+0]-[CX4;+0]")
 _ARYL_ESTER = Chem.MolFromSmarts("[#6]-[CX3;+0](=[OX1])-!@[OX2;+0]-[c;+0]")
 _RECAP = rdChemReactions.ReactionFromSmarts(
@@ -65,6 +67,8 @@ def _precursors(goal, handles, excluded, acyl=(), alkyl=(), prepared=()):
     """Restore the lost arm; the entire ester must still be synthesized and replayed."""
     seen = set()
     rules = [(name, rule, handles) for name, rule in _REBUILD.items() if handles]
+    if handles and goal.HasSubstructMatch(_N_ACYL):
+        rules.append((_REDUCE, _REBUILD["LiAlH4 ester reduction"], handles))
     if acyl:
         rules.append(("ester hydrolysis", _RECAP, acyl))
     if alkyl and prepared:

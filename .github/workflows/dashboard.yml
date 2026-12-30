@@ -23,11 +23,11 @@ jobs:
           # Intel also exercises the older RDKit wheels available on this architecture.
           - {os: macos-26-intel, python: "3.13", package: wheel}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: distributions
           path: dist/

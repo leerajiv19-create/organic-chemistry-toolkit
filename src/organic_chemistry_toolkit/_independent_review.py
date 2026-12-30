@@ -24,8 +24,7 @@ _SURFACE = {
 
 # One net conversion, no carbon-carbon connectivity change. No site or mechanism inference.
 _NET = {
-    "PCC": {"H": -2}, "Swern": {"H": -2}, "DMP": {"H": -2}, "MnO2": {"H": -2},
-    "NaOCl/AcOH": {"H": -2}, "Lindlar": {"H": 2}, "Na/NH3": {"H": 2},
+    "MnO2": {"H": -2}, "Lindlar": {"H": 2}, "Na/NH3": {"H": 2},
     "HCl": {"H": 1, "Cl": 1}, "HBr": {"H": 1, "Br": 1}, "HBr/ROOR": {"H": 1, "Br": 1},
     "BH3": {"H": 2, "O": 1}, "OsO4": {"H": 2, "O": 2},
     "OsO4 then H+": {"H": 2, "O": 2},
@@ -124,6 +123,52 @@ def _anti_enone(mol, graph, center, beta, leaving):
                 bond.SetStereo(Chem.BondStereo.STEREOTRANS if first != second else Chem.BondStereo.STEREOCIS)
                 Chem.SetDoubleBondNeighborDirections(graph)
                 return
+
+
+def _fixed_anti_endpoint(mol, row):
+    """Read both tetrahedra by chiral substructure matching, not predictor parity."""
+    if row.mechanism != "E2" or row.template not in {
+            "dehydrohalogenation", "anion beta elimination", "sulfonate elimination"}:
+        return None
+    b, c = _site(row, 1), _site(row, 2)
+    if any(i is None or not 0 <= i < mol.GetNumAtoms() for i in (b, c)):
+        return None
+    beta, alpha = (mol.GetAtomWithIdx(i) for i in (b, c))
+    if (beta.GetTotalNumHs() != 1 or any(a.IsInRing() or not a.GetChiralTag()
+                                         for a in (alpha, beta))):
+        return None
+    leaving = "[O;D2;$([O]S(=O)(=O)[#6])]" if row.template == "sulfonate elimination" else "[Cl,Br,I]"
+    if sum(i == c for i, _ in mol.GetSubstructMatches(Chem.MolFromSmarts("[CX4]-" + leaving))) != 1:
+        return None
+    expanded = Chem.AddHs(mol, onlyOnAtoms=[b, c])
+    # Query order: left–alpha(X)(beta)–other; beta(branch)(right)–H.
+    # With X opposite H, matching windings put left and right on the same side.
+    # Fix beta's query winding: its two non-H branches can exchange query
+    # slots. Alpha's left reference must be non-H, so try both windings there.
+    for winding, sense in (("@", Chem.BondStereo.STEREOCIS), ("@@", Chem.BondStereo.STEREOTRANS)):
+        query = Chem.MolFromSmarts(f"[!#1][C{winding}]({leaving})([C@]([!#1])([!#1])[#1])[*]")
+        for left, center, x, neighbor, _, right, _, _ in expanded.GetSubstructMatches(
+                query, useChirality=True, uniquify=False):
+            if (center, neighbor) != (c, b):
+                continue
+            graph = Chem.RWMol(mol)
+            graph.RemoveBond(c, x)
+            for i in (c, b):
+                atom = graph.GetAtomWithIdx(i)
+                atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                atom.SetNoImplicit(False)
+                atom.SetNumExplicitHs(0)
+            bond = graph.GetBondBetweenAtoms(c, b)
+            bond.SetBondType(Chem.BondType.DOUBLE)
+            bond.SetStereoAtoms(*((left, right) if bond.GetBeginAtomIdx() == c else (right, left)))
+            bond.SetStereo(sense)
+            Chem.SetDoubleBondNeighborDirections(graph)
+            ids = []
+            parts = Chem.GetMolFrags(graph, asMols=True, fragsMolAtomMapping=ids)
+            product = next(part for part, indices in zip(parts, ids) if c in indices)
+            Chem.AssignStereochemistry(product, cleanIt=True, force=True)
+            return product
+    return None
 
 
 def _acyl_transfer(row, inputs, key):
@@ -272,11 +317,101 @@ def _ether_endpoint(m, key, row):
     return invalid
 
 
+def _pair_endpoint(row, inputs, solvent=""):
+    """Rebuild an explicit anion reaction with H-expanded electron transfers."""
+    from ._discovery import _apply
+    from ._pair_paths import _ALCOHOLS, _ATTACK, _LOSS
+
+    mechanism = {_ATTACK: "SN2", _LOSS: "E2"}.get(row.template)
+    invalid = None, mechanism, "Expected one alkyl halide and one compatible anion at the indicated sites."
+    if len(inputs) != 2 or not mechanism:
+        return invalid
+    substrate, partner = inputs
+    sites = substrate.GetSubstructMatches(Chem.MolFromSmarts("[CX4]-[Cl,Br,I]"))
+    donors = partner.GetSubstructMatches(Chem.MolFromSmarts("[O-,S-;D1]-[CX4]"))
+    if len(sites) != 1 or len(donors) != 1:
+        return invalid
+    c, x = sites[0]
+    d = substrate.GetNumAtoms() + donors[0][0]
+    mixture = Chem.CombineMols(substrate, partner)
+    alcohol = _ALCOHOLS.get(solvent.casefold())
+    swap = row.changes.get("alcohol_exchange")
+    if alcohol:
+        if (type(swap) is not bool or row.changes.get("net_inputs") != alcohol
+                or Chem.MolToSmiles(partner, isomericSmiles=False) not in {"C[O-]", "CC[O-]"}):
+            return invalid
+        medium = Chem.MolFromSmiles(alcohol)
+        o, = [a.GetIdx() for a in medium.GetAtoms() if a.GetAtomicNum() == 8]
+        source = (2, o) if swap else (1, donors[0][0])
+        if row.changes.get("active_oxygen") != source:
+            return invalid
+        other = mixture.GetNumAtoms() + o
+        mixture = Chem.CombineMols(mixture, medium)
+    elif swap is not None:
+        return invalid
+    state = Chem.AddHs(mixture)
+    if swap:
+        h = next(a.GetIdx() for a in state.GetAtomWithIdx(other).GetNeighbors() if a.GetAtomicNum() == 1)
+        state = _apply(state, "proton transfer", [(d, (d, h)), ((other, h), other)])
+        d = other
+    if mechanism == "SN2":
+        if _site(row, 1) != c or state.GetAtomWithIdx(c).GetTotalNumHs(includeNeighbors=True) == 0:
+            return invalid
+        kind, moves = "substitution", [(d, (d, c)), ((c, x), x)]
+    else:
+        b = _site(row, 1)
+        if (_site(row, 2) != c or b not in [a.GetIdx() for a in substrate.GetAtomWithIdx(c).GetNeighbors()
+                                          if a.GetAtomicNum() == 6]
+                or state.GetAtomWithIdx(d).GetAtomicNum() != 8):
+            return invalid
+        h = next((a.GetIdx() for a in state.GetAtomWithIdx(b).GetNeighbors() if a.GetAtomicNum() == 1), None)
+        if h is None:
+            return invalid
+        kind, moves = "E2", [(d, (d, h)), ((b, h), (b, c)), ((c, x), x)]
+    result = Chem.RemoveHs(_apply(state, kind, moves))
+    indices = []
+    parts = Chem.GetMolFrags(result, asMols=True, fragsMolAtomMapping=indices)
+    main = next(i for i, ids in enumerate(indices) if c in ids)
+    extras = sorted(Chem.MolToSmiles(part) for i, part in enumerate(parts) if i != main)
+    if row.changes.get("net_inputs") != (alcohol or "") or sorted(row.changes.get("coproducts", ())) != extras:
+        return None, mechanism, "Halide or conjugate alcohol disagrees with the explicit anion transfer."
+    if alcohol:
+        # Check even indistinguishable methyl groups against their actual input slots.
+        sources = ((slot, i) for slot, part in enumerate((substrate, partner, medium))
+                   for i in range(part.GetNumAtoms()))
+        labels = {source: j for j, source in enumerate(sources, 1)}
+        expected = Chem.Mol(result)
+        for atom in expected.GetAtoms():
+            atom.SetAtomMapNum(atom.GetIdx() + 1)
+        observed = Chem.MolFromSmiles(".".join((*row.products, *row.changes["coproducts"])))
+        maps = [row.changes.get("product_origins", ()), *row.changes.get("coproduct_origins", ())]
+        if [len(m) for m in maps] != [len(ids) for ids in Chem.GetMolFrags(observed)]:
+            return invalid
+        for atom, source in zip(observed.GetAtoms(), (s for mapping in maps for s in mapping)):
+            atom.SetAtomMapNum(labels.get(tuple(source), 0))
+        for graph in (expected, observed):
+            Chem.RemoveStereochemistry(graph)
+        if Chem.MolToSmiles(expected) != Chem.MolToSmiles(observed):
+            return None, mechanism, "Product atom origins disagree with the active alkoxide."
+    return parts[main], mechanism, "Checked explicit donor, halide departure and coproducts by electron transfer."
+
+
 def _expect(row, inputs, key, solvent=""):
     """Return an expected endpoint, mechanism label and scope; None means outside scope."""
     from . import _acid_endpoints, _carbon_substitution, _condition_products, _cyanide_stages
     from . import _aryne, _iminium_closure, _internal_capture, _ionic_carbon, _nitrogen_stages, _proton_sites
     from ._advanced_families import _S_OXYGENS, _SULFOXIDE, _FURTHER_OXIDATION
+    if key == "alkoxide or thiolate":
+        target, mechanism, note = _pair_endpoint(row, inputs, solvent)
+        if target is not None and (anti := _fixed_anti_endpoint(inputs[0], row)) is not None:
+            if _isotope_key(anti) != _isotope_key(target):
+                return None, mechanism, "Anti elimination and electron transfer give different endpoints."
+            return anti, mechanism, note + " Checked fixed anti geometry independently."
+        return target, mechanism, note
+    if key in {"NaOMe", "NaOEt", "NaOPr", "NaOH", "KOtBu", "NaOtBu"}:
+        anti = _fixed_anti_endpoint(inputs[0], row)
+        if anti is not None:
+            return anti, "E2", "Checked fixed anti geometry and retained configurations independently."
     if row.template in _S_OXYGENS:
         mechanism = "sulfur oxidation"
         graph = Chem.RWMol(inputs[0])
@@ -430,11 +565,18 @@ def _expect(row, inputs, key, solvent=""):
             return None, row.template, "Invalid enamine valence."
         return graph, row.template, "Checked alpha C=C formation and C–N capture; no E/Z preference."
     if ("terminal_opening" in row.changes or
-            (key in {"MeOH/H+", "EtOH/H+"} and "acid_epoxide" in row.changes)):
+            (key in {"MeOH/H+", "EtOH/H+", "H2O/H+"} and "acid_epoxide" in row.changes)):
         from rdkit.Chem import rdChemReactions
 
         mechanism = "acidic epoxide opening"
-        if "terminal_opening" in row.changes:
+        substrate = inputs[0]
+        if key == "H2O/H+" and "acid_epoxide" in row.changes:
+            incoming, mechanism = "O", "epoxide hydrolysis"
+            site = row.changes["acid_epoxide"]
+            if "meso_face" in row.changes:
+                from ._acid_epoxide import _meso_source
+                substrate = _meso_source(substrate, site, row.changes["meso_face"])
+        elif "terminal_opening" in row.changes:
             site = row.changes["terminal_opening"]
             incoming = {"NaOEt": "OCC", "H2O/H+": "O", "HCl": "Cl", "HBr": "Br"}.get(key)
             aqueous = solvent.lower().strip() in {"water", "aqueous", "h2o"}
@@ -454,7 +596,7 @@ def _expect(row, inputs, key, solvent=""):
         # digit precedes C2, just as the incoming alkoxy branch does.
         rx = rdChemReactions.ReactionFromSmarts(
             f"[C@:1]1[C:2][O:3]1>>[C@:1]({incoming})[C:2][OH:3]")
-        for (product,) in rx.RunReactants((inputs[0],)):
+        for (product,) in rx.RunReactants((substrate,)):
             sites = {a.GetIntProp("old_mapno"): (0, a.GetIntProp("react_atom_idx"))
                      for a in product.GetAtoms() if a.HasProp("old_mapno")}
             if sites == row.sites and tuple(sites[n][1] for n in (1, 2, 3)) == site:
@@ -948,6 +1090,12 @@ def _allylic_endpoint(row, mol, key):
 
 
 def _other_endpoint(row, inputs, key, solvent=""):
+    from . import _alkylate_reduce, _redox_review
+    if key == _alkylate_reduce._KEY:
+        return _redox_review._alkylated(inputs, row)
+    redox = _redox_review._endpoint(inputs, row, key)
+    if redox is not None:
+        return redox
     mol = inputs[0]
     graph = Chem.RWMol(mol)
     name = row.template
@@ -1501,6 +1649,28 @@ def _other_endpoint(row, inputs, key, solvent=""):
         graph.GetAtomWithIdx(oxygen).SetNumExplicitHs(0)
         graph.AddBond(oxygen, carbon, Chem.BondType.SINGLE)
         graph.RemoveAtom(leaving)
+    elif (key in {"NaI", "KI", "NaBr"} and name == f"alkyl sulfonate SN2 ({key})") or (
+            key in {"NaSMe", "NaSPh"} and name.startswith("sulfonate to ")):
+        center = _site(row, 1)
+        sites = [(o, s) for c, o, s, *_ in mol.GetSubstructMatches(
+            Chem.MolFromSmarts("[CX4;!H0]-[O;D2]-S(=O)(=O)-[#6]")) if c == center]
+        if len(sites) != 1:
+            return None, "SN2", "Expected an alkyl sulfonate at the stated site."
+        oxygen, sulfur = sites[0]
+        if key in {"NaI", "KI", "NaBr"} and mol.GetAtomWithIdx(center).GetTotalNumHs() < 2:
+            return None, "SN2", "Exchange requires a methyl or primary site."
+        # Replace the ligand in its original neighbor slot. The separate
+        # electron ledger instead cleaves C-O and leaves O on sulfur.
+        graph.RemoveBond(oxygen, sulfur)
+        _replace(graph, center, oxygen, _DONORS[key])
+        ids = []
+        pieces = Chem.GetMolFrags(graph, asMols=True, sanitizeFrags=False, fragsMolAtomMapping=ids)
+        if len(pieces) != 2:
+            return None, "SN2", "The sulfonate must be detachable."
+        target = pieces[next(i for i, group in enumerate(ids) if center in group)]
+        Chem.SanitizeMol(target)
+        return target, "SN2", (
+            "Checked replacement at carbon, including inversion at a specified tetrahedral site.")
     elif name.startswith("halide to ") or name == "dehydrohalogenation":
         elimination = name == "dehydrohalogenation"
         mechanism = "SN2"
@@ -1573,13 +1743,48 @@ def _other_endpoint(row, inputs, key, solvent=""):
         graph.GetAtomWithIdx(alpha).SetNumExplicitHs(0)
         for _ in range(2):
             graph.AddBond(alpha, graph.AddAtom(Chem.Atom(35)), Chem.BondType.SINGLE)
+    elif key == "PCC (excess)" and name == "polyol oxidation":
+        mechanism = "polyol oxidation"
+        # Rebuild all alcohol sites independently of the proposed list.
+        sites = {(a.GetNeighbors()[0].GetIdx(), a.GetIdx()) for a in mol.GetAtoms()
+                 if a.GetAtomicNum() == 8 and a.GetDegree() == 1 and a.GetTotalNumHs() == 1
+                 and a.GetNeighbors()[0].GetAtomicNum() == 6
+                 and a.GetNeighbors()[0].GetTotalNumHs() in (1, 2)}
+        edits = row.changes.get("bond_order_changes", ())
+        if (not 2 <= len(sites) <= 4 or len(edits) != len(sites)
+                or set(edits) != {(c, o, 1, 2) for c, o in sites}):
+            return None, mechanism, "Expected each oxidizable alcohol exactly once."
+        for c, o in sites:
+            for i in (c, o):
+                atom = graph.GetAtomWithIdx(i)
+                atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                atom.SetNumExplicitHs(0)
+                atom.SetNoImplicit(False)
+            graph.GetBondBetweenAtoms(c, o).SetBondType(Chem.BondType.DOUBLE)
+    elif key == "MnO2" and name in {"allylic alcohol oxidation", "benzyl alcohol oxidation"}:
+        mechanism = "activated alcohol oxidation"
+        allylic = name == "allylic alcohol oxidation"
+        sites = tuple(_site(row, i) for i in range(1, 5 if allylic else 4))
+        pattern = "C=C-[CX4]-[OH]" if allylic else "c-[CH2]-[OH]"
+        if sites not in mol.GetSubstructMatches(Chem.MolFromSmarts(pattern), uniquify=False):
+            return None, mechanism, "Expected the indicated alcohol next to the activating pi system."
+        c, o = sites[-2:]
+        center, oxygen = (graph.GetAtomWithIdx(i) for i in (c, o))
+        if (not center.GetTotalNumHs() or oxygen.GetDegree() != 1 or oxygen.GetFormalCharge()
+                or any(a.GetIdx() != o and a.GetAtomicNum() not in (1, 6) for a in center.GetNeighbors())):
+            return None, mechanism, "Expected an oxidizable alcohol with transferable C–H and O–H."
+        center.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+        for atom in (center, oxygen):
+            atom.SetNumExplicitHs(atom.GetTotalNumHs() - 1)
+            atom.SetNoImplicit(True)
+        graph.GetBondBetweenAtoms(c, o).SetBondType(Chem.BondType.DOUBLE)
     elif key == "Jones" and name.startswith("Jones "):
         mechanism = "oxidation"
         c, o = _site(row, 1), _site(row, 2)
         pattern = {"Jones primary alcohol oxidation": "[CH2][OH]",
                    "Jones secondary alcohol oxidation": "[CH][OH]",
                    "Jones aldehyde oxidation": "[CH]=O"}.get(name)
-        if not pattern or (c, o) not in mol.GetSubstructMatches(Chem.MolFromSmarts(pattern)):
+        if not pattern or not name.startswith(key + " ") or (c, o) not in mol.GetSubstructMatches(Chem.MolFromSmarts(pattern)):
             return None, mechanism, "Expected an oxidizable carbon at the indicated site."
         for i in (c, o):
             atom = graph.GetAtomWithIdx(i)
@@ -1587,7 +1792,7 @@ def _other_endpoint(row, inputs, key, solvent=""):
             atom.SetNumExplicitHs(0)
             atom.SetNoImplicit(False)
         graph.GetBondBetweenAtoms(c, o).SetBondType(Chem.BondType.DOUBLE)
-        if name != "Jones secondary alcohol oxidation":
+        if key == "Jones" and name != "Jones secondary alcohol oxidation":
             graph.AddBond(c, graph.AddAtom(Chem.Atom(8)), Chem.BondType.SINGLE)
     elif name == "hot permanganate cleavage" and key == "KMnO4/heat":
         mechanism = "oxidative cleavage"
@@ -1756,32 +1961,6 @@ def _other_endpoint(row, inputs, key, solvent=""):
             graph.GetAtomWithIdx(i).SetChiralTag(Chem.ChiralType.values[face])
         for index in sorted(leaving, reverse=True):
             graph.RemoveAtom(offset + index)
-    elif key in {"NaBH4", "NaBH4 (excess)", "LiAlH4"} and name in {
-            "NaBH4 aldehyde reduction", "NaBH4 ketone reduction", "polycarbonyl reduction",
-            "LiAlH4 aldehyde reduction", "LiAlH4 ketone reduction"}:
-        mechanism = "hydride reduction" if key == "LiAlH4" else "hydride addition"
-        # Classify the neighbours independently of the predictor's chosen sites.
-        active = {}
-        for i, j in mol.GetSubstructMatches(Chem.MolFromSmarts("[CX3]=O")):
-            neighbors = [a.GetAtomicNum() for a in mol.GetAtomWithIdx(i).GetNeighbors() if a.GetIdx() != j]
-            if neighbors in ([6], [6, 6]):
-                active[i, j] = "aldehyde" if len(neighbors) == 1 else "ketone"
-        if name == "polycarbonyl reduction":
-            mechanism = name
-            selected = set(active)
-        else:
-            index = 1 if "aldehyde" in name else 2
-            selected = {(_site(row, index), _site(row, index+1))}
-            if active.get(next(iter(selected))) != name.split()[1]:
-                return None, mechanism, "The indicated site is not the stated type of carbonyl."
-        if not selected or (key == "NaBH4 (excess)" and selected != set(active)):
-            return None, mechanism, "Incomplete set of aldehyde and ketone sites."
-        for i, j in selected:
-            graph.GetBondBetweenAtoms(i, j).SetBondType(Chem.BondType.SINGLE)
-            for index in (i, j):
-                atom = graph.GetAtomWithIdx(index)
-                atom.SetNumExplicitHs(0)
-                atom.SetNoImplicit(False)
     else:
         return None
     if Chem.SanitizeMol(graph, catchErrors=True) != Chem.SanitizeFlags.SANITIZE_NONE:
@@ -1793,6 +1972,15 @@ def _other_endpoint(row, inputs, key, solvent=""):
 
 
 def _compatibility(row, inputs, key, solvent):
+    from . import _alkylate_reduce
+    if key == _alkylate_reduce._KEY:
+        from ._medium import _medium
+        if (_medium(solvent).protic or len(inputs) != 2
+                or any(m.HasSubstructMatch(Chem.MolFromSmarts("[O,N,S;!H0]")) for m in inputs)):
+            return "fail", "Proton transfer can prevent alkylation before the scheduled workup."
+        if inputs[1].HasSubstructMatch(Chem.MolFromSmarts("[CH2]([Br,I])-[C;D4]")):
+            return "fail", "Crowded primary electrophile: backside displacement is unsupported."
+        return "partial", "Assumes dry enolization and neutral isolation before hydride addition."
     if key == "PBr3":
         from ._medium import _medium
         if _medium(solvent).protic:
@@ -1986,6 +2174,17 @@ def _verify(report, inputs):
                     evidence["stereo"] = "partial"
             elif not sites and not required:
                 evidence["stereo"] = "not applicable"
+            if (key == "secondary amine/H+" and row.template == "enamine formation"
+                    and evidence["stereo"] != "fail"
+                    and sum(b.GetBondType() == Chem.BondType.DOUBLE for b in target.GetBonds()) == 1
+                    and any(s.type == Chem.StereoType.Bond_Double for s in required)):
+                # The independently reconstructed graph determines whether E/Z
+                # exists. Either orientation is admissible, never a preference.
+                defined = any(s.type == Chem.StereoType.Bond_Double
+                              and s.specified == Chem.StereoSpecified.Specified for s in sites)
+                evidence["stereo"] = ("fail" if not defined else
+                                      "pass" if len(specified) + 1 == len(required) else "partial")
+                evidence["notes"].append("Either E or Z is possible; specify the new C=C geometry.")
             if row.template == "CBS ketone reduction" and row.rank in {"favored", "alternative"}:
                 # Direct orientation check in the O, conjugated, alkyl, H order.
                 # This checks the catalyst mnemonic, not experimental selectivity.

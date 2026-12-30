@@ -1,5 +1,275 @@
 # Changes
 
+## 1.11.9
+
+- Compare C-alkylation sites before ketone reduction, replay each formal
+  path through isolation and workup, and review competing aromatic rings
+  and additional mild borohydride substrates.
+- Follow fumarase hydration and Sandmeyer chlorination as worked models.
+  175 of 180 lessons now offer arrow playback. Resonance playback includes
+  additional polarized multiple bonds and sulfur donors.
+- Bidirectional search can join independently prepared partners before a
+  final redox operation. Repeated preparations require separate stock
+  portions and become distinct arrows in Freeform.
+- Sending a drawn molecule to stock preserves duplicate portions. Generic
+  ester aminolysis now excludes carbonate and carbamate sites while
+  retaining carboxylic esters and formates.
+
+- Experimental `search="bidirectional"` matches mapped target cuts to
+  stock and forward-generated partners, checks exact forward reactions
+  and tracks structural portions. Inspect changed product atoms and
+  original carbon positions in Compare routes.
+- Explicit Na/K alkoxide and acetylide displacement retains the counterion
+  and leaving group. Bidirectional search can also join fragments before
+  complete alkyne reduction and track two separately stocked portions
+  through Grignard formation and both ester attacks.
+- Independent redox review now checks the reported oxidation or reduction
+  site, isotope positions and retained geometry across additional alcohol,
+  aldehyde, ketone and enone profiles.
+- Luche reduction now replays formal hydride addition and workup with
+  separate electron checks and retained alkene geometry.
+- Replay ordered C and O captures in the offline browser player in Compare
+  routes and Freeform. Inconsistent intermediate or stock histories are
+  withheld from competition credit and Studio transfer.
+
+- Plan C alkylation followed by enolate O capture with separate halide
+  and alkoxide portions. Trace both carbon sources and the original
+  ketone oxygen, and replay both operations in Freeform. Adding a stock
+  molecule now preserves duplicate entries. Reverse Luche reduction
+  retains carbon-13 and oxygen-18 labels on the carbonyl.
+
+- MnO2 oxidation now handles isotope-labeled and stereospecified allylic
+  alcohols in both forward prediction and reverse planning. Independent
+  review checks the oxidation site, isotope placement and retained stereo
+  for supported allylic and benzylic alcohols.
+
+- The route planner verifies terminal ketone enolate O-alkylation with
+  an explicit primary sodium or potassium alkoxide salt and methyl or
+  primary alkyl bromide or iodide. Inspect oxygen origins, ordered arrows
+  and competing C/O products in Compare routes. Reverse C alkylation and
+  aldol cuts now retain exact ketone stock when the reacting center loses
+  its configuration.
+
+- Independent E2 review checks fixed anti geometry and remote configuration
+  for supported acyclic halides and sulfonates. Playback withholds a
+  conflicting drawing even if its electron counts balance.
+
+- **Compare stereochemistry** now separates E/Z paths for flexible
+  methylene E2 eliminations with supported bases. Site preferences apply
+  to both geometries. Fixed anti eliminations retain their constraints.
+
+- Compare direct alkoxide attack with proton exchange in methanol or
+  ethanol for simple open-chain alkyl halides. Reactions shows which
+  oxygen acts, and arrow playback follows the transferred proton.
+  The explicit partner model keeps distinct atom origins even when
+  both paths give the same ether.
+
+- `predict_reaction` now recognizes labeled saturated acyclic alkoxide
+  and thiolate anions, including sodium and potassium salts. Explicit
+  donor paths check isotope positions and include the departing halide
+  and, for elimination, the conjugate alcohol in the net balance.
+
+- Fixed a crash when sodium tert-butoxide was entered as two ions in
+  either order. The predictor now keeps the anion structure separate
+  from the sodium or potassium reagent name.
+
+- Follow the oxygen atoms through crossed aldol condensation, compare
+  nitrogen and oxygen attachment on pyridones, and trace both bromine
+  atoms during furan bromination. Added explicit furan activation,
+  malonylurea formation, aminoazine capture and pyridone workups.
+- The planner checks for competing lactams during hydride reductions,
+  can remove an imine before Boc protection and benzyl ether cleavage,
+  and checks for a real diol before proposing carbon replacement.
+  Excluding alkene hydrogenation also excludes diimide reduction.
+
+- The planner can now follow temporary allyl and benzyl esters, connect
+  prepared aldehydes to reductive amination before Boc protection, and
+  assemble aminothiazoles before ester hydrolysis. It checks the stock
+  used to make intermediates and traces carbons through the sequence.
+- Added reactions for substituted heterocycles, vinyl coupling, competing
+  nitrogen, oxygen and sulfur sites, and alcohol opening of epoxides.
+  Compare direct hydroxy-acid acetylation with temporary acid protection.
+  A new chloroformate reaction shows benzyl chloride alongside the carbamate.
+
+- Added dialkylamine opening of terminal epoxides, Sonogashira coupling
+  with aryl triflates and both orientations of isoxazole formation from
+  1,3-diketones. A temporary ester can now survive two activated aryl
+  fluoride substitutions before hydrolysis. The planner checks each step.
+
+- When formate aminolysis gives the same atom mapping, the planner
+  prefers the specific N-formylation rule that reports the released
+  alcohol. Explicit requests for generic ester aminolysis still work.
+
+- Added copper-promoted aryl iodide coupling with thiophenols. With an
+  aminothiophenol, the toolkit shows both sulfur and nitrogen capture.
+  Mono-Boc protection now compares a primary amine with a secondary
+  dialkylamine on the same molecule.
+- The planner can keep a temporary ester through phenol alkylation
+  and remove it afterwards. It checks for competing five- or six-membered
+  lactone formation when a free haloacid is used instead.
+
+- Added methanol and ethanol cleavage of N-acyl oxazolidinones, activated
+  nitrile capture by ammonia and azole N-trityl removal. The planner can
+  now follow hydrolysis and reacylation of a prepared anilide and restore
+  a ketone after amide reduction, counting each operation separately.
+- Corrected ordinary aldol addition to exclude free acid and carboxylate
+  donors and require an aldehyde or ketone acceptor. Ester enolate donors
+  remain available.
+
+- Added oxazole and fused triazole formation, thiophene formylation,
+  carbamate capture and two unranked amidrazone drawings. The planner
+  now checks additional protected benzylation partners and can recover
+  the discarded acyl arm of a prepared N-alkyl anilide.
+
+- Added explicit N-halosuccinimide transfers, competing substitutions at
+  the ends of dihalides, secondary dialkylamine arylation, lactam closures
+  and N-trifluoroacetyl removal. The planner keeps distinct preparation
+  and closure steps and checks the supplied ester arm.
+- Fixed duplicate nitrile reduction routes when the same stock and
+  carbon mapping already give the exact product with LiAlH4. A requested
+  alternative reduction remains available.
+
+- Added 33 templates for competing nitrogen substitutions, Boc protection
+  and release, nitrile chemistry, formylation and ring chemistry. The planner
+  can now trace a primary amine back through a nitrile to an available
+  primary amide, checking dehydration and reduction separately.
+
+- Added conditional aryl bromide and iodide coupling with primary
+  alkylamines. Lactam N-arylation now compares two aryl bromide sites
+  and allows a tertiary alcohol. The planner can consume a benzylic
+  bromide before introducing the nitrogen donor.
+
+- Fixed labelled alcohols losing valid carbonyl proposals because the
+  oxygen retained a hydrogen. Oxidation templates use formal oxygen
+  mapping; they do not predict exchange with water.
+
+- Added chloride and bromide precursor choices for Hantzsch thiazole
+  formation. The planner can carry a supplied ester through cyclization
+  and then hydrolyze it. Acetyl deprotection now requires an acetate.
+  Friedel–Crafts acylation leaves competing five- and six-membered
+  aromatic sites unranked when only six-membered sites were scored.
+
+- Added explicit water in diazonium hydrolysis, with isotope tracking into
+  phenol and nitrogen gas. The planner checks amine compatibility before
+  oxidation or diazotization and competing sites during halide substitution
+  and bromination. Expanded conditional methylation and sulfonate substitution.
+
+- Added stock-guided aliphatic ketone reconstruction and reverse proposals
+  for ester aminolysis, borane acid reduction and conditional LiBH4 reduction.
+  The planner checks competing sites before ketone deoxygenation. A separate
+  conditional alcohol route tracks the departing oxygen into formal water.
+
+- Added DMF-DMA condensation at activated ketone methylenes, pyrimidine
+  and 2-pyridone closures, and explicit alkylbenzene bromination. Expanded
+  DMF formylation and labelled stock replay. The planner now checks for
+  competing N-bromination of free aliphatic amines.
+
+- Added primary alcohol fluorination with explicit DAST, cyclic protection
+  with 2,2-dimethoxypropane, conditional LiBH4 ester reduction and hydrolytic
+  loss of one methoxycarbonyl group from dimethyl malonates. Reverse search
+  checks labelled stock when discarded groups hide isotope identity.
+
+- Added competing mono-Boc products for primary alkylamines that also
+  contain an aniline or phenol, and N-Boc transfer to lactams. Expanded
+  haloacetyl bromide and activated fluoroarene coverage. Malonic acid
+  decarboxylation now reports carbon dioxide and supports reverse search.
+
+- Added five net nitrile transformations: activated chloroazine substitution
+  with neutral or ionic donor accounting, thioamide and thiazoline formation,
+  and alpha-cyano acid decarboxylation. Reverse search can replay labelled
+  nitrogen loss and distinguish retained from lost stereocenters.
+
+- Added reverse proposals for ester hydrolysis and reduction, alcohol
+  acylation, chloroformate capture and Boc, Cbz and Fmoc removal. Reverse-only
+  search can recover labelled ester arms from stock. Cbz removal now flags
+  aldehydes as incompatible with unqualified hydrogenolysis.
+
+- Added explicit phenol triflation, pyrrole N-sulfonylation and ring
+  acetylation, plus secondary amine displacement of primary mesylates
+  and tosylates. Track the departing oxygen and compare competing sites.
+
+- Added reverse planning for thiophene annulation from arylthio ketones,
+  explicit dialkyl ketone bromination and activated iodoazine amination.
+  Expanded N-alkylation to selected formyl heterocycles and primary
+  alpha-haloketones, with competing carbonyl groups excluded.
+
+- Added explicit peracid oxygen transfers to sulfur, phenol sulfonylation,
+  conditional chlorosulfonation of activated arenes and two routes to
+  isoxazolines. The planner compares both terminal alkene orientations.
+
+- Added staged urea synthesis, five- and six-membered cyclic carbamate
+  formation, oxazolidinone N-acylation, oxidative arylthiourea closure,
+  complete diester hydrolysis and competing pyridone alkylation sites.
+  Aldoxime formation now allows selected methyl and ethyl ester spectators.
+
+- Added azole N-THP, N-Boc and conditional N-PMB cleavage, cyclic amine
+  demethylation and carbamate release, competing aryl amine sulfonylations,
+  and oxadiazolone formation and N/O alkylation. Route search can carry
+  nitrogen protection through hydrogenation and phenol ether formation.
+
+- Added concerted arrow playback for iodide and bromide displacement of
+  simple alkyl halides and sulfonates, and for competing substitution
+  and elimination by acetylide. Added independent sulfonate endpoint checks.
+
+- Added thiolate substitution, pyridine oxidation and Boekelheide
+  rearrangement, diketene and orthoester transfers, imidate and triazole
+  closures, and vicinal diketone bromination. The planner can now connect
+  a prepared pyridine N-oxide to acetate formation and solvent-matched
+  alcoholysis, with each operation counted separately.
+
+- Added limiting urea and thiourea formation, Hantzsch closures with
+  competing nitrogen assignments, amino alcohol release and aminooxazoline
+  formation. Added primary sulfonate displacement and explicit activation,
+  methyl sulfate transfer, benzyl halide ammonolysis, arene chlorosulfonation,
+  phthalimide protection, conditional THP removal and ketoxime ethers.
+
+- Added stock-aware routes for N-substituted pyrazoles, activated aromatic
+  substitution, fused ether closures, benzylic chlorination and piperazine
+  capture. Added explicit DMF, carbon tetrabromide, haloacetate and
+  N-halosuccinimide partners and pyrrolic N-desulfonylation. The new
+  rules describe net reactions; competing sites remain visible.
+
+- Added seven net synthesis rules covering benzothiazole routes, oxazoline
+  closure, oxadiazole thiol/thione forms and ethylenediamine substitution
+  on activated chloroazines. Route search now recognizes intact Boc and
+  sulfonyl donors paired with a prepared amine.
+- Added qualitative bromination preferences for selected five-membered
+  heterocycles and three-step playback for acidic methanol or ethanol
+  opening of simple terminal alkyl epoxides.
+
+- Added a reversible synthesis rule for N-aryl 5-aminopyrazoles from
+  beta-ketonitriles and arylhydrazines. The nitrile nitrogen becomes
+  the amino group, and the ketone oxygen leaves in water.
+
+- Added six-step enamine replay for simple unsymmetrical and five- to
+  seven-membered cyclic ketones, plus acid-catalyzed opening of supported
+  internal and cis-fused epoxides with water, methanol or ethanol.
+- Compare initial amide and ester formation from simple amino alcohols.
+  PCC and Jones predictions now show conditional single-site alternatives
+  for simple mixed diols. Selective synthesis still requires protection.
+
+- Added a local video renderer and searchable offline player for CHMB41
+  and CHMB42. Compare alternative paths, change speed and jump to individual
+  transfers. Seven lessons with incomplete electron ledgers use labeled
+  structure overviews.
+- Added in-dashboard electron animation, predict-before-reveal practice,
+  fixed-nuclei resonance playback and optional local lecture videos.
+  CHMB41 dissolving-metal reduction now alternates fishhooks and paired
+  arrows through four verified steps.
+
+- Named HBr epoxide opening keeps both attack sites unranked, consistent
+  with reagent prediction. Substitution alone does not decide the major product.
+- Imine arrow playback retains a nitrogen isotope label on the primary
+  alkylamine through both supported E/Z paths.
+
+- Ordinary reductive amination now requires a free primary amine at the
+  reacting site. The planner rejects acetamide and urea as substitutes
+  for that donor, even if a proposed product matches the target.
+- Atom tracking numbers no longer change the ligand order shown for R/S
+  or the higher-priority atoms shown for E/Z. Isotopes still count.
+- Added JupyterLab setup for first-time users and clarified how to view
+  or download the PDF guide.
+
 ## 1.11.8
 
 - Added touch controls for drawing and editing structures in the dashboard.
@@ -235,6 +505,9 @@
   formation, with explicit stock matching for mixed anhydrides.
 
 ## 1.11.7
+
+- Of 180 lecture examples, 98 offered curved-arrow playback and 82 used
+  illustrated walkthroughs.
 
 - Highlighted reaction sites, electron transfers and migrating groups in
   gold in both lecture tabs. Added secondary alcohol rearrangement with

@@ -34,7 +34,8 @@ def _families():
         f"{masked}-!@{boc}>>[N:1].CC(C)(C)OC(=O)O{retained}",
         "Primary or secondary alkylamine, explicit Boc2O and mild base. Net acyl substitution with "
         "carbonate decomposition to carbon dioxide and tert-butanol. Check competing O-acylation. "
-        "For amino acids assume buffered aqueous base and neutral acid workup.",
+        "For amino acids assume buffered aqueous base and acid workup. Use limiting "
+        "donor and avoid strong base with phenolic amino acids; compare O-Boc transfer.",
         ("CCN", "CC(C)(C)OC(=O)OC(=O)OC(C)(C)C"), ("CCNC(=O)OC(C)(C)C", "O=C=O", "CC(C)(C)O"),
     )
     nh = "[CX4:2][NH;D2;+0:1]" + boc
@@ -82,13 +83,24 @@ def _restrictions():
     # Only established spectators are exempt from the second-N veto.
     active = ("[#7;!$(N#C);!$([nH0]);!$(N(-[#6])(-[#6])-[#6]);"
               "!$(N-C(=O));!$(N-S(=O)=O)]")
+    # Hydroxyphenylalanines and cyclic analogues can retain a phenol.
+    # Require the alpha-amino acid side chain on that same benzene ring.
+    phenol_exclusions = ";".join(
+        "!$(Oc1" + "c" * n + "c([CH2][CH]([NH,NH2])C(=O)[OH])" + "c" * (4 - n) + "1)"
+        for n in range(3))
+    # Bound linear omega-amino acid matches; avoid short lactam tethers.
+    remote_acids = ";".join("!$(OC(=O)" + "[CH2]" * n + "[NH2])" for n in range(6, 13))
     return {
         _BOC_TRANSFER: {
             "competing nitrogen": active + "." + active,
             "thiol": "[SH]", "charged site": "[!+0]", "isotopic N-H": "N-[#1]",
-            # One alcohol or the acid of a substituted alpha-amino acid.
-            "other OH": "[OH;!$(O[CX4]);!$(OC(=O)[CX4]([#6])[NX3;H1,H2])]",
-            "multiple hydroxyls": "[OH].[OH]",
+            # Also allow saturated cyclic secondary amino acids under
+            # buffered conditions; the carboxyl group stays unesterified.
+            "other OH": ("[OH;!$(O[CX4]);!$(OC(=O)[CX4]([#6])[NX3;H1,H2]);"
+                         "!$(OC(=O)[CX4;R]@[CX4;R]@[CX4;R]@[NH;R]);"
+                         f"{phenol_exclusions};{remote_acids}]"),
+            "multiple hydroxyls": f"[OH;{phenol_exclusions}].[OH;{phenol_exclusions}]",
+            "additional OH": "[OH].[OH].[OH]",
             "acyl halide": "C(=O)[F,Cl,Br,I]", "alkyl halide": "[CX4][Cl,Br,I]",
             "aldehyde": "[CH]=O", "epoxide": "[O;r3]", "isocyanate": "N=C=O",
             "anhydride": "[#6]C(=O)OC(=O)", "Michael acceptor": "C=C-C=O",

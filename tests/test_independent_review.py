@@ -9,6 +9,33 @@ from organic_chemistry_toolkit import predict_reaction
 from organic_chemistry_toolkit._independent_review import _verify
 
 
+def test_activated_oxidation_checks_site_even_when_net_inventory_matches():
+    start = "[18OH]CC=CC(O)C"
+    report = predict_reaction(start, "MnO2", show=False)
+    rows = report["candidates"]
+    assert set(rows.products) == {(Chem.CanonSmiles(s),) for s in ("[18O]=CC=CC(O)C", "[18OH]CC=CC(=O)C")}
+    assert all(e["mechanism"] == "pass" and e["electron_replay"] == "not checked"
+               for e in report["audit"]["independent"])
+    rows.at[0, "products"] = rows.at[1, "products"]
+    wrong = _verify(report, [Chem.MolFromSmiles(start)])[0]
+    assert wrong["atoms"] == "pass" and wrong["status"] == "fail"
+
+
+@pytest.mark.parametrize("text", ["C=CC(O)OC", "C=CC(O)(O)C", "C=CC(O)(C)C", "OC(C)c1ccccc1"])
+def test_activated_oxidation_outside_profile(text):
+    assert predict_reaction(text, "MnO2", show=False)["candidates"].empty
+
+
+def test_activated_oxidation_checks_isotope_placement_and_remote_stereo():
+    start = "C/C=C/[C@H]([18OH])C[C@H](OC)C"
+    report = predict_reaction(start, "MnO2", show=False)
+    check, = report["audit"]["independent"]
+    assert check["isotope_positions"] == check["stereo"] == "pass"
+    for wrong in ("C/C=C/C(=O)C[C@H]([18O]C)C", "C/C=C/C(=[18O])C[C@@H](OC)C"):
+        report["candidates"].at[0, "products"] = (Chem.CanonSmiles(wrong),)
+        assert _verify(report, [Chem.MolFromSmiles(start)])[0]["status"] == "fail"
+
+
 @pytest.mark.parametrize("key", ["Cl2", "Br2"])
 def test_anti_halogenation_rejects_syn_and_remote_inversion(key):
     start = "C[C@@H](Br)C/C=C/C"

@@ -87,9 +87,11 @@ def _flow(m, name, sites, partner):
         attack = n + partner.GetSubstructMatch(_OH)[0]
         donor = Chem.CombineMols(partner, Chem.MolFromSmiles("[OH3+]"))
     elif name in {"acylation by amine", "acylation by alcohol", "acylation by thiol"}:
-        atom = next(a for a in partner.GetAtoms() if a.GetAtomicNum() in (7, 8, 16) and a.GetTotalNumHs())
+        element = {"acylation by amine": 7, "acylation by alcohol": 8, "acylation by thiol": 16}[name]
+        donors = [a for a in partner.GetAtoms() if a.GetAtomicNum() in (7, 8, 16) and a.GetTotalNumHs()]
+        atom, = [a for a in donors if a.GetAtomicNum() == element]
         attack = n + atom.GetIdx()
-        base = partner if atom.GetAtomicNum() == 7 else Chem.MolFromSmiles("CCN(CC)CC")
+        base = partner if element == 7 and len(donors) == 1 else Chem.MolFromSmiles("CCN(CC)CC")
         scavenger = n + partner.GetNumAtoms() + next(a.GetIdx() for a in base.GetAtoms()
                                                      if a.GetAtomicNum() == 7)
         donor = Chem.CombineMols(partner, base)
@@ -287,12 +289,19 @@ def _chloride_endpoint(inputs, row):
     substrate, partner = inputs
     sites = substrate.GetSubstructMatches(Chem.MolFromSmarts("[#6]-[CX3](=[O;D1])-[Cl;D1]"))
     donors = partner.GetSubstructMatches(Chem.MolFromSmarts("[NX3,OX2,SX2;!H0;+0;!a]"))
-    if len(sites) != 1 or len(donors) != 1:
+    if len(sites) != 1 or not donors:
         return invalid
     _, c, _, leaving = sites[0]
-    donor = donors[0][0]
+    donor = row.sites.get(2, (None, None))[1]
+    if (donor,) not in donors:
+        return invalid
+    if len(donors) > 1:
+        if (sorted(partner.GetAtomWithIdx(i).GetAtomicNum() for i, in donors) != [7, 8]
+                or any(b.GetBondType() != Chem.BondType.SINGLE for b in partner.GetBonds())
+                or len(Chem.GetShortestPath(partner, donors[0][0], donors[1][0])) < 4):
+            return invalid
     nitrogen = partner.GetAtomWithIdx(donor).GetAtomicNum() == 7
-    base = Chem.Mol(partner) if nitrogen else Chem.MolFromSmiles("CCN(CC)CC")
+    base = Chem.Mol(partner) if nitrogen and len(donors) == 1 else Chem.MolFromSmiles("CCN(CC)CC")
     role = {"N": "amine", "O": "alcohol", "S": "thiol"}[partner.GetAtomWithIdx(donor).GetSymbol()]
     if (row.template != "acylation by " + role
             or row.sites != {1: (0, c), 2: (1, donor)}
@@ -333,6 +342,8 @@ def _path(m, row, partner):
         sites = row.changes["acyl_exchange"]
     else:
         sites = m.GetSubstructMatch(Chem.MolFromSmarts("[CX3](=O)Cl"))
+        if _chloride_endpoint((m, partner), row)[0] is None:
+            raise ValueError("Check acyl chloride, capture site and protonated scavenger.")
     p = _flow(m, row.template, sites, partner)
     if not p.matches(row.products[0], row.changes["coproducts"]):
         raise ValueError("Acyl substitution ledger does not reproduce all fragments.")

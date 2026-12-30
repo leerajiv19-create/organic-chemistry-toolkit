@@ -15,7 +15,9 @@ def _site():
     from ._advanced_families import _activated_ipso, _ARYL_ACCEPTOR
 
     # Ring-N activation belongs to the separate azine families.
-    return _activated_ipso(f"c1ccccc1-{_ARYL_ACCEPTOR}", f"c1ccc(-{_ARYL_ACCEPTOR})cc1")
+    sulfonamide = "S(=O)(=O)[NH0;D3;+0;$(N(-[CX4])-[CX4])]"
+    return _activated_ipso(f"c1ccccc1-{_ARYL_ACCEPTOR}", f"c1ccc(-{_ARYL_ACCEPTOR})cc1",
+                           f"c1ccccc1-{sulfonamide}", f"c1ccc(-{sulfonamide})cc1")
 
 
 def _families():
@@ -72,7 +74,7 @@ def _families():
             ("Preform the lactam anion with strong base; check O capture and enolization. "
              if scope == lactam else "Free amine and base, warming as needed. ") +
             "Polar aprotic solvent. Net N attack at aryl C–F ortho or para to nitro, cyano, "
-            "ester, ketone or sulfone; HF before base capture. Compare free and lactam N "
+            "ester, ketone, sulfone or N,N-dialkylsulfonamide; HF before base capture. Compare free and lactam N "
             "sites, alcohol O attack, further substitution and ester aminolysis. No preference assigned.",
             ("Fc1ccc(C#N)cc1", amine), (product, "F"),
         )

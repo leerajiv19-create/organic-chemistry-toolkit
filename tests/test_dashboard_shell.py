@@ -55,6 +55,9 @@ def test_navigation_and_profile(profile):
     _field(retro, "In stock · separate with ;").value = "CCBr"
     _field(retro, "Add to inventory").click()
     assert _field(retro, "In stock · separate with ;").value == "CCBr; CCO"
+    _field(retro, "Stock molecule").value = "CCBr"
+    _field(retro, "Add to inventory").click()
+    assert _field(retro, "In stock · separate with ;").value == "CCBr; CCO; CCBr"
     _field(bar, "Remember on this computer").value = False
     assert not profile.exists()
 

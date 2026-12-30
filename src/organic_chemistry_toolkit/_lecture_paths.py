@@ -67,7 +67,7 @@ _chapters = {
          "Follow one 1-butene molecule. The π pair bonds to boron at C1 while B–H delivers H to C2 on the same face. No free carbocation forms.|Two more alkenes use the other B–H bonds. In the oxidation step, hydroperoxide attacks boron and each alkyl group migrates to oxygen as O–O breaks.|Hydrolysis breaks B–O, preserving C1–O. Each chain gives 1-butanol. Compare the position of OH with acid hydration.",
          "C=CCC", "BH3"),
         ("47–48", "Fumarase: stereospecific hydration",
-         "Bind fumarate in the enzyme pocket so its two ends and faces are distinguished.|Add the elements of water across C=C by enzyme-assisted acid–base chemistry.|Release L-malate. This is the net stereochemical example; the slides do not assign individual catalytic residues."),
+         "Bind fumarate in the enzyme pocket so its two ends and faces are distinguished.|In this reverse E1cb model, a base activates water as OH adds. A second site supplies H from the opposite face. N and NH₄⁺ represent proton sites, not added reagents.|Release L-malate. The L face is supplied by the lesson; the slides do not assign individual catalytic residues."),
         ("50–51", "Peracid epoxidation",
          "Approach one alkene face with the terminal peroxide oxygen of RCO₃H.|In a single cyclic event form both C–O bonds, break O–O and transfer H to the carbonyl oxygen as the acyl π bond reorganizes.|Release epoxide and carboxylic acid. There is no freely rotating carbocation."),
         ("52–55", "Anti dihydroxylation",

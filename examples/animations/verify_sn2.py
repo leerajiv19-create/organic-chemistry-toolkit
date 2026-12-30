@@ -31,6 +31,11 @@ def _verify(mapped, product):
     mol.AddConformer(conf)
     Chem.AssignStereochemistryFrom3D(mol)
     assert Chem.MolToSmiles(mol) == expected
+    center, = (a.GetIdx() for a in mol.GetAtoms() if a.GetAtomMapNum() == 2)
+    for atom in mol.GetAtoms():
+        atom.SetAtomMapNum(0)
+    assert Chem.FindMolChiralCenters(mol, useLegacyImplementation=False) == [
+        (center, "R" if product else "S")]
     return coords
 
 
@@ -41,6 +46,7 @@ if __name__ == "__main__":
     assert row.mechanism == "SN2" and row.verified and row.independent_electrons == "pass"
     assert row.transfers == [(5, (5, 1)), ((1, 2), 2)] and row.electrons_per_arrow == 2
     assert row.before == "CC[C@H](C)Br.[C-]#N" and row.after == "CC[C@@H](C)C#N.[Br-]"
+    assert octk.check_balance(row.before.split("."), row.after.split("."), isotope_aware=True)["balanced"]
     data = {"start": _verify(row.mapped_before, False), "finish": _verify(row.mapped_after, True),
             "before": row.mapped_before, "after": row.mapped_after, "transfers": row.transfers}
     Path(__file__).with_name("sn2.json").write_text(json.dumps(data, indent=2) + "\n", encoding="utf8")

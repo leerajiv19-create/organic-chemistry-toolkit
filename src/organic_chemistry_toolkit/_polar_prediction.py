@@ -28,7 +28,8 @@ def _register(add, partners):
                              ("NaCCH|sodium acetylide|sodium ethynide|NaC#CH", "CCCBr")]:
         name = label.split("|")[0]
         add(label, "polar displacement", "The anion attacks the carbon opposite its leaving group.",
-            "One simple methyl or primary halide. Halide exchange is reversible; "
+            "One simple methyl or primary halide; iodide and bromide also displace selected alkyl "
+            "sulfonates. Halide exchange is reversible; "
             "acetylide requires a compatible dry medium.", substrate, "halide to " + _NEW[name])
     add(_ACYL, "acyl substitution", "N, O or S adds at the electrophilic carbonyl before elimination.",
         "Acid chloride with amine, alcohol or thiol assumes acid scavenging. Simple ester aminolysis may need heat.",
@@ -303,7 +304,18 @@ def _acylation(m, partner, medium, notes):
                      "than alkoxide; prolonged exposure to nucleophile can also consume the ester.")
     ethers = _ether_oxygens(partner)
     donors = [a for a in partner.GetAtoms() if a.GetAtomicNum() in (7, 8, 16) and a.GetIdx() not in ethers]
-    if not (_single(m) and _single(partner) and len(sites) == len(donors) == 1
+    # Compare capture at one free alkylamine and one alcohol under identical
+    # conditions. Exclude other electrophiles and geminal amino alcohols.
+    mixed = (len(sites) == 1 and sorted(a.GetAtomicNum() for a in donors) == [7, 8]
+             and all(a.GetAtomicNum() == 6 or a.GetIdx() in sites[0] for a in m.GetAtoms())
+             and all(b.GetBondType() in (Chem.BondType.SINGLE, Chem.BondType.AROMATIC)
+                     or sites[0][2] in (b.GetBeginAtomIdx(), b.GetEndAtomIdx()) for b in m.GetBonds())
+             and all(b.GetBondType() == Chem.BondType.SINGLE for b in partner.GetBonds())
+             and not ethers and not partner.GetStereoGroups()
+             and all(a.GetTotalNumHs() and a.GetDegree() and
+                     all(n.GetAtomicNum() == 6 for n in a.GetNeighbors()) for a in donors)
+             and len(Chem.GetShortestPath(partner, donors[0].GetIdx(), donors[1].GetIdx())) >= 4)
+    if not (_single(m) and _single(partner) and len(sites) == 1 and (len(donors) == 1 or mixed)
             and all(a.GetAtomicNum() == 6 or a.GetIdx() in sites[0] or a.GetIdx() in spectators or (
                 a.GetAtomicNum() == 8 and a.GetDegree() == 2 and not a.IsInRing()
                 and all(n.GetAtomicNum() == 6 and (n.GetIsAromatic()
@@ -312,7 +324,20 @@ def _acylation(m, partner, medium, notes):
             and all(a.GetAtomicNum() in (6, 7, 8, 16) for a in partner.GetAtoms())):
         notes.append("Use a single acid chloride and a monofunctional amine, alcohol or thiol.")
         return []
-    donor = donors[0]
+    if mixed:
+        notes.append("Compare initial N- and O-acylation with one acid chloride and triethylamine "
+                     "as acid scavenger. The free amine can compete strongly; subsequent O-to-N "
+                     "acyl transfer or further acylation is not modeled. No product ratio assigned.")
+        rows = [row for donor in donors
+                for row in _capture(m, partner, sites[0], donor, notes, mixed=True)]
+        if len(rows) != 2:
+            notes.append("Could not verify both competing capture paths.")
+            return []
+        return rows
+    return _capture(m, partner, sites[0], donors[0], notes)
+
+
+def _capture(m, partner, site, donor, notes, *, mixed=False):
     nitrogen = donor.GetAtomicNum() == 7
     sulfur = donor.GetAtomicNum() == 16
     if sulfur and (donor.GetDegree() != 1 or donor.GetTotalNumHs() != 1
@@ -324,14 +349,14 @@ def _acylation(m, partner, medium, notes):
                    or ((nitrogen or sulfur) and n.GetIsAromatic())) for n in donor.GetNeighbors())):
         return []
     s = Chem.MolToSmiles(partner)
-    base = s if nitrogen else "CCN(CC)CC"
+    base = s if nitrogen and not mixed else "CCN(CC)CC"
     if ammonia:
         notes.append("A second ammonia equivalent captures a proton, forming ammonium chloride.")
-    else:
+    elif not mixed:
         notes.append("Assumed acid scavenger: " + ("a second amine equivalent." if nitrogen else "triethylamine."))
     mixture = ".".join((Chem.MolToSmiles(m), s, base))
     data = _search(mixture, 3)
-    _, carbon, _, chloride = sites[0]
+    _, carbon, _, chloride = site
     # Independent direct join. Accept only a complete replay with this exact
     # endpoint, including the starting materials' isotope and stereo labels.
     graph = Chem.RWMol(Chem.CombineMols(m, partner))
@@ -423,7 +448,8 @@ def _sulfonate_paths(m, key, medium, notes):
             continue
         row = _row(parts[0], mechanism, f"alkyl sulfonate {mechanism} ({key})",
                    "Sulfonate departure leaves a resonance-stabilized anion.",
-                   "No face preference assigned.", {"broken_bonds": [(alpha, oxygen)]})
+                   "Backside displacement." if exchange else "No face preference assigned.",
+                   {"broken_bonds": [(alpha, oxygen)]})
         row.update(sites={1: (0, alpha)}, _history=dict(input=mixture, **path))
         rows.append(row)
     return rows
@@ -494,6 +520,9 @@ def _corroborate(report, mol, partner, histories):
     key = report["reagent"]
     ion = _ACTIVE.get(key)
     if key == "alkoxide or thiolate" and partner is not None:
+        if any("alcohol_exchange" in changes for changes in report["candidates"].changes):
+            # The two-component search omits the alcohol and cannot confirm its origin.
+            return
         ion = Chem.MolToSmiles(partner)
     if (not ion or not _single(mol) or histories or report["candidates"].empty
             or not any(r.mechanism in {"SN2", "E2", "polar addition"}

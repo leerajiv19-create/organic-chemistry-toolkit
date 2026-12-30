@@ -21,6 +21,16 @@ def _attach(course, units):
     for unit, lessons in units.items():
         for i, row in enumerate(lessons):
             key = (course, unit, row[0])
+            if key == ("CHMB41", "7", "32–33"):
+                from ._lecture_sodium import _report as _sodium_report
+
+                snapshots = _frames[course][unit][row[0]]
+                inputs = snapshots.split()[0], _overall[course][unit][row[0]]
+                if inputs in _worked:
+                    raise ValueError(f"Ambiguous lecture inputs: {inputs}")
+                _worked[inputs] = partial(_sodium_report, row[1], snapshots)
+                lessons[i] = (*row, *inputs)
+                continue
             if course == "CHMB42" and unit == "3" and row[0] in _IONS:
                 ion = _IONS[row[0]]
                 inputs = ion, _LABEL
@@ -131,12 +141,23 @@ def _replay(name, source, expected, feeds, recipe, *args):
     path = _Path(".".join(filter(None, (source, feeds))))
     recipe(path, *args)
     products = tuple(map(Chem.CanonSmiles, expected.split(".")))
-    checks = _check_path(path.steps, products, 2)
+    hooks = getattr(path, "fishhooks", set())
+    if hooks:
+        # Mixed widths share the same intermediate objects. Check each event
+        # at its own width, and the required endpoint on the last event.
+        checks = []
+        for index, step in enumerate(path.steps):
+            if index and step[1] is not path.steps[index-1][3]:
+                raise ValueError("Disconnected mixed-width lecture path")
+            checks.extend(_check_path([step], products if index == len(path.steps)-1 else (),
+                                      1 if index in hooks else 2))
+    else:
+        checks = _check_path(path.steps, products, 2)
     rows = []
     for i, (title, before, moves, after) in enumerate(path.steps, 1):
         arrows = []
         for start, end, bend in moves:
-            if isinstance(end, tuple) and not before.GetBondBetweenAtoms(*end):
+            if i-1 not in hooks and isinstance(end, tuple) and not before.GetBondBetweenAtoms(*end):
                 donors = start if isinstance(start, tuple) else (start,)
                 end, = set(end).difference(donors)
             arrows.append((start, end, bend))
@@ -148,7 +169,7 @@ def _replay(name, source, expected, feeds, recipe, *args):
             transfers=[(s, t) for s, t, _ in moves], drawing_arrows=arrows,
             arrow_guide="; ".join(f"{j}: {_point(s)} → {_point(t)}"
                                   for j, (s, t, _) in enumerate(moves, 1)),
-            electrons_per_arrow=2, independent_electrons=checks[i-1],
+            electrons_per_arrow=1 if i-1 in hooks else 2, independent_electrons=checks[i-1],
             charge=charge, electrons=electrons, verified=True))
     notes = ["Worked examples do not rank products. Later reagents are reserved until "
              "their step. Proton transfers can represent solvent relays; spectator ions "
@@ -159,6 +180,14 @@ def _replay(name, source, expected, feeds, recipe, *args):
     if recipe is _diazo:
         notes.append("Water capture and N₂ departure are grouped; the drawing does not "
                      "distinguish a tight ion pair from a concerted event.")
+    if recipe is _sandmeyer:
+        notes.append("CuCl and [CuCl]⁺ track Cu(I)/Cu(II) and the transferred chloride only. "
+                     "Other ligands and spin states are unspecified. SET and N₂ loss are grouped.")
+    if recipe is _fumarase:
+        notes.append("Formal reverse E1cb model. N and NH₄⁺ stand for two enzyme proton sites, "
+                     "not added ammonia. Neutral acid drawings follow the slides, not solution "
+                     "ionization. The L face is supplied; residue identities, timing and the "
+                     "route of the proton relay resetting the two sites are not assigned.")
     if recipe is _phase:
         notes.append("Only the covalent step has arrows. Ion pairing and phase exchange "
                      "are physical processes; all counterions remain in the ledger.")
@@ -581,7 +610,7 @@ def _hvz(p):
     p.proton(12, 13, "Release α-bromopropanoic acid; neither enantiomer is selected")
 
 
-def _diazo(p, pyridyl=False):
+def _diazonium(p):
     p.proton(10, 7, "Acidify nitrite to nitrous acid")
     p.proton(11, 7, "Protonate OH in cold acid")
     p.collapse(8, 9, 7, "Eliminate water to give nitrosonium")
@@ -593,6 +622,10 @@ def _diazo(p, pyridyl=False):
            (10, (10, h)), ((0, h), (0, 8)), ((8, 9), 9))
     p.proton(10, 9, "Protonate OH to make a water leaving group")
     p.collapse(8, 0, 9, "Lose water to form the diazonium ion")
+
+
+def _diazo(p, pyridyl=False):
+    _diazonium(p)
     p.move("Warm aqueous capture with loss of N₂ (net solvent substitution)",
            (12, (12, 1)), ((1, 0), 0))
     p.proton(12, 11, "Release the hydroxyarene")
@@ -602,6 +635,51 @@ def _diazo(p, pyridyl=False):
         p.move("Deprotonate oxygen and redistribute the π pairs to give pyridone",
                (11, (11, h)), ((12, h), (12, 1)), ((1, 2), (2, 3)),
                ((3, 4), (4, 5)), ((5, 6), 6))
+
+
+def _sandmeyer(p):
+    from rdkit import Chem
+    from .electron_flow import _inventory
+
+    _diazonium(p)
+    p.fishhooks = set()
+
+    def event(title, mol, moves):
+        Chem.SanitizeMol(mol)
+        _localize(mol)
+        if _inventory(mol) != _inventory(p.mol):
+            raise ValueError("Unbalanced Sandmeyer step")
+        p.fishhooks.add(len(p.steps))
+        p.steps.append((title, p.mol, moves, mol))
+        p.mol = mol
+
+    radical = Chem.RWMol(p.mol)
+    radical.RemoveBond(1, 0)
+    radical.GetAtomWithIdx(0).SetFormalCharge(0)
+    radical.GetAtomWithIdx(1).SetNumRadicalElectrons(1)
+    radical.GetAtomWithIdx(12).SetFormalCharge(1)
+    event("Cu(I) donates one electron as N₂ leaves; retain one electron on aryl carbon",
+          radical, [(12, 0, .32), ((1, 0), 0, -.4), ((1, 0), 1, .4)])
+    product = Chem.RWMol(radical)
+    product.RemoveBond(12, 13)
+    product.GetAtomWithIdx(1).SetNumRadicalElectrons(0)
+    product.AddBond(1, 13, Chem.BondType.SINGLE)
+    event("Transfer Cl to the aryl radical and return one electron to Cu(II)",
+          product, [(1, (1, 13), .32), ((12, 13), (1, 13), -.32), ((12, 13), 12, .4)])
+    p.move("Bind chloride from the acid medium to restore CuCl", (14, (14, 12)))
+
+
+def _fumarase(p):
+    from rdkit import Chem
+
+    h = p.h(8)
+    p.move("A model enzyme base activates water as OH adds on the L-malate path",
+           (9, (9, h)), ((8, h), 8), (8, (8, 4)), ((3, 4), (3, 1)), ((1, 0), 0))
+    # Persistent neighbours: left carbon, right carbon, original H, water O.
+    p.mol.GetAtomWithIdx(4).SetChiralTag(Chem.ChiralType.CHI_TETRAHEDRAL_CCW)
+    p.trap(3, 1, 0, 10, "The opposite acid site protonates carbon; restore the carbonyl")
+    p.move("Reset both proton sites by a net solvent relay after product release",
+           (10, (10, h)), ((9, h), 9))
 
 
 def _allylic(p, site):
@@ -719,6 +797,7 @@ _branches = {
 # Start before enolate formation when the slide begins at the enolate.
 # For phase transfer show the reacting halide first, not the spectator salt.
 _starts = {
+    ("CHMB42", "2", "43–44"): "Nc1ccccc1",
     ("CHMB42", "1", "36–38, 43"): "c1ccccc1",
     ("CHMB42", "1", "44–50"): "c1ccccc1.CC(=O)Cl",
     ("CHMB42", "9", "63–64"): "CC(C)=O.O=Cc1ccccc1",
@@ -731,6 +810,7 @@ _recipes = {
     ("CHMB41", "2", "10"): ("", _Path.proton, 3, 4, "Hydroxide takes the carboxyl proton"),
     ("CHMB41", "5", "34–39"): ("", _Path.proton, 4, 3, "Protonate the carbonyl oxygen"),
     ("CHMB41", "6", "16"): ("Br", _ring),
+    ("CHMB41", "6", "47–48"): ("O.N.[NH4+]", _fumarase),
     ("CHMB41", "6", "50–51"): ("", _peracid),
     ("CHMB41", "7", "16–18"): ("Br.Br", _geminal),
     ("CHMB41", "7", "20"): ("BrBr.BrBr", _dibrominate),
@@ -745,6 +825,7 @@ _recipes = {
     ("CHMB42", "1", "36–38, 43"): ("O=[N+]([O-])O.OS(=O)(=O)O", _nitrate, 0, 1, 7, 10),
     ("CHMB42", "1", "39–43"): ("[O-]S(=O)(=O)O", _sulfonate),
     ("CHMB42", "1", "44–50"): ("[Al](Cl)(Cl)Cl.O", _friedel),
+    ("CHMB42", "2", "43–44"): ("[O-]N=O.[OH3+].[OH3+].[Cu]Cl.[Cl-]", _sandmeyer),
     ("CHMB42", "2", "45–46"): ("[OH-].[OH3+]", _azo),
     ("CHMB42", "5", "42"): ("", _exchange),
     ("CHMB42", "6", "16–23"): ("", _acyl, 1, 0, 2, 12, "chloride"),

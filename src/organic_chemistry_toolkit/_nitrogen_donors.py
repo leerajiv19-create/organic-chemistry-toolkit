@@ -2,7 +2,8 @@
 
 _DIAZO = "aniline diazotization with nitrous acid"
 _CYANO = "indole C3 cyanation with chlorosulfonyl isocyanate"
-_STEPS = (_DIAZO, _CYANO)
+_WATER = "diazonium hydrolysis with explicit water"
+_STEPS = (_DIAZO, _CYANO, _WATER)
 
 
 def _families():
@@ -19,6 +20,17 @@ def _families():
         "One additional proton comes from acid; counterion omitted. Use the "
         "ion immediately; warming with water is a separate hydrolysis step.",
         ("Nc1ccccc1", "O=NO"), ("N#[N+]c1ccccc1", "O", "O"),
+    )
+    # Solvolysis consumes one water; the proton returns to the medium.
+    yield (
+        _WATER,
+        ring + "-[N+;D2:2]#[N;D1;+0:3].[OH2;D0;+0:4]"
+        ">>[c:1]-[OH:4].[N+0:2]#[N:3]",
+        ring + "-[OH;D1;+0:4]>>[c:1]-[N+]#N.[OH2:4]",
+        "Warm the freshly prepared aryl diazonium ion in water. Water supplies "
+        "the phenolic oxygen. Both nitrogens leave together as N2 and one "
+        "proton returns to the medium. Check competing capture and acid sensitivity.",
+        ("N#[N+]c1ccccc1", "O"), ("Oc1ccccc1", "N#N"),
     )
     # Locate C3 by following the five-membered ring through C2 and NH
     # to the two fusion carbons of the benzene ring.
@@ -48,6 +60,9 @@ def _restrictions():
         "nonaromatic alkene or alkyne": "C=,#[#6]",
     }
     return {
+        _WATER: {**common, "charged site": "[!+0;!$([N+]#N)]",
+                 "multiple diazonium groups": "[N+]#N.[N+]#N",
+                 "competing capture": "[NH,NH2,nH,SH]", "acid halide": "[C,S](=O)[Cl,Br]"},
         _DIAZO: {**common, "multiple primary amines": "[NH2].[NH2]",
                  "other nitrosatable site": "[NH,nH]", "phenol": "c[OH]",
                  "tertiary amine": "[N;X3;H0;!$(NC=O)]",

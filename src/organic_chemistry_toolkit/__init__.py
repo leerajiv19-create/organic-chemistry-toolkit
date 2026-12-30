@@ -224,6 +224,69 @@ from .puzzles import solve_synthesis_puzzle
 from .naming import structure_name
 from .dashboard_ui import dashboard
 
+
+def _after_hours(password=""):
+    """Knock on the stockroom door after the last lab of the day."""
+    key = password.strip()
+    if key.casefold() in ("benzene", "c6h6") or key in ("c1ccccc1", "C1=CC=CC=C1"):
+        print(r"""
+        THE PI CLUB
+       ______________
+          /\_/\
+         ( o.o )    "Table for six?"
+          > ^ <
+            __
+           /  \
+           \__/
+
+    Six pi electrons walk into a ring.
+    The host asks, "Where will you be sitting?"
+    "Everywhere."
+""".strip("\n"))
+    elif key.casefold() == "cyclohexane" or key == "C1CCCCC1":
+        print("Wrong door. The chair convention is next door.")
+        print("Next door: octk._chair_convention()")
+    elif key.casefold() == "pyridine" or key == "n1ccccc1":
+        print("You're on the guest list, but your lone pair has to wait outside.")
+    else:
+        print("A cat in safety goggles slides open a tiny window.")
+        print('"Six carbons, six hydrogens, one aromatic ring. Name the guest."')
+        print('Try octk._after_hours("your answer")')
+
+
+def _chair_convention(seat=""):
+    """Visit the room next door to the Pi Club."""
+    key = " ".join(seat.casefold().replace("-", " ").split())
+    if key == "chair":
+        print(r"""
+       /\_/\
+      ( -.- )   "Lowest energy seat in the house."
+      /|___|__
+       |     |
+       |     |
+
+    Your badge says AXIAL UP.
+    Someone taped a button marked 'flip' under your seat.
+""".strip("\n"))
+    elif key == "flip":
+        print("Your badge now says EQUATORIAL UP.")
+        print('The cat sighs. "I said flip the chair, not the stereochemistry."')
+    elif key == "boat":
+        print("Two flagpole hydrogens are leaning into your personal space.")
+        print('The captain whispers, "Give it a little twist."')
+    elif key in ("twist", "twist boat"):
+        print("The flagpole hydrogens back off. The boat starts a conga line.")
+        print("Achievement unlocked: Less strain, more groove.")
+    elif key == "half chair":
+        print("You found the transition state! By the time you sit down, it's gone.")
+    elif key == "benzene":
+        print('The cat points next door. "Your table is still everywhere."')
+    else:
+        print("Welcome to the Cyclohexane Chair Convention!")
+        print('"Your ticket says C6H12. Which conformation would you like to sit in?"')
+        print('Try octk._chair_convention("your answer")')
+
+
 __all__ = [
     "structure_name",
     "solve_synthesis_puzzle",

@@ -1,5 +1,6 @@
 """Local stereochemical consequences of mapped addition and elimination events."""
 
+import json
 from itertools import combinations, product
 
 from rdkit import Chem
@@ -92,6 +93,43 @@ def _template_e2(mol, result, sites):
         if _anti_alkene(mol, (beta, alpha), result, bond, origins):
             result.SetBoolProp("_antiAssigned", True)
     return True
+
+
+def _methylene_variants(mol, row):
+    """Expand only a rotatable beta CH2 after comparing elimination sites."""
+    from .planning import _bond_geometries
+
+    origins = row.get("_origins")
+    if (row["mechanism"] != "E2" or not origins or len(row["products"]) != 1
+            or row["template"] not in {"dehydrohalogenation", "sulfonate elimination",
+                                       "anion beta elimination"}):
+        return [row]
+    beta, alpha = (row["sites"][i] for i in (1, 2))
+    if (mol.GetAtomWithIdx(beta[1]).GetTotalNumHs() != 2
+            or mol.GetBondBetweenAtoms(beta[1], alpha[1]).IsInRing()
+            or beta not in origins[0] or alpha not in origins[0]):
+        return [row]
+    graph = Chem.MolFromSmiles(row["products"][0])
+    bond = graph.GetBondBetweenAtoms(origins[0].index(beta), origins[0].index(alpha))
+    if not bond or not any(s.type == Chem.StereoType.Bond_Double and s.centeredOn == bond.GetIdx()
+                           and s.specified == Chem.StereoSpecified.Unspecified
+                           for s in Chem.FindPotentialStereo(graph)):
+        return [row]
+    refs = [next(n.GetIdx() for n in end.GetNeighbors() if n.GetIdx() != bond.GetOtherAtomIdx(end.GetIdx()))
+            for end in (bond.GetBeginAtom(), bond.GetEndAtom())]
+    variants = []
+    for variant in _bond_geometries(graph, bond, refs):
+        smiles = Chem.MolToSmiles(variant)
+        order = json.loads(variant.GetProp("_smilesAtomOutputOrder"))
+        mapped = [origins[0][i] for i in order]
+        changes = dict(row["changes"])
+        if "product_origins" in changes:
+            changes["product_origins"] = tuple(mapped)
+        variants.append(dict(row, products=(smiles,), _origins=[mapped], changes=changes,
+                             geometry_options=(), selectivity=row["selectivity"].removesuffix(" Alkene E/Z not assigned."),
+                             stereo="Rotation can align either beta hydrogen anti to the leaving group. "
+                                    "No E/Z preference assigned."))
+    return variants if variants[0]["products"] != variants[1]["products"] else [row]
 
 
 def _exam_variants(mol, key, rx, products, trace):

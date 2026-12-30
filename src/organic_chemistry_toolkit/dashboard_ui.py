@@ -674,7 +674,7 @@ def dashboard(tab="Home"):
         frame.input_changed = input_changed
         return frame
 
-    def analysis(title, hint, default, actions, *, proton_controls=()):
+    def analysis(title, hint, default, actions, *, proton_controls=(), preview=None):
         mol = text("Molecule", default)
         if title == "Spectroscopy":
             shared["spectral_molecule"] = mol
@@ -683,7 +683,10 @@ def dashboard(tab="Home"):
         def calculate():
             name = compound(mol)
             print(f"{action.value}  ·  {name}")
-            value = actions[action.value](name)
+            analyze = actions[action.value]
+            if preview is not None:
+                preview(name, analyze)
+            value = analyze(name)
             if value is not None:
                 display(value)
 
@@ -1444,7 +1447,8 @@ def dashboard(tab="Home"):
                 error.value = escape(str(exc))
                 return
             items = [v.strip() for v in stock.value.split(";") if v.strip()]
-            stock.value = "; ".join(dict.fromkeys([*items, s]))
+            # Two ordered captures can consume identical but separate portions.
+            stock.value = "; ".join([*items, s])
             error.value = ""
         append.on_click(add_stock)
         inventory = w.Accordion(children=[w.VBox([line(addition, append), error, structure_picker(addition)])],
@@ -1478,7 +1482,7 @@ def dashboard(tab="Home"):
         carbon = check("Trace all target carbon to stock", False)
         first_match = check("Stop at first exact stock match", False)
         assist = check("Use local AI suggestions · exact replay required")
-        method = select("Search order", ["guided", "astar", "breadth", "learned", "hybrid"])
+        method = select("Search order", ["guided", "astar", "breadth", "learned", "hybrid", "bidirectional"])
         ranking = select("Route priority", ["balanced", "shortest", "minimal protection", "stock carbon", "convergent"])
         ahead = field(w.IntSlider, "Forward levels", min=0, max=2, value=1)
         strategy = w.VBox([line(method, ahead, carbon, assist), line(exclude, avoid_minor, first_match),
@@ -1661,14 +1665,17 @@ def dashboard(tab="Home"):
         )
         listen(kind, show_settings)
         def require_stock():
-            if carbon.value or first_match.value:
+            exact = first_match.value or method.value == "bidirectional"
+            if carbon.value or exact:
                 only.value = True
-            only.disabled = carbon.value or first_match.value
-            if first_match.value:
+            only.disabled = carbon.value or exact
+            if exact:
                 strict.value, variants.value = True, False
-            for control in (strict, variants, count, ranking, prefer, diverse):
+            strict.disabled = variants.disabled = exact
+            for control in (count, ranking, prefer, diverse):
                 control.disabled = first_match.value
 
+        listen(method, require_stock)
         listen(carbon, require_stock)
         listen(first_match, require_stock)
         for item in (target, stock, depth, limit, verify, strict, variants, protect, avoid_minor,
@@ -1996,7 +2003,7 @@ def dashboard(tab="Home"):
 
     def stereo():
         from .carbohydrates import fischer_projection
-        from ._stereo_studio import _stereo_studio
+        from ._stereo_studio import _show_atom_indices, _stereo_studio
 
         def rs(s):
             data = assign_rs(s)
@@ -2006,9 +2013,17 @@ def dashboard(tab="Home"):
                 print(f"Atom {i} · {r['configuration']} · {r['sense']}")
                 display(r["ligands"])
 
+        def preview(name, analyze):
+            # Fischer draws its own index map; named sugars use conventional C1, C2, ...
+            if analyze is not fischer_projection:
+                _show_atom_indices(molecule(name), hydrogens=analyze in (
+                    rs, chair_analysis, axial_equatorial, steric_interactions))
+
         base = analysis(
             "Stereochemistry",
-            "Use isomeric SMILES for R/S or E/Z. For a custom Fischer backbone, "
+            "Match atom numbers in the results to the drawing. Indices start at 0, "
+            "and priority 1 means highest priority. Use isomeric SMILES for R/S or E/Z. "
+            "For a custom Fischer backbone, "
             "choose fischer_projection in Index. Try CC1CCCCC1 for chair analysis.",
             "C[C@H](O)CC",
             {
@@ -2026,6 +2041,7 @@ def dashboard(tab="Home"):
                 "Conformer populations": conformer_population,
                 "Steric contacts": steric_interactions,
             },
+            preview=preview,
         )
 
         return studio("Stereo studio", base, _stereo_studio)
@@ -2254,7 +2270,7 @@ def dashboard(tab="Home"):
             ("haworth_projection", "anomer"): ["alpha", "beta"],
             **{(fn, "ring"): ["auto", "furanose", "pyranose"]
                for fn in ("haworth_projection", "compare_anomers", "carbohydrate")},
-            ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth", "learned", "hybrid"],
+            ("plan_retrosynthesis", "search"): ["guided", "astar", "breadth", "learned", "hybrid", "bidirectional"],
             ("plan_retrosynthesis", "route_priority"): ["balanced", "shortest", "minimal protection", "stock carbon", "convergent"],
             ("predict_reaction","reagent"):list(_profiles),
             ("generate_mechanism", "reagent"): list(dict.fromkeys((*_donors, *_surface_keys, *_profiles))),
@@ -2765,7 +2781,7 @@ def dashboard(tab="Home"):
                             target.value = s
                         else:
                             items = [v.strip() for v in stock.value.split(";") if v.strip()]
-                            stock.value = "; ".join(dict.fromkeys([*items, s]))
+                            stock.value = "; ".join([*items, s])
                     else:
                         tabs.selected_index = names.index("Tool index")
                         if tab_name == "Prediction":

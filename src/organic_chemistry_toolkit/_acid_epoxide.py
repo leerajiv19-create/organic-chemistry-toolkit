@@ -1,10 +1,10 @@
-"""Direct opening of alkyl epoxides and alcoholysis of simple fused rings."""
+"""Direct opening of alkyl epoxides and simple fused rings."""
 
 from rdkit import Chem
 
 from ._carbon_substitution import _compatible, _invert
 from ._carbonyl_flow import _Replay
-from ._exam_stereo import _parity
+from ._exam_stereo import _TAGS, _parity
 from ._exam_workups import _row
 
 
@@ -130,6 +130,63 @@ def _fused(m, site):
     return len(sides) <= 1
 
 
+def _monocyclic(m, site, *, allow_terminal=False):
+    """Terminal hydrolysis uses its own path; alcoholysis shares the solvent shuttle."""
+    return (m.GetRingInfo().NumRings() == 1 and not m.GetStereoGroups()
+            and _compatible(m, (site[2],))
+            and all(a.GetAtomicNum() != 1 for a in m.GetAtoms())
+            and all(b.GetBondType() == Chem.BondType.SINGLE for b in m.GetBonds())
+            and (allow_terminal or all(m.GetAtomWithIdx(i).GetDegree() >= 3 for i in site[:2])))
+
+
+def _meso_source(m, site, face):
+    """Two equivalent labelings of one unsubstituted cis cycloalkene oxide."""
+    a, b, oxygen = site
+    if (face not in (0, 1) or not _fused(m, site)
+            or any(atom.GetIsotope() or atom.GetChiralTag()
+                   or atom.GetDegree() != (3 if atom.GetIdx() in (a, b) else 2)
+                   for atom in m.GetAtoms())):
+        raise ValueError("Expected an unsubstituted meso epoxide.")
+    source = Chem.Mol(m)
+    for i, j, side in ((a, b, face), (b, a, face ^ 1)):
+        atom = source.GetAtomWithIdx(i)
+        ref = next(n.GetIdx() for n in atom.GetNeighbors() if n.GetIdx() not in (j, oxygen))
+        atom.SetChiralTag(_TAGS[0])
+        if _parity(atom, j, oxygen, ref) != side:
+            atom.InvertChirality()
+    return source
+
+
+def _hydrolysis(m, sites, medium, products):
+    """Annotate existing template paths only; never pick a site or an unknown face."""
+    if medium not in {"", "water", "aqueous", "h2o"}:
+        return {}
+    for site in m.GetSubstructMatches(Chem.MolFromSmarts("C1CO1"), uniquify=False):
+        if sites != {n: (0, i) for n, i in enumerate(site, 1)}:
+            continue
+        if not (_monocyclic(m, site) or _fused(m, site)):
+            return {}
+        changes = dict(acid_epoxide=site, opening_replay=True, net_inputs="O", coproducts=())
+        if all(m.GetAtomWithIdx(i).GetChiralTag() in _TAGS for i in site[:2]):
+            return changes
+        # The template can use the same site IDs for both trans diols. Select
+        # the corresponding cis labeling, without assigning an asymmetric input.
+        attack, _, oxygen = site
+        for face in (0, 1):
+            try:
+                source = _meso_source(m, site, face)
+            except ValueError:
+                return {}
+            graph = Chem.RWMol(source)
+            graph.RemoveBond(attack, oxygen)
+            graph.AddBond(attack, graph.AddAtom(Chem.Atom(8)), Chem.BondType.SINGLE)
+            _invert(source, graph, attack, oxygen)
+            Chem.SanitizeMol(graph)
+            if products == (Chem.MolToSmiles(graph),):
+                return dict(changes, meso_face=face)
+    return {}
+
+
 def _predict(m, ring, key, medium, notes):
     methyl = key == "MeOH/H+"
     alcohol = "CO" if methyl else "CCO"
@@ -139,6 +196,7 @@ def _predict(m, ring, key, medium, notes):
         notes.append("Use the indicated alcohol as solvent. Water or another alcohol can compete.")
         return []
     fused = _fused(m, ring)
+    replay = fused or _monocyclic(m, ring, allow_terminal=True)
     if not fused and (len(Chem.GetMolFrags(m)) != 1 or m.GetRingInfo().NumRings() != 1
             or sum(a.GetAtomicNum() == 8 for a in m.GetAtoms()) != 1
             or any(a.GetAtomicNum() not in (6, 8) or a.GetFormalCharge() or a.GetNumRadicalElectrons()
@@ -152,12 +210,14 @@ def _predict(m, ring, key, medium, notes):
               "carbon favors alcohol attack there, but attack at the other carbon can compete."
               if len(tertiary) == 1 else
               "Without a unique tertiary site, no preference between attack sites is assigned.")
-    if fused:
+    if replay:
         notes[:] = ["Assume catalytic acid in excess alcohol. Direct anti opening only; "
-                    "protonated solvent represents the acid shuttle. No overall major product assigned."]
-        if any(not m.GetAtomWithIdx(i).GetChiralTag() for i in (a, b)):
+                    "protonated solvent represents the acid shuttle."
+                    + (" No overall major product assigned." if fused else "")]
+        if any(m.GetAtomWithIdx(i).GetDegree() >= 3 and not m.GetAtomWithIdx(i).GetChiralTag()
+               for i in (a, b)):
             notes.append("Anti opening is expected; unspecified input configurations remain unspecified.")
-        if len(tertiary) == 1:
+        if fused and len(tertiary) == 1:
             reason = ("Within direct opening only, developing positive charge favors tertiary attack. "
                       "Steric and ring constraints can favor the secondary site.")
     rows = {}
@@ -176,6 +236,8 @@ def _predict(m, ring, key, medium, notes):
                    "spatial arrangement. Deprotonation regenerates acid.",
                    {"acid_epoxide": site, "net_inputs": alcohol, "coproducts": ()})
         row["sites"] = {n: (0, i) for n, i in enumerate(site, 1)}
+        if replay:
+            row["changes"]["opening_replay"] = True
         if fused:
             row["changes"]["fused_epoxide"] = True
             if len(tertiary) == 1:
@@ -188,21 +250,31 @@ def _predict(m, ring, key, medium, notes):
 
 def _path(m, key, row):
     site = row.changes["acid_epoxide"]
-    if (key not in {"MeOH/H+", "EtOH/H+"}
+    alkyl = {"MeOH/H+": "C", "EtOH/H+": "CC", "H2O/H+": ""}.get(key)
+    if (alkyl is None or row.changes.get("net_inputs") != alkyl + "O"
+            or row.changes.get("coproducts") != () or len(row.products) != 1
             or site not in m.GetSubstructMatches(Chem.MolFromSmarts("C1CO1"), uniquify=False)
-            or not _fused(m, site) or row.sites != {n: (0, i) for n, i in enumerate(site, 1)}):
-        raise ValueError("Inconsistent fused epoxide attack site.")
+            or row.sites != {n: (0, i) for n, i in enumerate(site, 1)}
+            or not (_fused(m, site) or _monocyclic(m, site, allow_terminal=bool(alkyl)))):
+        raise ValueError("Inconsistent epoxide attack site or solvent.")
+    if not alkyl:
+        if "meso_face" in row.changes:
+            m = _meso_source(m, site, row.changes["meso_face"])
+        elif not all(m.GetAtomWithIdx(i).GetChiralTag() in _TAGS for i in site[:2]):
+            raise ValueError("Hydrolysis requires a defined epoxide face.")
     attack, _, oxygen = site
-    alkyl = "C" if key == "MeOH/H+" else "CC"
-    donor = Chem.MolFromSmiles(f"O{alkyl}.[OH2+]{alkyl}")
-    alcohol = m.GetNumAtoms()
-    acid = alcohol + 1 + len(alkyl)
-    path = _Replay(Chem.CombineMols(m, donor), [acid, alcohol])
-    path.proton("Protonated solvent activates the epoxide oxygen", acid, oxygen)
-    path.step("Backside alcohol attack opens the epoxide",
-              (alcohol, (alcohol, attack), .35), ((attack, oxygen), oxygen, -.35))
+    protonated = "[OH2+]" + alkyl if alkyl else "[OH3+]"
+    donor = Chem.MolFromSmiles(f"O{alkyl}.{protonated}")
+    incoming = m.GetNumAtoms()
+    acid = incoming + 1 + len(alkyl)
+    path = _Replay(Chem.CombineMols(m, donor), [acid, incoming])
+    prefix = "Assume cis meso fusion. " if "meso_face" in row.changes else ""
+    path.proton(prefix + "Protonated solvent activates the epoxide oxygen", acid, oxygen)
+    label = "alcohol" if alkyl else "water"
+    path.step(f"Backside {label} attack opens the epoxide",
+              (incoming, (incoming, attack), .35), ((attack, oxygen), oxygen, -.35))
     _invert(m, path.state, attack, oxygen)
-    path.proton("Solvent removes the oxonium proton and regenerates acid", alcohol, acid)
-    if not path.matches(row.products[0], [alkyl + "[OH2+]"]):
+    path.proton("Solvent removes the oxonium proton and regenerates acid", incoming, acid)
+    if not path.matches(row.products[0], [Chem.CanonSmiles(protonated)]):
         raise ValueError("Opening did not reproduce the anti product and protonated solvent.")
     return path.steps

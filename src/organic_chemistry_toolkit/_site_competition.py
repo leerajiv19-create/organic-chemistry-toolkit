@@ -4,10 +4,12 @@ from rdkit import Chem
 
 from ._site_reasoning import _analyze, _displacement_site
 from ._ester_release import _mixed_acetate
+from . import _diesters488
 from ._advanced_families import _AZINE_ACTIVATION, _activated_ipso
 from ._primary_transfer import _BY_SITE
 from ._acyl_discovery import _AMMONOLYSIS
 from ._explicit_transfers import _BOC_ALKYL
+from ._nitrogen_donors import _DIAZO
 from ._reduction_extent import _DIESTER, _JOINT
 
 
@@ -21,6 +23,10 @@ _FREE_AMINE = Chem.MolFromSmarts("[NX3;H1,H2;+0;!$(N[C,S,P]=[O,S])]")
 _UNMASKED_AMINO = Chem.MolFromSmarts(
     "[NH2;$(Nc1:*:*:*:*:1);!$(Nc1:c(-[$(C#N),$([N+](=O)[O-]),$(C(=O)O[CX4])]):*:*:*:1)]")
 _ALKYL_X = Chem.MolFromSmarts("[CX4;H1,H2][Cl,Br,I]")
+_ALKYL_NH = Chem.MolFromSmarts("[NX3;H1,H2;+0;$(N-[CX4]);!$(N-[C,S,P]=[O,S]);!$(N-c)]")
+_SECONDARY_NH = Chem.MolFromSmarts("[NH;D2;+0;$(N(-[#6])-[#6]);!$(N-C=[O,S])]")
+_PRIMARY_SULFONATE = Chem.MolFromSmarts("[CX4;H2,H3]-O-S(=O)(=O)-[#6]")
+_ACTIVE_METHYLENE = Chem.MolFromSmarts("[#6]-C(=O)-[CH2]-C(=O)-[O,N,#6]")
 _QUINONE_METHIDE_PRECURSOR = Chem.MolFromSmarts(
     "[OH]-[$(c1c([CH2][Cl,Br,I])cccc1),$(c1ccc([CH2][Cl,Br,I])cc1)]")
 _ACYL_X = Chem.MolFromSmarts("C(=O)[Cl,Br,I]")
@@ -32,6 +38,10 @@ _ANILIDE = Chem.MolFromSmarts("c[NH;+0]-!@C(=O)[#6]")
 _COMPETING_HYDROLYSIS = Chem.MolFromSmarts("[$(C(=O)[OH0,S,Cl,Br]),$([O;r3])]")
 _AMIDE_SITE = Chem.MolFromSmarts("C(=O)N")
 _ETHERS = ("Williamson ether synthesis", "phenol Williamson synthesis")
+_LACTONE_PRECURSORS = tuple(
+    Chem.MolFromSmarts("[OH,O-]-C(=O)" + "-[CX4;!R]" * length + "-[CH2;!R]-[Cl,Br,I]")
+    for length in (2, 3)
+)
 _ALKYLATIONS = (*_ETHERS, "amine alkylation", _BOC_ALKYL)
 _HALIDE = Chem.MolFromSmarts("[#6]-[Cl,Br,I;D1]")
 _ARYL_HALIDE = Chem.MolFromSmarts("c-[Cl,Br,I;D1]")
@@ -84,9 +94,22 @@ def _metal_conflict(mol, target):
 def _alkylation_conflict(inputs, changes, reaction):
     """Check the carbon actually attacked, even on a polyhalide."""
     slot, index = changes["template_sites"][2 if reaction == "amine alkylation" else 3]
-    center = Chem.MolFromSmiles(inputs[slot]).GetAtomWithIdx(index)
+    donor = Chem.MolFromSmiles(inputs[slot])
+    if donor.HasSubstructMatch(_PRIMARY_SULFONATE):
+        # Halide-only SN2 does not compare displacement at the other end.
+        return True
+    center = donor.GetAtomWithIdx(index)
     _, _, crowded, _ = _displacement_site(center)
     if crowded:
+        return True
+    # A fully substituted beta carbon with two further carbon branches
+    # and a protected nitrogen is also a poor backside approach. A formal
+    # substitution alone is insufficient evidence for this stock route.
+    if center.GetTotalNumHs() == 2 and any(
+            b.GetAtomicNum() == 6 and b.GetDegree() == 4
+            and sum(a.GetAtomicNum() == 6 for a in b.GetNeighbors()) == 3
+            and any(a.GetAtomicNum() == 7 for a in b.GetNeighbors())
+            for b in center.GetNeighbors()):
         return True
     # Sulfide methylation gives a sulfonium salt. Do not assume exclusive
     # N capture of MeI/MeBr just because only the amine template was run.
@@ -105,6 +128,20 @@ def _conflict(mol, reaction, target):
     from ._advanced_families import _NBS_METHYL
     from ._thp_routes import _PROTECT as _DHP
 
+    if reaction in ("aniline diazotization", _DIAZO) and mol.HasSubstructMatch(_SECONDARY_NH):
+        # Nitrous acid can also nitrosate the unprotected secondary amine.
+        return True
+    if reaction in ("aromatic bromination", "PCC secondary alcohol oxidation",
+                    "secondary alcohol to ketone", "hypochlorite secondary alcohol oxidation",
+                    "Jones secondary alcohol oxidation", "permanganate secondary alcohol oxidation"
+                    ) and mol.HasSubstructMatch(_ALKYL_NH):
+        # Require protection or acylation before relying on selective
+        # oxidation or ring bromination alongside a free alkylamine.
+        return True
+    if reaction == "radical bromination" and mol.HasSubstructMatch(_ACTIVE_METHYLENE):
+        # The radical-only comparison omits enol bromination.
+        return True
+
     if reaction in (_DHP, "THP alcohol protection") and any(
             mol.HasSubstructMatch(pattern) for pattern in _LACTOL_PRECURSORS):
         # Under acid the free alcohol can close onto the aldehyde to give
@@ -116,8 +153,13 @@ def _conflict(mol, reaction, target):
         # Ring and N bromination compete strongly on free pyrroles/indoles.
         # Require a separate protection step before planning side-chain capture.
         return True
-    if reaction in ("alcohol tosylation", "alcohol mesylation") and mol.HasSubstructMatch(_FREE_AMINE):
-        return True
+    if reaction in ("alcohol tosylation", "alcohol mesylation",
+                    "alcohol activation with sulfonyl chloride"):
+        # Base exposes carboxylate, which can consume the sulfonyl chloride
+        # as a mixed anhydride. Do not bypass this by omitting the donor.
+        if mol.HasSubstructMatch(_FREE_AMINE) or mol.HasSubstructMatch(
+                Chem.MolFromSmarts("[#6]C(=O)[OH,O-]")):
+            return True
     from .planning import _AMINATIONS
     from ._transfer466 import _CARBAMATE
 
@@ -170,6 +212,11 @@ def _conflict(mol, reaction, target):
         # Aqueous cleavage elsewhere cannot leave a reactive acyl halide intact.
         return True
     if reaction in (*_ALKYLATIONS, "phenol methylation"):
+        # Under Williamson conditions a free gamma/delta haloacid becomes
+        # a carboxylate with a five- or six-membered internal SN2 path.
+        # Do not rely on external displacement without masking that acid.
+        if reaction in _ETHERS and any(mol.HasSubstructMatch(q) for q in _LACTONE_PRECURSORS):
+            return True
         if any(mol.HasSubstructMatch(p) for p in (_ACYL_X, _SULFONYL_HALIDE, _SULFUR_NUCLEOPHILE)):
             return True
         if reaction in _ALKYLATIONS and _haloamine(mol):
@@ -178,7 +225,7 @@ def _conflict(mol, reaction, target):
         # A haloacetate also offers a primary SN2 site. The same ring-N
         # activation used by the chloroazine templates enables SNAr.
         return any(mol.HasSubstructMatch(p) for p in (_ACYL_X, _ALPHA_X, _AZINE_X))
-    if reaction == "ester hydrolysis" and mol.HasSubstructMatch(_AZINE_X):
+    if reaction in ("ester hydrolysis", *_diesters488._STEPS) and mol.HasSubstructMatch(_AZINE_X):
         # The heated aqueous protocol does not ensure survival of an
         # activated chloride towards displacement by water or hydroxide.
         return True

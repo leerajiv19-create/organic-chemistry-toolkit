@@ -20,8 +20,9 @@ _PATTERNS = (
 def _same_inventory(first, second):
     """Check each nucleus and its hydrogens, not just the overall formula."""
     def inventory(mol):
-        return [(a.GetAtomicNum(), a.GetIsotope(), a.GetTotalNumHs(),
-                 a.GetNumRadicalElectrons(), a.GetChiralTag()) for a in mol.GetAtoms()]
+        return [(a.GetAtomicNum(), a.GetIsotope(), a.GetAtomMapNum(), a.GetTotalNumHs(),
+                 a.GetNumRadicalElectrons(), a.GetChiralTag(),
+                 sorted(n.GetIdx() for n in a.GetNeighbors())) for a in mol.GetAtoms()]
 
     return (Chem.GetFormalCharge(first) == Chem.GetFormalCharge(second)
             and inventory(first) == inventory(second)
@@ -29,7 +30,12 @@ def _same_inventory(first, second):
             [b.GetStereo() for b in second.GetBonds()])
 
 
-def _drawing_forms(mol, limit=256):
+def _alkali_spectator(atom):
+    return (atom.GetAtomicNum() in (3, 11, 19) and not atom.GetDegree()
+            and not atom.GetTotalNumHs() and atom.GetFormalCharge() == 1)
+
+
+def _drawing_forms(mol, limit=256, *, playback=False):
     """Bounded indexed Lewis forms. Keep bond orders, including both Kekulé drawings."""
     from rdkit.Chem import rdDepictor
 
@@ -38,6 +44,12 @@ def _drawing_forms(mol, limit=256):
     flags = Chem.KEKULE_ALL | Chem.ALLOW_CHARGE_SEPARATION
     supplier = Chem.ResonanceMolSupplier(source, flags, limit + 1)
     seen, forms = set(), []
+
+    def valid(form):
+        # RDKit can flag isolated Na+ as a valence violation. It has no
+        # incident bonds and cannot participate in these local shifts.
+        return not any(a.HasValenceViolation() and not (playback and _alkali_spectator(a))
+                       for a in form.GetAtoms())
 
     def add(form):
         if not _same_inventory(source, form):
@@ -53,6 +65,34 @@ def _drawing_forms(mol, limit=256):
     initial = Chem.Mol(source)
     Chem.Kekulize(initial, clearAromaticFlags=True)
     add(initial)
+    if playback:
+        # Also teach the minor sextet drawing of a polar pi bond. Use only
+        # the input state: never stack independent polarizations. Exclude
+        # aromatic bonds, assigned geometry and cumulenes (two pi systems).
+        for bond in source.GetBonds():
+            if (bond.GetBondType() not in (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE)
+                    or bond.GetStereo() or bond.GetIsAromatic()):
+                continue
+            carbon, acceptor = sorted((bond.GetBeginAtom(), bond.GetEndAtom()),
+                                      key=lambda a: a.GetAtomicNum())
+            if (carbon.GetAtomicNum() != 6 or carbon.GetFormalCharge()
+                    or acceptor.GetAtomicNum() not in (7, 8)
+                    or acceptor.GetFormalCharge() not in (0, 1)
+                    or any(a.GetFormalCharge() < 0 for a in carbon.GetNeighbors())
+                    or any(a.GetNumRadicalElectrons() for a in (carbon, acceptor))
+                    or any(b.GetIdx() != bond.GetIdx() and b.GetBondTypeAsDouble() > 1
+                           for a in (carbon, acceptor) for b in a.GetBonds())):
+                continue
+            shifted = Chem.Mol(initial)
+            shifted.GetAtomWithIdx(carbon.GetIdx()).SetFormalCharge(1)
+            shifted.GetAtomWithIdx(acceptor.GetIdx()).SetFormalCharge(acceptor.GetFormalCharge()-1)
+            order = Chem.BondType.DOUBLE if bond.GetBondType() == Chem.BondType.TRIPLE else Chem.BondType.SINGLE
+            shifted.GetBondWithIdx(bond.GetIdx()).SetBondType(order)
+            shifted.UpdatePropertyCache(strict=False)
+            if valid(shifted):
+                add(shifted)
+            if len(forms) > limit:
+                return forms[:limit], True
     for raw in supplier:
         form = Chem.Mol(raw)
         # Aromatic flags would cause drawing preparation to reassign the
@@ -80,7 +120,8 @@ def _drawing_forms(mol, limit=256):
                 if (first.GetBondType() != Chem.BondType.SINGLE or first.GetBondDir()
                         or middle.GetFormalCharge() or middle.GetNumRadicalElectrons()):
                     continue
-                if middle.GetAtomicNum() in (7, 8):
+                if middle.GetAtomicNum() in (7, 8) or (
+                        playback and middle.GetAtomicNum() == 16 and middle.GetTotalValence() == 2):
                     choices = [(None, middle)]
                 elif middle.GetAtomicNum() == 6:
                     choices = [(b, b.GetOtherAtom(middle)) for b in middle.GetBonds()
@@ -98,10 +139,15 @@ def _drawing_forms(mol, limit=256):
                     if second:
                         shifted.GetBondWithIdx(second.GetIdx()).SetBondType(Chem.BondType.SINGLE)
                     shifted.UpdatePropertyCache(strict=False)
-                    if not any(a.HasValenceViolation() for a in shifted.GetAtoms()):
+                    if valid(shifted):
                         add(shifted)
                     if len(forms) > limit:
                         return forms[:limit], True
+        if playback and any(a.GetAtomicNum() == 6 and a.GetFormalCharge() == 1
+                            for a in form.GetAtoms()):
+            # Follow the vacancy, not a second shift that leaves an isolated
+            # C+/C− pair and erases the original polar acceptor.
+            continue
         neutral = not any(a.GetFormalCharge() for a in form.GetAtoms())
         for donor in form.GetAtoms():
             if donor.GetNumRadicalElectrons():
@@ -128,7 +174,7 @@ def _drawing_forms(mol, limit=256):
                     shifted.GetAtomWithIdx(donor.GetIdx()).SetFormalCharge(donor.GetFormalCharge()+1)
                     shifted.GetAtomWithIdx(end.GetIdx()).SetFormalCharge(-1)
                     shifted.UpdatePropertyCache(strict=False)
-                    if not any(a.HasValenceViolation() for a in shifted.GetAtoms()):
+                    if valid(shifted):
                         add(shifted)
                     if len(forms) > limit:
                         return forms[:limit], True

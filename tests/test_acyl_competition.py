@@ -6,6 +6,16 @@ from rdkit import Chem
 from organic_chemistry_toolkit import generate_mechanism, predict_reaction, reaction_outcomes
 
 
+@pytest.mark.parametrize("donor", ["COC(=O)OC", "CCOC(=O)NC", "O=C(OC(Cl)(Cl)Cl)OC(Cl)(Cl)Cl"])
+def test_carbonates_and_carbamates_are_not_simple_ester_donors(donor):
+    assert not reaction_outcomes(donor, "ester aminolysis", "CN")["outcomes"]
+
+
+def test_ester_site_filter_preserves_other_acyl_groups():
+    products = reaction_outcomes("COC(=O)CNC(=O)OC", "ester aminolysis", "CN")["outcomes"]
+    assert products == [(Chem.CanonSmiles("CNC(=O)CNC(=O)OC"),)]
+
+
 @pytest.mark.parametrize("reaction,substrate,partner,blocked_input", [
     ("ester aminolysis", "CCOC(=O)C(=O)Cl", "NN", 1),
     ("ester aminolysis", "CC(=O)OC", "NCCC(=O)Cl", 2),

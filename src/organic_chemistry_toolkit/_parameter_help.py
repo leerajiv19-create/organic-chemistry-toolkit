@@ -270,7 +270,7 @@ _specific = {
     ("compare_reactions", "reactions"): "List of template names to try separately on the same starting molecule.",
     ("retrosynthesis_tree", "depth"): "Maximum number of backward disconnections from the target along a branch.",
     ("plan_retrosynthesis", "max_steps"): "Maximum total number of forward operations across all branches together.",
-    ("plan_retrosynthesis", "search"): "Search order: guided, astar, breadth, learned (stock distance) or hybrid (product bond changes). Both models run locally.",
+    ("plan_retrosynthesis", "search"): "Search order: guided, astar, breadth, learned (stock distance), hybrid (product bonds) or bidirectional (match stock fragments to ranked cuts; repeat each stock portion). Models run locally.",
     ("plan_retrosynthesis", "reagents"): "List of allowed reagent profile names, e.g. ['NaBH4']. Each step must match one. Empty means unrestricted.",
     ("solve_synthesis_puzzle", "reagents"): "Operation for each arrow in order. Use a reagent profile, exact template name or '?' for a missing step.",
     ("solve_synthesis_puzzle", "structures"): "Ordered SMILES list with one more entry than arrows. Use '?' or 'formula:C2H6O' for an unknown.",

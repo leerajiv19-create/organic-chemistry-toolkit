@@ -158,13 +158,13 @@ _RETRO_TEMPLATES = [
     ),
     (
         "Secondary alcohol from ketone",
-        "[#6:1][CX4;H1:2]([OH:3])[#6:4]>>[#6:1][C;H0:2](=[O:3])[#6:4]",
+        "[#6:1][CX4;H1:2]([OH:3])[#6:4]>>[#6:1][C;H0:2](=[OH0:3])[#6:4]",
         "NaBH4 ketone reduction",
         "Reduction",
     ),
     (
         "Primary alcohol from aldehyde",
-        "[#6:1][CX4;H2:2][OH:3]>>[#6:1][CH:2]=[O:3]",
+        "[#6:1][CX4;H2:2][OH:3]>>[#6:1][CH:2]=[OH0:3]",
         "NaBH4 aldehyde reduction",
         "Reduction",
     ),
@@ -227,13 +227,13 @@ _RETRO_TEMPLATES = [
     # C-C couplings & carbonyl additions
     (
         "Secondary alcohol from aldehyde + Grignard",
-        "[#6:1][CX4;H1:2]([OH:3])[#6:4]>>[#6:1][CH:2]=[O:3].[#6:4][Mg]Br",
+        "[#6:1][CX4;H1:2]([OH:3])[#6:4]>>[#6:1][CH:2]=[OH0:3].[#6:4][Mg]Br",
         "Grignard addition",
         "C-C disconnection",
     ),
     (
         "Tertiary alcohol from ketone + Grignard",
-        "[#6:1][CX4;H0:2]([OH:3])([#6:4])[#6:5]>>[#6:1][C;H0:2](=[O:3])[#6:4].[#6:5][Mg]Br",
+        "[#6:1][CX4;H0:2]([OH:3])([#6:4])[#6:5]>>[#6:1][C;H0:2](=[OH0:3])[#6:4].[#6:5][Mg]Br",
         "Grignard addition",
         "C-C disconnection",
     ),
@@ -348,13 +348,13 @@ _RETRO_TEMPLATES = [
     ),
     (
         "Secondary amine from aldehyde reductive amination",
-        "[CX4;H2:1][NH:3][#6:4]>>[CH:1]=O.[NH2:3][#6:4]",
+        "[CX4;H2:1]!@[NH;D2;+0:3]-[CX4,c:4]>>[CH:1]=O.[NH2:3]-[*:4]",
         "reductive amination",
         "C-N disconnection",
     ),
     (
         "Secondary amine from ketone reductive amination",
-        "[CX4;H1:1]([#6:2])[NH:3][#6:4]>>[C;H0:1]([#6:2])=O.[NH2:3][#6:4]",
+        "[CX4;H1:1]([#6:2])!@[NH;D2;+0:3]-[CX4,c:4]>>[C;H0:1]([#6:2])=O.[NH2:3]-[*:4]",
         "reductive amination",
         "C-N disconnection",
     ),
@@ -496,6 +496,13 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
     In detailed results, forward_compatible is True for a match, False for a
     failed or blocked check, and None when no conclusive check was made.
     """
+    return _retrosynthesis(name, check_forward=check_forward, compatible_only=compatible_only,
+                           return_details=return_details)
+
+
+def _retrosynthesis(name, *, check_forward=True, compatible_only=False, return_details=False,
+                    ketone_index=None):
+    from ._disconnections import _ALKYL_KETONE, _DEOXYGENATIONS
     from .templates import reaction_conditions
     from .planning import _syn_groups, _syn_key
 
@@ -508,11 +515,18 @@ def retrosynthesis(name, *, check_forward=True, compatible_only=False, return_de
     candidates = []
     seen = set()
     for order_idx, (description, smarts, forward_name, category) in enumerate(_RETRO_TEMPLATES):
+        if smarts == _ALKYL_KETONE and ketone_index == {}:
+            continue
         rxn = _reverse_rule(smarts)
         if rxn is None:
             continue
         groups, _, capped = _syn_groups(rxn, [mol], reverse_of=forward_name)
         keys = set(groups)
+        if ketone_index is not None and forward_name in _DEOXYGENATIONS:
+            # For long chains, only expand new aliphatic cuts meeting
+            # inventory. Preserve the older deeper benzylic disconnections.
+            actual = {(feed,) for key in keys for feed in ketone_index.get(key[0], ())}
+            keys = actual if smarts == _ALKYL_KETONE else keys | actual
         if forward_name in ("Diels-Alder", "alkene chloromethoxylation", "alkene bromomethoxylation") and check_forward:
             for key, precursors in groups.items():
                 options = [{s, *_precursor_geometries(mol, p)} for s, p in zip(key, precursors)]
@@ -594,8 +608,8 @@ synthesis_library = {
     "lactone hydrolysis": "[CX3;!$(C(=O)[N,S]);!$(C(=O)(O)O):1](=[O:2])@[OX2:3][#6;!$(C=O):4]>>([C:1](=[O:2])O.[OH:3][#6:4])",
     "lactam hydrolysis": "[CX3;!$(C(=O)[O,S]);!$(C(=O)(N)N):1](=[O:2])@[NX3;+0:3]>>([C:1](=[O:2])O.[N:3])",
     # Oxidation
-    "primary alcohol to aldehyde": "[CX4;H2:1][OH:2]>>[CH:1]=[O:2]",
-    "secondary alcohol to ketone": "[CX4;H1:1][OH:2]>>[C;H0:1]=[O:2]",
+    "primary alcohol to aldehyde": "[CX4;H2:1][OH:2]>>[CH:1]=[OH0:2]",
+    "secondary alcohol to ketone": "[CX4;H1:1][OH:2]>>[C;H0:1]=[OH0:2]",
     "aldehyde to carboxylic acid": "[CH;$(C(=O)[#6]):1]=[O:2]>>[C:1](=[O:2])O",
     # Reduction
     "carbonyl reduction": "[CX3;!$(C(=O)[!#6;!#1]):1]=[O:2]>>[C:1][OH:2]",
@@ -759,7 +773,12 @@ def enolate_sites(name):
 
 coupling_library = {
     "Grignard addition": "[CX3;!$(C(=O)[!#6;!#1]):1]=[O:2].[#6:3][Mg]>>[C:1]([OH:2])[#6:3]",
-    "aldol addition": "[CX4;!H0:1][C:2]=[O:3].[C:4]=[O:5]>>[C:2](=[O:3])[C:1][C:4][OH:5]",
+    # A free acid first consumes base; forming its dianion needs a
+    # separate protocol. An ester enolate can donate, not accept.
+    "aldol addition": (
+        "[CX4;!H0:1][CX3;!$(C(=O)[OH,O-]):2]=[O:3]."
+        "[CX3;!$(C(=O)[!#6;!#1]):4]=[O:5]>>[C:2](=[O:3])[C:1][C:4][OH:5]"
+    ),
     "Suzuki coupling": "[c:1][Br,I].[c:2]B(O)O>>[c:1]-[c:2]",
     "Michael addition": "[CX4;!H0:1][C:2]=[O:3].[C:4]=[C:5][C:6]=[O:7]>>[C:2](=[O:3])[C:1][C:4][C:5][C:6]=[O:7]",
     "Diels-Alder": "[C:1]=[C:2][C:3]=[C:4].[C:5]=[C:6]>>[C:1]1[C:2]=[C:3][C:4][C:5][C:6]1",

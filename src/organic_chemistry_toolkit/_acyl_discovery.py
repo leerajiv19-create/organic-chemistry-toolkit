@@ -13,18 +13,20 @@ def _families():
         None,
         "Excess ammonia, warm as needed. One NH3 supplies the amide nitrogen. "
         "Compare ester hydrolysis in water. The checked proton transfer is formal; "
-        "solvent or ammonia may relay the proton.",
+        "solvent or ammonia may relay the proton. With N-Boc protection, "
+        "use mild conditions and check that the carbamate survives.",
         ("CC(=O)OCC", "N"), ("CC(N)=O", "CCO"),
     )
 
 
 def _restrictions():
+    acyl = "[C;!$(C([NH][#6])[NH][#6]);!$(C(N)(=O)OC([CH3])([CH3])[CH3])]=O"
     return {_AMMONOLYSIS: {
         # A disubstituted urea is resonance-deactivated at both nitrogens
         # and lacks the ester alkoxide leaving group. Still require replay.
-        "competing acyl group or carbonyl": "[C;!$(C([NH][#6])[NH][#6])]=O."
-                                           "[C;!$(C([NH][#6])[NH][#6])]=O",
-        "free amine or thiol": "[$([NX3;H1,H2;!$([NH]([#6])C(=O)[NH][#6])]),$([SH])]",
+        "competing acyl group or carbonyl": acyl + "." + acyl,
+        "free amine or thiol": "[$([NX3;H1,H2;!$([NH]([#6])C(=O)[NH][#6]);"
+                               "!$([NH]([#6])C(=O)OC([CH3])([CH3])[CH3])]),$([SH])]",
         "alkyl or sulfonyl halide": "[$([CX4][Cl,Br,I]),$(S(=O)(=O)[Cl,Br])]",
         "epoxide or conjugate acceptor": "[$([O;r3]),$(C=C-C=O)]",
     }}

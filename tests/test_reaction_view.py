@@ -33,6 +33,39 @@ def _html(panel):
     return " ".join(item.value for item in _walk(panel) if isinstance(item, w.HTML))
 
 
+def test_major_only_preserves_both_internal_geometries(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "NaOEt"
+    fields["Substrate"].value = "CC(Br)CC"
+    fields["Solvent"].value = ""
+    fields["Temp (°C)"].value = "80"
+    fields["Compare stereochemistry"].value = True
+    fields["Major product requested"].value = True
+    fields["Predict reaction"].click()
+    assert reports[-1]["favored"] is None
+    assert {value[1] for _, value in fields["Product"].options} == {"C/C=C/C", "C/C=C\\C"}
+    for index in range(2):
+        fields["Product"].index = index
+        assert "No E/Z preference assigned" in _html(panel)
+
+
+def test_exchange_selection_shows_which_identical_donor_acted(view):
+    fields, reports, _, _, panel = view
+    fields["Reagent"].value = "alkoxide or thiolate"
+    fields["Substrate"].value = "CCBr"
+    fields["Partner"].value = "CC[O-]"
+    fields["Solvent"].value = "ethanol"
+    fields["Predict reaction"].click()
+    assert reports[-1]["status"] == "unranked"
+    ethers = [(label, value) for label, value in fields["Product"].options if value[1] == "CCOCC"]
+    assert len(ethers) == 2
+    for label, value in ethers:
+        fields["Product"].value = value
+        source = "solvent" if "after exchange" in label else "supplied alkoxide"
+        assert f"Active oxygen:</b> {source} O[2]" in _html(panel)
+        assert f"from {source} C[" in _html(panel)
+
+
 def test_elimination_only_answer_does_not_hide_capture(view):
     fields, reports, _, _, panel = view
     fields["Reagent"].value = "HOAc"
@@ -332,10 +365,12 @@ def test_selected_diene_replay_is_cleared_on_change(view, monkeypatch):
 
 
 def test_reuse_exact_selected_stereoisomer(view):
-    fields, reports, saved, sent, _ = view
+    fields, reports, saved, sent, panel = view
     fields["Reagent"].value = "NaBH4"
     fields["Substrate"].value = "CCC(C)=O"
-    fields["Compare ketone faces"].value = True
+    # The checkbox label follows the current reagent, not the initial dropdown.
+    faces, = [item for item in _walk(panel) if getattr(item, "description", "") == "Compare ketone faces"]
+    faces.value = True
     fields["Solvent"].value = "MeOH"
     fields["Temp (°C)"].value = "0"
     fields["Predict reaction"].click()

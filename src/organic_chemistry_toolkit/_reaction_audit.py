@@ -6,7 +6,7 @@ from inspect import signature
 
 from rdkit import Chem
 
-from ._ionic_reagent import _anions, _free_anion
+from ._ionic_reagent import _ion_details
 from ._condition_stages import _instruction, _program_text, _ramp_links, _temperature
 from ._pair_paths import _PAIR, _donor, _simple
 from ._reagent_interpreter import _interpret, _named_first, _reaction_solvent
@@ -156,8 +156,21 @@ def _resolve_reagent(supplied, second, solvent, substrate=None):
             return _aluminate_event._KEY, None, solvent, [
                 "No reagent given: assume one collapse of the drawn tetrahedral aluminate."]
     supplied, second, solvent, notes = _interpret(supplied, second, solvent, substrate)
-    anion = _free_anion(supplied)
-    profile = _anions.get(anion)
+    anion, profile = _ion_details(supplied)
+    # A mismatched alcohol can supply a different alkoxide. Restrict this
+    # handoff to the explicit pair domain; epoxides and esters have other models.
+    if substrate is not None and second is None and isinstance(solvent, str):
+        from ._pair_paths import _ALCOHOLS
+        alcohol = _ALCOHOLS.get(solvent.casefold())
+        salt = profile or supplied
+        if (salt, alcohol) in (("NaOMe", "CCO"), ("NaOEt", "CO")):
+            from .core import molecule
+            graph = molecule(substrate)
+            if (_simple(graph) and not any(a.GetFormalCharge() for a in graph.GetAtoms())
+                    and [a.GetAtomicNum() for a in graph.GetAtoms() if a.GetAtomicNum() != 6]
+                    in ([17], [35], [53])):
+                anion = "C[O-]" if salt == "NaOMe" else "CC[O-]"
+                return _PAIR, anion, solvent, [*notes, f"{supplied}: compare direct attack and alcohol exchange."]
     if substrate is not None and (profile == "NaBr" or supplied == "NaBr"):
         from ._ionic_event import _BROMIDE, _site
         from .core import molecule

@@ -10,10 +10,13 @@ from rdkit.Chem import rdChemReactions
 from ._ring_extensions import _STEPS as _RING_EXTENSIONS, _PYRIDINES, _AMINOTHIAZOLE, _BROMINATE
 from ._thp_routes import _STEPS as _THP_STEPS, _PROTECT as _DHP
 from ._explicit_transfers import _PEROXY, _FLUORIDE_CN, _BOC_TRANSFER
+from . import _peracid489, _donors481, _primary_transfer, _amines494, _fluoride495
+from . import _aryl_sulfur505
 from ._diol_masks import _PROTECT as _DIOL_PROTECTION
 from . import _acyl_discovery, _ester_release, _site_closures
 from ._isoxazole_routes import _STEPS as _ISOXAZOLE_STEPS
 from . import _phosphoramidate457
+from . import _benzylic479, _transfer480
 from ._advanced_families import (
     _DISCOVERY_STEPS, _OXIME_REDUCTION, _PROPIOLATE,
     _EXPLICIT_PARTNERS, _AMINE_ANHYDRIDE, _KETONE_ACYL, _PYRAZOLE_CLOSURES, _ISOINDOLINE_STEPS, _ALKYNE_RELEASE,
@@ -42,11 +45,17 @@ from .templates import (
 )
 from .core import _mol_label, _require_module, molecule
 from .networks import draw_reaction_network
+from . import _benzyl503
 from .lookup import _input_allowed, _input_restrictions, reaction_allowed
 from ._rearrangement_scope import _EXTRA_REACTIONS, _has_aryl_aldehyde, _oxime_products
 from ._vinyl_migration import _VINYL_KETONE, _run_bv
 from ._advanced_cuts import _aromatized_product
 from ._stock_condensations import _OXAZOLE, _PICOLINE
+from . import _vinyl508
+from . import _pyrimidinone508
+from . import _methyl513
+from . import _arene515
+from . import _amic514
 from ._epoxide_transfer import _YLIDES
 from ._sulfur_donors import _FAMSO
 from ._allyl_phenols import _CLOSURE as _ALLYL_CLOSURE
@@ -99,7 +108,6 @@ _SIGNED_SELECTIVITY_REACTIONS = (
     | _LESS_SUBSTITUTED
     | {
         "Baeyer-Villiger oxidation",
-        "epoxide bromide opening",
         "epoxide methanol opening",
         "epoxide reduction",
     }
@@ -241,7 +249,6 @@ def _score_reaction_outcome(reaction_name, mols, products, map_to_react_idx, eas
 
     if reaction_name in (
         "epoxide methyl opening",
-        "epoxide bromide opening",
         "epoxide methanol opening",
         "epoxide reduction",
     ):
@@ -626,7 +633,8 @@ def _hydride_face(mol, carbon):
 
 
 _AMINATIONS = {_AMMONIA, "secondary amine reductive amination", "reductive amination"}
-_NEW_CENTERS = _AMINATIONS | {*_DIOL_PROTECTION, _SULFOXIDE, _FURTHER_OXIDATION, _HCN_ADDITION, _STRECKER,
+_NEW_CENTERS = _AMINATIONS | {*_DIOL_PROTECTION, _SULFOXIDE, _FURTHER_OXIDATION, *_peracid489._STEPS, _donors481._ALPHA,
+                              _HCN_ADDITION, _STRECKER,
                               *_PYRIDINES, _DHP, _BROMINATE, _PEROXY, _PICOLINE, *_YLIDES, _ALLYL_CLOSURE,
                               _PROPIOLATE, _HYDROXYMETHYL}
 
@@ -749,12 +757,12 @@ def _thermal_dienes(substrate, product):
     return products or [product]
 
 
-def _retain_vinyl_geometry(partner, product):
-    """Replace the Sn reference by the incoming carbon, without comparing CIP priorities."""
+def _retain_vinyl_geometry(partner, product, slot=1, leaving="[Sn]"):
+    """Replace a departing reference by the incoming atom without comparing CIP priorities."""
     origins = {a.GetIntProp("react_atom_idx"): a.GetIdx() for a in product.GetAtoms()
-               if a.HasProp("react_idx") and a.GetIntProp("react_idx") == 1}
-    for tin, vinyl, distal in partner.GetSubstructMatches(Chem.MolFromSmarts("[Sn][CX3]=[CX3]")):
-        if vinyl not in origins or distal not in origins or tin in origins:
+               if a.HasProp("react_idx") and a.GetIntProp("react_idx") == slot}
+    for old, vinyl, distal in partner.GetSubstructMatches(Chem.MolFromSmarts(leaving + "[CX3]=[CX3]")):
+        if vinyl not in origins or distal not in origins or old in origins:
             continue
         source = partner.GetBondBetweenAtoms(vinyl, distal)
         refs = list(source.GetStereoAtoms())
@@ -767,7 +775,7 @@ def _retain_vinyl_geometry(partner, product):
         target = product.GetBondBetweenAtoms(origins[vinyl], origins[distal])
         if origins[source.GetBeginAtomIdx()] != target.GetBeginAtomIdx():
             refs.reverse()
-        target.SetStereoAtoms(*(incoming[0] if i == tin else origins[i] for i in refs))
+        target.SetStereoAtoms(*(incoming[0] if i == old else origins[i] for i in refs))
         target.SetStereo(source.GetStereo())
         Chem.SetDoubleBondNeighborDirections(product)
 
@@ -875,6 +883,9 @@ def _excluded_azine_sites(mol):
 def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reverse_of=None, traces=None,
                        enumerate_faces=False, apply_anti=True, single_event_profile=False):
     """Run template and return (groups, scores, invalid_count, hit_match_cap)."""
+    from . import _salt_joins
+    if reaction_name in _salt_joins._RULES and not _salt_joins._compatible(*mols):
+        return {}, {}, 0, False
     if reaction_name in _AZINE_EAS and (held := _excluded_azine_sites(mols[0])):
         substrate = Chem.Mol(mols[0])
         for idx in held:
@@ -896,7 +907,20 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
                                               and reaction_name != _FLUORIDE_CN)) and (
             any(len(Chem.GetMolFrags(m)) != 1 for m in mols)):
         return {}, {}, 0, False
+    if reaction_name in _primary_transfer._BY_SITE and (
+            mols[0].HasSubstructMatch(Chem.MolFromSmarts("[#6]C(=O)[#6]"))
+            and mols[1].HasSubstructMatch(Chem.MolFromSmarts("[$([CH]=O),NH2,OH]"))):
+        # Do not combine a halo ketone with a formyl, amino or phenolic
+        # competitor: carbonyl capture or a second cyclization can follow.
+        return {}, {}, 0, False
     if reaction_name in _ester_release._MEDIA and not _ester_release._compatible(mols[0], reaction_name):
+        return {}, {}, 0, False
+    if reaction_name == _transfer480._THP and not mols[0].HasSubstructMatch(Chem.MolFromSmarts(_transfer480._BOC)):
+        return {}, {}, 0, False
+    if reaction_name in (_benzylic479._CHLORIDE, *_benzylic479._CAPTURE) and any(
+            mols[0].GetAtomWithIdx(i).GetChiralTag()
+            for i, in mols[0].GetSubstructMatches(_benzylic479._REACTIVE_CENTER)):
+        # Ionization can erase configuration; do not carry a resolved tag through.
         return {}, {}, 0, False
     if reaction_name in _phosphoramidate457._STEPS and any(
             a.GetAtomicNum() == 15 and a.GetChiralTag() != Chem.ChiralType.CHI_UNSPECIFIED
@@ -996,6 +1020,17 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
     scores = {}
     invalid = 0
     eas_scores = _eas_site_scores(mols[0])[0] if reaction_name in _EAS_SELECTIVE_REACTIONS else {}
+    if reaction_name in ("Friedel-Crafts acylation", "Friedel-Crafts acetylation") and eas_scores:
+        from ._aromatic_preference import _five_ring_sites
+        if any(_five_ring_sites(mols[0])):
+            # Zero is not evidence against a site the six-ring model never scored.
+            eas_scores = {}
+    bromination_votes = None
+    if reaction_name == "aromatic bromination":
+        from ._aromatic_preference import _five_ring_bromination
+        bromination_votes = _five_ring_bromination(mols[0])
+        if bromination_votes is not None:
+            eas_scores = bromination_votes
     if reaction_name == "aromatic nitration" and eas_scores:
         from ._aromatic_preference import _aryl_ester_para
         para = _aryl_ester_para(mols[0])
@@ -1024,9 +1059,57 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
         else {}
     )
 
+    from . import _enol_ether
+    ether_sites = _enol_ether._sites(*mols) if reaction_name == _enol_ether._NAME else ()
+
     def outcomes():
         for outcome in raw:
             name = reaction_name or reverse_of
+            if name in ("allylic alcohol oxidation", "benzyl alcohol oxidation"):
+                # Bracketed carbon (isotope or stereo) otherwise keeps its
+                # old H count across C–O ↔ C=O. Keep explicit isotope atoms.
+                center_map = 3 if name == "allylic alcohol oxidation" else 2
+                for atom in outcome[0].GetAtoms():
+                    if atom.HasProp("old_mapno") and atom.GetIntProp("old_mapno") == center_map:
+                        atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                        atom.SetNumExplicitHs(0)
+                        atom.SetNoImplicit(False)
+            if reaction_name == _enol_ether._NAME:
+                mapped = {a.GetIntProp("old_mapno"): a for a in outcome[0].GetAtoms() if a.HasProp("old_mapno")}
+                if tuple(mapped[i].GetIntProp("react_atom_idx") for i in (1,2,3)) not in ether_sites:
+                    continue
+                mapped[1].SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+                mapped[1].SetNumExplicitHs(0)
+                mapped[1].SetNoImplicit(False)
+            if name == _amic514._OPEN:
+                # Either secondary or primary nitrogen can be map 8.
+                for atom in outcome[1 if reverse_of else 0].GetAtoms():
+                    if atom.HasProp("old_mapno") and atom.GetIntProp("old_mapno") == 8:
+                        atom.SetNumExplicitHs(0)
+                        atom.SetNoImplicit(False)
+            if name in (*_methyl513._STEPS, *_arene515._CAPTURE):
+                # Map 1 can be phenolic O, thiol S or aniline N. Recompute
+                # only its hydrogen count, including bracketed isotope labels.
+                fragment = 1 if reverse_of in _arene515._CAPTURE else 0
+                for atom in outcome[fragment].GetAtoms():
+                    if atom.HasProp("old_mapno") and atom.GetIntProp("old_mapno") == 1:
+                        atom.SetNumExplicitHs(0)
+                        atom.SetNoImplicit(False)
+            if reaction_name in _pyrimidinone508._STEPS:
+                # The ester alpha carbon becomes planar C5. Bracketed isotopes
+                # and stereocenters otherwise keep one excess hydrogen.
+                alpha = next(a for a in outcome[0].GetAtoms()
+                             if a.HasProp("old_mapno") and a.GetIntProp("old_mapno") == 7)
+                alpha.SetNumExplicitHs(3 - alpha.GetDegree())
+                alpha.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+            if reaction_name == "imine reduction":
+                # Bracketed 13C and 15N retain their original H counts unless
+                # valence is recomputed after reducing the double bond.
+                for atom in outcome[0].GetAtoms():
+                    if (atom.HasProp("old_mapno") and atom.GetIntProp("old_mapno") in (1, 2)
+                            and atom.GetFormalCharge() == 0):
+                        atom.SetNumExplicitHs(0)
+                        atom.SetNoImplicit(False)
             if reaction_name == "enamine formation":
                 # Only the secondary-amine branch has map 1 on the new C=C.
                 # The related enaminone rule uses map 1 for a spectator.
@@ -1063,20 +1146,30 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
             # Addition changes the H count on carbon 2; reversing it removes
             # the same H. Recalculate bracketed H without touching mapped D.
             ylide = reaction_name == "Wittig ylide formation"
+            if name in ("malonic acid derivative decarboxylation", _fluoride495._LOSS):
+                # Protonation does not define the face. Recompute even
+                # bracketed 13C hydrogens and leave remote centers intact.
+                alpha = 5 if name == _fluoride495._LOSS else 4
+                center = next(a for p in outcome for a in p.GetAtoms()
+                              if a.HasProp("old_mapno") and a.GetIntProp("old_mapno") == alpha)
+                center.SetNumExplicitHs(0)
+                center.SetNoImplicit(False)
+                center.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
             reset_second = name in _LESS_SUBSTITUTED or name in (
                 "terminal alkene hydroboration", _BENZYLIC_HYDROGENOLYSIS)
             if reset_second or ylide or name in _AMINATIONS or name in (
-                    *_HANTZSCH, _AMINOTHIAZOLE, _NBZ, _NBH, _FURTHER_OXIDATION, _AMINE_ANHYDRIDE,
-                    _OXIME_REDUCTION, _BOC_TRANSFER, _HYDROXYMETHYL):
+                    *_HANTZSCH, _AMINOTHIAZOLE, _NBZ, _NBH, _FURTHER_OXIDATION, _peracid489._SECOND, _AMINE_ANHYDRIDE,
+                    _OXIME_REDUCTION, _BOC_TRANSFER, _amines494._MIXED, _amines494._SECONDARY,
+                    _aryl_sulfur505._MIXED, _HYDROXYMETHYL, _donors481._ALPHA):
                 # Bracketed atoms inherit explicit H counts. Recalculate
                 # only at the mapped reaction center before varying faces.
                 atom = next(a for p in outcome for a in p.GetAtoms()
                              if a.HasProp("old_mapno") and a.GetIntProp("old_mapno") == (2 if reset_second else 1))
-                if name != _FURTHER_OXIDATION:
+                if name not in (_FURTHER_OXIDATION, _peracid489._SECOND):
                     atom.SetNumExplicitHs(0)
                     atom.SetNoImplicit(False)
-                if (reset_second or ylide or reaction_name in (*_HANTZSCH, _AMINOTHIAZOLE)
-                        or name in (_FURTHER_OXIDATION, _OXIME_REDUCTION, _HYDROXYMETHYL)):
+                if (reset_second or ylide or name == _donors481._ALPHA or reaction_name in (*_HANTZSCH, _AMINOTHIAZOLE)
+                        or name in (_FURTHER_OXIDATION, _peracid489._SECOND, _OXIME_REDUCTION, _HYDROXYMETHYL)):
                     # Do not inherit configuration on an alkene, ylide or
                     # hydrogenolysis site with isotope-distinct fluorines,
                     # or the deprotonated alpha carbon of a nitrile.
@@ -1145,6 +1238,10 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
                     yield (alkene, outcome[1])
             elif reaction_name == "4pi ring opening":
                 yield from ((diene,) for diene in _thermal_dienes(mols[0], outcome[0]))
+            elif name in _vinyl508._STEPS:
+                leaving = "[Br,I]" if reaction_name else "[C;$(C#C)]"
+                _retain_vinyl_geometry(mols[0], outcome[0], 0, leaving)
+                yield outcome
             elif reaction_name in ("Stille coupling", "acyl Stille coupling"):
                 _retain_vinyl_geometry(mols[1], outcome[0])
                 yield outcome
@@ -1277,6 +1374,8 @@ def _syn_groups_scored(rxn, mols, max_outcomes=1000, *, reaction_name=None, reve
                 scores[key] = score
             if traces is not None:
                 _record_trace(traces, key, _syn_outcome_trace(mols, prods), preferred)
+    if bromination_votes is not None and (product_cap or truncated or invalid):
+        scores = {}
     return groups, scores, invalid, product_cap or truncated
 
 
@@ -1421,6 +1520,22 @@ def reaction_outcomes(
                               explain=explain, bulky_base=bulky_base, enumerate_faces=enumerate_faces)
 
 
+def _mixed_diol_event(mol, reaction):
+    """A possible single-site edit, never a selective preparative operation."""
+    if reaction not in {"PCC secondary alcohol oxidation", "Jones secondary alcohol oxidation"}:
+        return False
+    if (len(Chem.GetMolFrags(mol)) != 1 or mol.GetRingInfo().NumRings() or mol.GetStereoGroups()
+            or any(a.GetAtomicNum() not in (6, 8) or a.GetFormalCharge() or a.GetNumRadicalElectrons()
+                   or a.GetAtomMapNum() or a.GetIsotope() for a in mol.GetAtoms())
+            or any(b.GetBondType() != Chem.BondType.SINGLE for b in mol.GetBonds())
+            or sum(a.GetAtomicNum() == 8 for a in mol.GetAtoms()) != 2):
+        return False
+    return (mol.HasSubstructMatch(Chem.MolFromSmarts("[CH2;X4][OH].[CH;X4][OH]"))
+            and not any(mol.HasSubstructMatch(Chem.MolFromSmarts(pattern))
+                        for group, pattern in _input_restrictions(reaction, 0).items()
+                        if not group.startswith("competing primary alcohol")))
+
+
 def _reaction_outcomes(name, reaction, second=None, *, max_outcomes=1000, major_only=False,
                        explain=False, bulky_base=False, enumerate_faces=False, apply_anti=True,
                        single_event_profile=False):
@@ -1441,6 +1556,10 @@ def _reaction_outcomes(name, reaction, second=None, *, max_outcomes=1000, major_
     rxn = _syn_reaction(reaction, library, len(mols))
     traces = {} if explain else None
     blocked = any(not _input_allowed(m, reaction, slot) for slot, m in enumerate(mols))
+    conditional = blocked and single_event_profile and second is None and _mixed_diol_event(a, reaction)
+    conditional = conditional or (blocked and _benzyl503._conditional(reaction, mols))
+    if conditional:
+        blocked = False
     if blocked or (reaction in (_LACTAM, *_HANTZSCH) and any(len(Chem.GetMolFrags(m)) != 1 for m in mols)):
         grouped, scores, invalid, capped = {}, {}, 0, False
     else:
@@ -1513,6 +1632,22 @@ def _reaction_outcomes(name, reaction, second=None, *, max_outcomes=1000, major_
         "invalid_outcomes": invalid,
         "hit_match_cap": capped,
     }
+    if reaction in ("Friedel-Crafts acylation", "Friedel-Crafts acetylation"):
+        from ._aromatic_preference import _five_ring_sites
+        if any(_five_ring_sites(a)):
+            report["selectivity"] = (
+                "Six-membered ring directors alone cannot rank competing five-membered "
+                "heteroaromatic sites. Check Lewis acid coordination and ring sensitivity.")
+    if reaction == "aromatic bromination":
+        from ._aromatic_preference import _five_ring_bromination
+        if _five_ring_bromination(a) is not None:
+            report["selectivity"] = (
+                "For neutral ring monobromination, amino donation favors aminopyrazole C4; "
+                "simple pyrroles, furans and thiophenes favor alpha attack. "
+                "Coordination and further bromination are not modeled."
+                if major_keys else
+                "Six-membered ring directing effects alone cannot rank competing five-membered "
+                "heteroaromatic sites. No overall preference assigned.")
     if reaction == "internal alkyne hydrobromination" and major_keys:
         report["stereochemistry"] = (
             "Course tendency for one equivalent of HBr: incoming H and Br are usually opposite. "
@@ -1576,6 +1711,8 @@ def _reaction_outcomes(name, reaction, second=None, *, max_outcomes=1000, major_
         )
     if explain:
         report["candidate_count"] = len(grouped)
+        if conditional:
+            report["conditional_site"] = True
         report["blocked_reasons"] = []
         if blocked:
             for i, mol in enumerate(mols, start=1):
@@ -2339,14 +2476,15 @@ def _syn_graph(
                     return graph
 
             for name, template in coupling_templates.items():
-                role_specific = name == "Friedel-Crafts acylation"
+                role_specific = name == "Friedel-Crafts acylation" or name in _benzyl503._STEPS
                 if not role_specific and not reaction_allowed(data["mol"], name):
                     continue
                 for rmol, rkey in reagent_mols:
                     if not role_specific and not reaction_allowed(rmol, name):
                         continue
                     for pair in ((data["mol"], rmol), (rmol, data["mol"])):
-                        if role_specific and not all(_input_allowed(m, name, i) for i, m in enumerate(pair)):
+                        if (role_specific and not all(_input_allowed(m, name, i) for i, m in enumerate(pair))
+                                and not _benzyl503._conditional(name, pair)):
                             continue
                         grouped, scores, invalid, capped = _syn_groups_scored(
                             template, list(pair), max_matches, reaction_name=name

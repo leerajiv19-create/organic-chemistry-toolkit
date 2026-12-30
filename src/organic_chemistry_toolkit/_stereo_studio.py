@@ -6,7 +6,7 @@ import numpy as np
 from matplotlib.figure import Figure
 from matplotlib.patches import Circle
 from rdkit import Chem
-from rdkit.Chem import AllChem, rdMolTransforms
+from rdkit.Chem import AllChem, Draw, rdMolTransforms
 
 from ._plots import _inline_plots, _show, _subplots
 from ._stereo_analysis import _accessibility, _faces, _meso_report
@@ -18,6 +18,25 @@ from .carbohydrates import (
 from .core import _embed_3d, _validate_dihedral_atoms
 from .stereochemistry import chair_analysis, conformer_population
 from .visualization import _newman_substituent_label
+
+
+def _show_atom_indices(mol, *, hydrogens=False):
+    """Draw the input in its original atom order, including any table H indices."""
+    from IPython.display import display
+
+    # AddHs appends atoms in the same order as the priority and 3D analyses.
+    # Avoid a canonical SMILES round trip, which could reorder the input.
+    reference = Chem.AddHs(mol) if hydrogens else Chem.Mol(mol)
+    reference.RemoveAllConformers()
+    options = Draw.MolDrawOptions()
+    options.addAtomIndices = True
+    options.annotationFontScale = 0.8
+    options.setAtomNoteColour((0.0, 0.41, 0.38))
+    legend = "Input atom indices (starting at 0)"
+    if hydrogens:
+        legend += "  |  Added H atoms are numbered last"
+    size = (720, 420) if reference.GetNumAtoms() > 12 else (520, 300)
+    display(Draw.MolToImage(reference, size=size, options=options, legend=legend))
 
 
 def _structure(text, *, spatial=True):
@@ -291,6 +310,8 @@ def _stereo_studio(w, shared):
             try:
                 if i in inputs:
                     mol = _structure(inputs[i][0].value, spatial=i not in (1, 5, 7))
+                    if i != 1:  # Fischer already shows its numbered backbone.
+                        _show_atom_indices(mol, hydrogens=i in (0, 6))
                 if i == 0:
                     message = _newman(mol, _indices(torsion.value), angle.value)
                 elif i == 1:

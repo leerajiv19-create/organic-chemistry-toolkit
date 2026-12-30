@@ -82,8 +82,10 @@ def test_wrong_site_and_corrupt_charge():
     assert evidence["mechanism"] == "pass" and evidence["stereo"] == "fail"
 
 
-def test_acyclic_stays_prediction_only():
+def test_terminal_alcoholysis_preserves_both_ranked_paths():
     report = predict_reaction("CC1(C)CO1", "MeOH/H+")
     assert report["favored_groups"] == [("COC(C)(C)CO",)]
     assert len(report["candidates"]) == 2
-    assert generate_mechanism("CC1(C)CO1", "MeOH/H+", show=False)["steps"].empty
+    steps = generate_mechanism("CC1(C)CO1", "MeOH/H+", show=False)["steps"]
+    assert steps.groupby("path").size().tolist() == [3, 3]
+    assert steps.independent_electrons.eq("pass").all()

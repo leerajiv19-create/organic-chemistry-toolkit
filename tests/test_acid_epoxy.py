@@ -31,12 +31,13 @@ def test_acidic_opening(reagent, alkoxy, formula, tag, inverted):
                     (preferred,), (alternative,)}
 
 
-def test_remote_center_and_no_replay():
+def test_remote_center_and_replay():
     source = "C[C@H](CC)C[C@]1(C)CO1"
     result = k.predict_reaction(source, "MeOH/H+", solvent="methanol")
     assert result["favored"] == (Chem.CanonSmiles("C[C@H](CC)C[C@@](OC)(C)CO"),)
     flow = k.generate_mechanism(source, "MeOH/H+", show=False)
-    assert flow["status"] == "no mechanism" and flow["steps"].empty
+    assert flow["steps"].groupby("path").size().tolist() == [3, 3]
+    assert set(flow["steps"].independent_electrons) == {"pass"}
 
 
 @pytest.mark.parametrize("source,expected", [

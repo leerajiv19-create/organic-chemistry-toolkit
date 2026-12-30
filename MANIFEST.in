@@ -14,6 +14,9 @@ include benchmarks/synthesis_nmr.py
 include examples/Toolkit_Starter.ipynb
 include examples/dashboard-home.jpg examples/ethanol-ir.png examples/ethyl-acetate-splitting.png
 include examples/Retrosynthesis.ipynb
+include examples/nitrile_fates.py examples/halogen_sites.py examples/partner_atoms.py
+include examples/auxiliary_atoms.py examples/competing_sites.py
+include examples/ring_partners.py examples/temporary_carbons.py examples/oxygen_fates.py
 include tools/RETROSYNTHESIS.md
 recursive-include tools/editor *.html *.jsx *.cjs *.json
 recursive-include benchmarks/chmb41 *.py *.csv *.md

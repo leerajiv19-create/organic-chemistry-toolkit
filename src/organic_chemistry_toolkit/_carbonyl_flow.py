@@ -71,6 +71,28 @@ def _acetal_path(m, row, key):
     return path.steps
 
 
+def _luche_path(m, row):
+    """Formal 1,2 transfer and separate workup, without assigning a Ce complex."""
+    if (row.template != "Luche reduction" or len(row.products) != 1
+            or len(Chem.GetMolFrags(m)) != 1 or set(row.sites) != {1,2,3,4,5}):
+        raise ValueError("Expected a mapped enone and one allylic alcohol.")
+    site = tuple(row.sites[i] for i in range(1,6))
+    pattern = Chem.MolFromSmarts("[C]=[C]-[CX3](=[O;D1;+0])-[#6]")
+    if not any(site == tuple((0,i) for i in match)
+               for match in m.GetSubstructMatches(pattern, uniquify=False)):
+        raise ValueError("Luche transfer requires a mapped conjugated ketone.")
+    carbon, oxygen = site[2][1], site[3][1]
+    boron = m.GetNumAtoms()
+    path = _Replay(Chem.CombineMols(m, Chem.MolFromSmiles("[BH4-].O")), [boron,boron+1])
+    h = path.hydrogen(boron)
+    path.step("1,2 addition: transfer hydride to the carbonyl carbon and move the π pair to oxygen",
+              ((boron,h),(h,carbon),.35), ((carbon,oxygen),oxygen,-.35))
+    path.proton("Protonate the alkoxide at workup; retain the alkene", boron+1, oxygen)
+    if not path.matches(row.products[0], ("B","[OH-]")):
+        raise ValueError("Luche transfer disagrees with the alcohol or formal workup fragments.")
+    return path.steps
+
+
 def _polycarbonyl_path(m, row):
     """Illustrate one ordering; preserve the same atom indices through every transfer."""
     changes = row.changes["bond_order_changes"]
@@ -278,25 +300,33 @@ def _grignard(m, row, partner, c, o):
 
 
 def _enamine(m, row, partner, c, o, target):
-    if (partner is None or m.GetRingInfo().NumRings() or m.GetStereoGroups()
+    rings = m.GetRingInfo().AtomRings()
+    if (partner is None or m.GetStereoGroups()
+            or (rings and (len(rings) != 1 or c not in rings[0] or not 5 <= len(rings[0]) <= 7))
             or any(a.GetAtomMapNum() for mol in (m, partner) for a in mol.GetAtoms())
             or sum(b.GetBondType() != Chem.BondType.SINGLE for b in m.GetBonds()) != 1
-            or not (_chain(partner, 7) or Chem.MolToSmiles(partner) in {"C1CCNC1", "C1CCNCC1"})):
-        raise ValueError("Requires an isolated alkanal or acetone and a supported secondary amine.")
-    pattern = "[CH3]-C=O" if Chem.MolToSmiles(m) == "CC(C)=O" else "[CX4;!H0]-[CH]=O"
-    sites = m.GetSubstructMatches(Chem.MolFromSmarts(pattern))
+            or not (_chain(partner, 7) or Chem.MolToSmiles(partner) in {"C1CCNC1", "C1CCNCC1", "C1COCCN1"})):
+        raise ValueError("Requires an isolated saturated aldehyde or ketone and a supported secondary amine.")
+    if row.changes.get("net_inputs") != "[OH3+]" or row.changes.get("coproducts") != ("O", "[OH3+]"):
+        raise ValueError("Enamine formation must release water and regenerate the acid shuttle.")
+    # _carbonyl_site already requires a single C=O and no other heteroatoms.
+    # Select the proton donor from this path, not the first enolizable neighbor.
+    sites = {(0, a.GetIdx()) for a in m.GetAtomWithIdx(c).GetNeighbors()
+             if a.GetAtomicNum() == 6 and a.GetTotalNumHs() > 0}
     amine = partner.GetSubstructMatch(Chem.MolFromSmarts("C-[NH]-C"))
     if not sites or not amine:
-        raise ValueError("Requires an alkanal with an alpha H or acetone and a secondary amine.")
-    # Either equivalent methyl can supply the proton in acetone.
-    if row.sites.get(1) not in {(0, site[0]) for site in sites}:
+        raise ValueError("Requires an alpha H and a secondary amine.")
+    if row.sites.get(1) not in sites:
         raise ValueError("Enamine sites must identify an alpha carbon bearing hydrogen.")
     _, alpha = row.sites[1]
     left, n, right = amine
     _check(row, "enamine formation", "enamine formation",
            {1: (0, alpha), 2: (0, c), 4: (1, n), 5: (1, left), 6: (1, right)})
     product = Chem.MolFromSmiles(target)
-    alkene, = (b for b in product.GetBonds() if b.GetBondType() == Chem.BondType.DOUBLE)
+    alkenes = [b for b in product.GetBonds() if b.GetBondType() == Chem.BondType.DOUBLE]
+    if len(alkenes) != 1:
+        raise ValueError("Expected a single enamine double bond.")
+    alkene = alkenes[0]
     geometry = alkene.GetStereo()
     if (geometry == Chem.BondStereo.STEREONONE and any(
             s.type == Chem.StereoType.Bond_Double for s in Chem.FindPotentialStereo(product))):
@@ -314,22 +344,21 @@ def _enamine(m, row, partner, c, o, target):
               (n, (n, c), 0.35), ((c, o), o, -0.35))
     h = path.hydrogen(alpha)
     label = {Chem.BondStereo.STEREOE: " (E)", Chem.BondStereo.STEREOZ: " (Z)"}.get(geometry, "")
-    path.step(f"No N–H remains: water removes alpha H; C=C forms and C=N returns a pair to N{label}",
+    path.step(f"No N–H remains: water removes alpha H from C[{alpha}]; C=C forms and C=N returns a pair to N{label}",
               (acid, (acid, h), 0.35), ((alpha, h), (alpha, c), -0.35), ((c, n), n, 0.35))
     if geometry != Chem.BondStereo.STEREONONE:
         # Either beta substituent may be first in the input. Match the local
         # arrangement against the exact target rather than assuming CIP order.
+        from .planning import _bond_geometries
+        beta = next((a.GetIdx() for a in m.GetAtomWithIdx(alpha).GetNeighbors() if a.GetIdx() != c), None)
         bond = path.state.GetBondBetweenAtoms(alpha, c)
-        for atom in m.GetAtomWithIdx(alpha).GetNeighbors():
-            beta = atom.GetIdx()
-            if beta == c:
-                continue
+        if beta is not None and not bond.IsInRing():
             refs = (beta, n) if bond.GetBeginAtomIdx() == alpha else (n, beta)
-            bond.SetStereoAtoms(*refs)
-            bond.SetStereo(geometry)
-            Chem.SetDoubleBondNeighborDirections(path.state)
-            if path.matches(target, ["O", "[OH3+]"]):
-                break
+            for variant in _bond_geometries(path.state, bond, refs):
+                path.state = variant
+                if path.matches(target, ["O", "[OH3+]"]):
+                    path.steps[-1] = (*path.steps[-1][:3], variant)
+                    break
     return path, ["O", "[OH3+]"]
 
 

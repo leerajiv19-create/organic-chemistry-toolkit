@@ -123,7 +123,7 @@ def _cation_migration(step):
                 return donor, group, acceptor, "H" if atom.GetAtomicNum() == 1 else "CH₃"
 
 
-def _arrow_panel(step, *, after=False, full=False):
+def _arrow_panel(step, *, after=False, full=False, animation=None):
     """Recover ledger atom order, including explicit transferred hydrogens."""
     from matplotlib.figure import Figure
     from .mechanisms import _mechanism_figure
@@ -132,11 +132,12 @@ def _arrow_panel(step, *, after=False, full=False):
     from ._arrow_editor import _ledger_mol
 
     mol = _ledger_mol(step.mapped_after if after else step.mapped_before)
-    if not after and getattr(step, "electron_layout", None):
+    layout = getattr(step, "electron_layout_after" if after else "electron_layout", None)
+    if layout:
         from rdkit import Chem
         conf = Chem.Conformer(mol.GetNumAtoms())
         conf.Set3D(False)
-        for i, (x, y) in enumerate(step.electron_layout):
+        for i, (x, y) in enumerate(layout):
             conf.SetAtomPosition(i, (x, y, 0))
         mol.AddConformer(conf)
         mol.SetBoolProp("_fixed_electron_layout", True)
@@ -160,7 +161,7 @@ def _arrow_panel(step, *, after=False, full=False):
     elif full:
         _step_focus(mol, step.transfers, after)
     fig = _mechanism_figure(mol, None if after else step.drawing_arrows, True, title, size, radical,
-                            figure=Figure(figsize=size), route_arrows=True)
+                            figure=Figure(figsize=size), route_arrows=True, animation=animation)
     out = BytesIO()
     fig.savefig(out, format="png", dpi=115)
     fig.clear()

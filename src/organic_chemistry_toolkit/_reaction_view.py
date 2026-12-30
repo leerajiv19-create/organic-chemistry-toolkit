@@ -17,7 +17,8 @@ from ._reagent_interpreter import _LDA
 _FACE_PROFILES = ("NaBH4", "NaBH4 (excess)", "LiAlH4", "LiAlH4 (first addition)", _LDA, "HBr", "HCl", "H2O/H+",
                   "acetylide then aqueous workup", "HCN", "Grignard", "RLi", "malonate anion addition",
                   "RCOCl then H3O+ (enamine)", "MeOH/H+", "EtOH/H+", "H2SO4/heat", "H3PO4/heat",
-                  "mCPBA", "Jones", "PCC")
+                  "mCPBA", "Jones", "PCC", "alkoxide or thiolate", "NaOMe", "NaOEt",
+                  "NaOPr", "KOtBu", "NaOtBu", "NaOH")
 
 
 def _parse(text, label):
@@ -125,6 +126,7 @@ def _reaction_view(w, shared, use_structure, send_to):
     arrows = w.Output()
 
     def clear_player():
+        replay.layout.display = arrows.layout.display = ""
         if player.children:
             def dispose(widget):
                 for child in getattr(widget, "children", ()):
@@ -196,7 +198,8 @@ def _reaction_view(w, shared, use_structure, send_to):
         mol = _parse(smiles, "product")
         centers = _chiral_centers(mol)
         label = _product_label(candidate, report["minor_groups"])
-        product.value = _drawing(mol, f"Path {path} · {label}", numbered=bool(centers))
+        exchange = candidate.changes.get("alcohol_exchange")
+        product.value = _drawing(mol, f"Path {path} · {label}", numbered=bool(centers) or exchange is not None)
         detail.value = (
             f"<b>Path {path} · {escape(candidate.template)}</b><br>"
             f"<b>Path assessment: {escape(candidate.assessment)}.</b> {escape(candidate.assessment_reason)}<br>"
@@ -204,6 +207,14 @@ def _reaction_view(w, shared, use_structure, send_to):
             f"{escape(candidate.stereo or 'No additional assignment.')}"
             f"<br><b>Checks:</b> {escape(candidate.verification)}"
         )
+        if exchange is not None:
+            names = ("substrate", "supplied alkoxide", "solvent")
+            slot, oxygen = candidate.changes["active_oxygen"]
+            sources = ", ".join(f"C[{i}] from {names[s]} C[{j}]"
+                                for i, (s, j) in enumerate(candidate.changes["product_origins"])
+                                if s and mol.GetAtomWithIdx(i).GetAtomicNum() == 6)
+            detail.value += f"<br><b>Active oxygen:</b> {names[slot]} O[{oxygen}]. "
+            detail.value += sources or "All alkene carbons come from the substrate."
         if guide := _site_guide(candidate):
             detail.value += "<br><b>Reactive sites (input indices):</b> " + escape(guide)
         if audit := report.get("audit"):
@@ -371,6 +382,8 @@ def _reaction_view(w, shared, use_structure, send_to):
                 for smiles, composition in zip(candidate.products, candidate.formula):
                     role = _product_label(candidate, report["minor_groups"])
                     label = f"{path} · {role} · {candidate.mechanism} · {composition} · {smiles}"
+                    if "alcohol_exchange" in candidate.changes:
+                        label += " · after exchange" if candidate.changes["alcohol_exchange"] else " · direct"
                     if candidate.assessment == "mechanistically unfavorable":
                         label = "Unfavorable · " + label
                     options.append((label, (path, smiles)))
@@ -387,7 +400,7 @@ def _reaction_view(w, shared, use_structure, send_to):
                                   if report.get("major_answer") else paths)
             from ._role_flow import _available
             mechanism.disabled = ((report["reagent"] not in _donors and not _available(report))
-                                  or any("acid_epoxide" in changes and not changes.get("fused_epoxide")
+                                  or any("acid_epoxide" in changes and not changes.get("opening_replay")
                                          for changes in candidates.changes)
                                   or (report["reagent"] == "RLi"
                                       and "epoxide opening then ether closure" not in candidates.template.values))
@@ -413,7 +426,7 @@ def _reaction_view(w, shared, use_structure, send_to):
         if not flow["steps"].empty:
             from ._mechanism_player import _player
 
-            player.children = (_player(w, flow, selection.value[0]),)
+            player.children = (_player(w, flow, selection.value[0], spoilers=(replay, arrows)),)
             replay.value += "<ol>" + "".join(
                 f"<li>Path {step.path}, step {step.step}: {escape(step.action)}"
                 f"<br><small>{escape(step.arrow_guide)} · Independent electron count: "

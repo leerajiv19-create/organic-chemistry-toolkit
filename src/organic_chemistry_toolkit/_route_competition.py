@@ -3,12 +3,13 @@
 import pandas as pd
 from rdkit import Chem
 from ._advanced_families import _oxidation_profile
-from . import _amidoxime_anhydrides, _aminouracil, _oxalate_routes
+from . import _amidoxime_anhydrides, _aminouracil, _oxalate_routes, _aryl531
 from ._site_reasoning import _analyze, _summarize
 from .planning import reaction_outcomes
+from . import _enol_ether, _salt_joins
 
 
-_OTHER_SITE = {**_oxalate_routes._OTHER_SITE, **_amidoxime_anhydrides._OTHER_SITE}
+_OTHER_SITE = {**_oxalate_routes._OTHER_SITE, **_amidoxime_anhydrides._OTHER_SITE, **_aryl531._OTHER_SITE}
 
 
 _COLUMNS = (
@@ -86,11 +87,23 @@ def _competition(steps):
     reports = {}
     profiles = {}
     records = []
+    broken = set()
+    if "portion_batches" in steps:
+        from ._meet import _consistent
+        broken.update(number for number, group in steps.groupby("route")
+                      if not _consistent(group.to_dict("records")))
+    if not steps.empty and ("stock_slots" in steps or "enolate_paths" in steps):
+        broken.update(number for number, group in steps.groupby("route")
+                      if not _enol_ether._continuous(group.to_dict("records")))
     for step in steps.itertuples(index=False):
+        ordered = step.reaction == _enol_ether._NAME or (
+            step.reaction == _enol_ether._CARBON and len(step.inputs) == 3)
         bulky = step.reaction == "dehydrohalogenation" and step.conditions.startswith("KOtBu")
         key = step.inputs, step.reaction, bulky
         if key not in reports:
             first, *second = step.inputs
+            if ordered:
+                second = second[:1]  # Base belongs to the separate ordered replay below.
             try:
                 reports[key] = reaction_outcomes(
                     first, step.reaction, *second, explain=True, bulky_base=bulky
@@ -99,6 +112,25 @@ def _competition(steps):
                 reports[key] = error
         review = _review(step, reports[key])
         condition_review, alternatives = "not evaluated", ()
+        if step.reaction in _salt_joins._RULES:
+            loss = "sulfonate elimination" if step.reaction.endswith("sulfonate") else "dehydrohalogenation"
+            alternatives = tuple(reaction_outcomes(step.inputs[1], loss)["outcomes"])
+            condition_review = _salt_joins._WARNING
+            if tuple(step.coproducts) != review["coproducts"]:
+                review.update(status="unknown", intended_set=(), evidence="Salt coproducts do not agree.")
+        if ordered:
+            paths = () if step.route in broken else _enol_ether._checked(step._asdict())
+            if paths and review["status"] == "reproduced":
+                condition_review = "Ketone activation then halide capture: reproduced, unranked"
+                others = tuple(dict.fromkeys((p["product"], *p["coproducts"]) for p in paths
+                                             if p["product"] != step.forward_product))
+                review.update(intended_set=(step.forward_product,*step.coproducts),
+                              coproducts=step.coproducts, alternative_sets=others,
+                              alternative_labels=("unranked",)*len(others),
+                              major_sets=(), preference="unranked", evidence=_enol_ether._WARNING)
+            else:
+                review.update(status="unknown", intended_set=(), preference="unknown",
+                              evidence="Ordered alkoxide replay did not agree with the recorded step.")
         if step.reaction in _aminouracil._METHYLATIONS:
             alternatives = _aminouracil._rivals(step.reaction, step.inputs)
             if alternatives:
@@ -126,6 +158,9 @@ def _competition(steps):
                 condition_review = "not reproduced under recorded conditions"
         choices = tuple(f"Input {number}: {note}" for number, text in enumerate(step.inputs, 1)
                         for note in _summarize(_analyze(Chem.MolFromSmiles(text))))
+        if step.route in broken:
+            review.update(status="unknown", intended_set=(), preference="unknown",
+                          evidence="Check stock portions, intermediate and atom origins.")
         records.append(dict(
             route=step.route, step=step.step, reaction=step.reaction,
             product=step.product, forward_product=step.forward_product,

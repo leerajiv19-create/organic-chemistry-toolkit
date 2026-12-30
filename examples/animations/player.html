@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mechanism library · Organic Chemistry Toolkit</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#081320;color:#f3f8ff;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1600px;margin:auto;padding:0 3vw 40px}header,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid #26374b;justify-content:space-between}
+header strong{font-size:21px}header strong:before{content:"";display:inline-block;border:3px solid #51e8c0;border-radius:50%;width:13px;height:13px;margin-right:10px;vertical-align:1px}
+small,#count,.muted,summary{color:#a5bbd1}small{display:block;font-size:13px}
+.grid{display:grid;grid-template-columns:minmax(265px,26%) minmax(0,1fr);gap:3vw;padding-top:25px}
+aside{display:flex;flex-direction:column;gap:12px;position:sticky;top:16px;height:calc(100vh - 125px)}
+button,input,select,a{font:inherit;color:inherit;border-radius:10px;background:#14273b;border:1px solid #2b425a;padding:9px 12px;min-height:43px}
+button,select,a,summary{cursor:pointer}a{text-decoration:none}button:hover,a:hover,select:hover{background:#213b50}
+input{width:100%}input::placeholder{color:#9cb4ce}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #ffbd68}
+nav{gap:5px}nav button{flex:1;padding:7px;font-size:14px}nav button[aria-pressed=true]{background:#51e8c0;color:#062021;font-weight:650}
+#lessons{overflow:auto;padding-right:6px;scrollbar-color:#32526a transparent}
+#lessons button{width:100%;display:block;text-align:left;margin-bottom:6px;padding:12px;border-color:transparent;background:transparent;font-weight:550}
+#lessons button:hover{background:#12293c}#lessons button[aria-current=true],#steps button[aria-current=true]{border-color:#399c93;background:#103435}
+#lessons small{font-weight:400;margin-bottom:3px}#meta,.active{color:#51e8c0;font-weight:600;font-size:14px;letter-spacing:.04em}
+h1{font-size:clamp(23px,2.2vw,34px);line-height:1.22;margin:6px 0 15px}
+video{display:block;width:100%;aspect-ratio:16/9;max-height:69vh;background:#091625;border:1px solid #263c54;border-radius:14px}
+.row{margin:12px 0}#path{max-width:100%;flex:1}#conditions{color:#ffbf71;white-space:pre-line}
+#steps{display:grid;gap:6px;margin:10px 0 18px}#steps button{text-align:left;display:flex;gap:14px;align-items:baseline}
+#steps span{font-variant-numeric:tabular-nums;color:#51e8c0}#steps small{margin-top:4px}
+details{border-top:1px solid #284056;padding:13px 0}#products{overflow-wrap:anywhere;color:#ffca89}
+button:disabled{opacity:.45;cursor:default}#error{color:#ffad9f}p{margin:8px 0 13px}
+@media(max-width:830px){.grid{display:flex;flex-direction:column;gap:20px;padding-top:12px}aside{position:static;height:auto;gap:7px}#lessons{max-height:155px}header{padding:12px 0;gap:3px}#lessons button{padding:7px}#path{flex-basis:100%}.row{gap:7px}button,select,a{padding:7px 9px;font-size:14px}}
+#browse{display:none}
+@media(max-width:830px){
+#browse{display:block;width:100%;text-align:left;color:#51e8c0}
+aside:not(.expanded)>:not(#browse){display:none}
+#lessons{max-height:35vh}header strong{font-size:18px}#count{font-size:13px}
+#path{flex:1;min-width:145px}#save{font-size:13px}
+}
+</style>
+<main>
+<header><strong>Mechanism library</strong><span id="count"></span></header>
+<div class="grid">
+<aside aria-label="Lesson browser">
+<button id="browse" aria-expanded="false">Browse lessons and search ↓</button>
+<nav aria-label="Course"><button aria-pressed="true">All</button><button>CHMB41</button><button>CHMB42</button></nav>
+<input id="search" type="search" placeholder="Search lessons, reagents or steps" aria-label="Search lessons">
+<select id="unit" aria-label="Chapter or lecture"></select>
+<small id="matches"></small>
+<div id="lessons"></div>
+</aside>
+<section>
+<div id="meta"></div><h1 id="title"></h1>
+<div class="row"><select id="path" aria-label="Reaction path"></select>
+<select id="speed" aria-label="Playback speed"><option>0.5×</option><option>0.75×</option><option selected>1×</option><option>1.25×</option><option>1.5×</option><option>2×</option></select>
+<a id="save" download>Save MP4</a></div>
+<video id="film" controls playsinline preload="auto" aria-label="Animated mechanism with on-screen captions"></video>
+<div id="error" role="alert"></div>
+<div class="row"><button id="prev">← Previous</button><button id="replay">Replay step</button><button id="next">Next →</button><span id="conditions"></span></div>
+<p class="muted" id="scope"></p>
+<div id="steps"></div>
+<details><summary>Lecture notes · the illustrated example may differ from an alternative path</summary><div id="notes"></div></details>
+<details id="endpoint"><summary>Selected product group · SMILES</summary><code id="products"></code></details>
+</section>
+</div>
+</main>
+<script>
+const catalog=/*CATALOG*/[];
+const $=id=>document.getElementById(id);
+const video=$("film"), groups=new Map();
+for(const entry of catalog){
+  if(!groups.has(entry.number)) groups.set(entry.number,[]);
+  groups.get(entry.number).push(entry);
+}
+const lessons=[...groups.values()].map(paths=>paths.find(p=>p.selected));
+let course="All", current, step=0;
+const unitName=e=>e.course+" · "+(e.course==="CHMB41"?"Chapter ":"Lecture ")+e.unit;
+const normalize=s=>s.normalize("NFKC").toLowerCase().replace(/[–−]/g,"-");
+const clock=t=>Math.floor(t/60)+":"+String(Math.floor(t%60)).padStart(2,"0");
+function node(tag,value,host){
+  const el=document.createElement(tag);el.textContent=value;host.append(el);return el;
+}
+function updateUnits(){
+  $("unit").replaceChildren(new Option("All chapters and lectures",""));
+  const names=new Set(lessons.filter(l=>course==="All"||l.course===course).map(unitName));
+  for(const name of names) $("unit").add(new Option(name,name));
+  list();
+}
+function list(){
+  const host=$("lessons"),query=normalize($("search").value.trim());
+  host.replaceChildren();
+  for(const l of lessons){
+    if(course!=="All"&&course!==l.course)continue;
+    if($("unit").value&&unitName(l)!==$("unit").value)continue;
+    const paths=groups.get(l.number);
+    if(query&&!paths.some(p=>normalize([p.title,p.location,p.conditions,...p.mechanisms,...p.actions,...p.products].join(" ")).includes(query)))continue;
+    const b=node("button","",host);
+    node("small",l.location+(paths.length>1?` · ${paths.length} paths`:l.arrows?"":" · Illustrated"),b);
+    b.append(l.title);b.dataset.id=l.number;b.setAttribute("aria-current",l.number===current?.number);
+    b.onclick=()=>{
+      openFilm(l);
+      if($("browse").getAttribute("aria-expanded")==="true")$("browse").click();
+    };
+  }
+  $("matches").textContent=host.childElementCount+" lessons shown";
+  if(!host.childElementCount)node("p","Try another reagent or clear the filters.",host);
+}
+function mark(){
+  const i=current.times.findLastIndex(t=>video.currentTime+.002>=t);
+  step=Math.max(i,0);
+  [...$("steps").children].forEach((b,j)=>b.setAttribute("aria-current",step===j));
+  $("prev").disabled=step===0;$("next").disabled=step===current.times.length-1;
+}
+function seek(i){
+  if(!current||i<0||i>=current.times.length)return;
+  video.currentTime=current.times[i];mark();video.play().catch(()=>{});
+}
+function openFilm(p){
+  current=p;video.pause();$("error").textContent="";
+  $("title").textContent=p.title;$("meta").textContent=p.location;
+  $("conditions").textContent=p.conditions;
+  $("path").replaceChildren();
+  for(const alt of groups.get(p.number)){
+    $("path").add(new Option(alt.branch+" · "+clock(alt.duration),alt.file,false,alt===p));
+  }
+  $("save").href=p.file;video.src=p.file;
+  video.defaultPlaybackRate=video.playbackRate=parseFloat($("speed").value);
+  $("scope").textContent=p.arrows?
+    "Gold marks the active atoms. Numbers identify atoms across steps. Motion is schematic; each step lists the electron sources and destinations.":
+    "Illustrated overview only. These snapshots show selected structures, not a balanced electron-transfer mechanism.";
+  $("steps").replaceChildren();
+  p.actions.forEach((action,i)=>{
+    const b=node("button","",$("steps"));node("span",clock(p.times[i]),b);
+    const body=node("div",action,b);if(p.guides[i])node("small",p.guides[i],body);
+    b.onclick=()=>seek(i);
+  });
+  $("notes").replaceChildren();p.notes.forEach(note=>node("p",note,$("notes")));
+  $("endpoint").hidden=!p.products.length;$("products").textContent=p.products.join(" + ");
+  for(const b of $("lessons").querySelectorAll("button"))b.setAttribute("aria-current",Number(b.dataset.id)===p.number);
+  location.hash=p.file;mark();
+}
+$("browse").onclick=()=>{
+  const expanded=$("browse").parentNode.classList.toggle("expanded");
+  $("browse").setAttribute("aria-expanded",expanded);
+  $("browse").textContent=expanded?"Close lesson browser ↑":"Browse lessons and search ↓";
+};
+function fromHash(){
+  const film=catalog.find(p=>p.file===location.hash.slice(1))||lessons[0];
+  if(current!==film)openFilm(film);
+}
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>{
+  course=b.textContent;
+  for(const item of b.parentNode.children)item.setAttribute("aria-pressed",item===b);
+  updateUnits();
+};
+$("search").oninput=list;$("unit").onchange=list;
+$("path").onchange=()=>openFilm(catalog.find(p=>p.file===$("path").value));
+$("speed").onchange=()=>video.defaultPlaybackRate=video.playbackRate=parseFloat($("speed").value);
+$("prev").onclick=()=>seek(step-1);$("next").onclick=()=>seek(step+1);$("replay").onclick=()=>seek(step);
+video.ontimeupdate=mark;
+video.onerror=()=>{ $("error").textContent="Could not play this file. Keep index.html beside its MP4 files and open it in a browser with H.264 support."; };
+window.onhashchange=fromHash;
+$("count").textContent=`${groups.size} lessons  /  ${catalog.length} videos`;
+updateUnits();fromHash();
+</script>
+</html>

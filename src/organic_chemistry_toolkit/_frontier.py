@@ -243,8 +243,18 @@ def _retained_partner(mol, partner):
 # Require two carbon neighbours: the carbonyl itself satisfies a one-carbon query.
 _ACYL_DONOR = Chem.MolFromSmarts("[#6]-[CX3;+0](=[O;D1])-!@[Cl,Br,$([OX2;+0](-[#6])-[#6])]")
 _ACYL_JOIN = Chem.MolFromSmarts("[#6]-[CX3;+0](=[O;D1])-!@[c,n,N,O,S;H0,H1;+0]")
+_SULFONYL_PAIR = (
+    Chem.MolFromSmarts("[#6]-[S;+0](=O)(=O)-!@Cl"),
+    Chem.MolFromSmarts("[#6]-[S;+0](=O)(=O)-!@[N;+0;H0,H1]"),
+)
+_BOC_PAIR = (
+    Chem.MolFromSmarts("[CH3]C([CH3])([CH3])OC(=O)-!@OC(=O)OC([CH3])([CH3])[CH3]"),
+    Chem.MolFromSmarts("[CH3]C([CH3])([CH3])OC(=O)-!@[N;+0;H0,H1]"),
+)
 _HALIDE_DONOR = Chem.MolFromSmarts("[CH2,CH3,c;+0]-!@[F,Cl,Br,I;D1]")
 _HETERO_JOIN = Chem.MolFromSmarts("[CH2,CH3,c;+0]-!@[N,O,S,n;H0,H1;+0]")
+_METAL_ARM = Chem.MolFromSmarts("[#6]-!@[Li,Mg,Zn,Sn,B]")
+_CARBON_JOIN = Chem.MolFromSmarts("[CH2,CH3,c;+0]-!@[#6]")
 
 
 def _joined_parts(mol, carbon, site):
@@ -260,16 +270,49 @@ def _joined_parts(mol, carbon, site):
     return Chem.MolToSmiles(arm), partner
 
 
-def _halide_arms(feeds):
+def _halide_arms(feeds, *, include_fluoride=True):
     for feed in feeds:
         if "." in feed or "*" in feed or not any(x in feed for x in ("Cl", "Br", "I", "F")):
             continue
         mol = Chem.MolFromSmiles(feed)
         for carbon, halogen in mol.GetSubstructMatches(_HALIDE_DONOR):
             # A primary alkyl fluoride is not an ordinary SN2 donor.
-            if mol.GetAtomWithIdx(halogen).GetAtomicNum() == 9 and not mol.GetAtomWithIdx(carbon).GetIsAromatic():
+            if mol.GetAtomWithIdx(halogen).GetAtomicNum() == 9 and (
+                    not include_fluoride or not mol.GetAtomWithIdx(carbon).GetIsAromatic()):
                 continue
             yield _joined_parts(mol, carbon, halogen)[0]
+
+
+def _metal_arms(feeds):
+    for feed in feeds:
+        if "." in feed or "*" in feed or not any(x in feed.replace("Br", "") for x in ("Li", "Mg", "Zn", "Sn", "B")):
+            continue
+        mol = Chem.MolFromSmiles(feed)
+        for carbon, metal in mol.GetSubstructMatches(_METAL_ARM):
+            yield _joined_parts(mol, carbon, metal)[0]
+
+
+def _carbon_pairs(stock, prepared):
+    # Keep the two orientations separate without building a Cartesian product.
+    for donors, partners in ((stock, prepared), (prepared, stock)):
+        metals = set(_metal_arms(partners))
+        if metals:
+            arms = set(_halide_arms(donors, include_fluoride=False))
+            if arms:
+                yield arms, metals
+
+
+def _carbon_meeting(smiles, pairs):
+    """Match both attachment points; a plausible join is only a queue hint."""
+    if not pairs or "." in smiles or "*" in smiles:
+        return False
+    mol = Chem.MolFromSmiles(smiles)
+    for carbon, site in mol.GetSubstructMatches(_CARBON_JOIN, uniquify=False):
+        arm = _joined_parts(mol, carbon, site)[0]
+        if any(arm in donors and _joined_parts(mol, site, carbon)[0] in metals
+               for donors, metals in pairs):
+            return True
+    return False
 
 
 def _halide_meeting(smiles, arms, prepared):
@@ -293,6 +336,16 @@ def _acyl_splits(smiles, pattern):
     # Either side of a diaryl ketone can be the transferred arm.
     for _, carbon, _, site in mol.GetSubstructMatches(pattern, uniquify=False):
         yield _joined_parts(mol, carbon, site)
+    # Keep the complete labelled arm, including both sulfonyl oxygens.
+    # Boc2O can transfer either half; do not merge isotope-distinct arms.
+    side = int(pattern is _ACYL_JOIN)
+    if "S" in smiles:
+        for _, sulfur, _, _, site in mol.GetSubstructMatches(_SULFONYL_PAIR[side]):
+            yield _joined_parts(mol, sulfur, site)
+    if smiles.count("O") >= (2 if side else 5):
+        sites = {(m[5], m[7]) for m in mol.GetSubstructMatches(_BOC_PAIR[side], uniquify=False)}
+        for carbon, site in sorted(sites):
+            yield _joined_parts(mol, carbon, site)
 
 
 def _acyl_meeting(smiles, arms, prepared):
@@ -372,6 +425,7 @@ def _priority_function(search, stock, incoming, *, max_steps=None, excluded=(), 
     acyl_arms = set()
     halide_arms = set()
     prepared_halides = set()
+    carbon_pairs = ()
     prepared_acyl = set()
     prepared = set()
     motifs = ()
@@ -390,6 +444,7 @@ def _priority_function(search, stock, incoming, *, max_steps=None, excluded=(), 
                 # Either side may be made first. Keep the orientations
                 # separate: two prepared partners would need an extra step.
                 prepared_halides = set(_halide_arms(prepared))
+                carbon_pairs = tuple(_carbon_pairs(stock, prepared))
                 prepared_acyl = {arm for s in prepared for arm, _ in _acyl_splits(s, _ACYL_DONOR)}
         for feed in stock:
             graph = _skeleton(feed)[0]
@@ -421,6 +476,8 @@ def _priority_function(search, stock, incoming, *, max_steps=None, excluded=(), 
         if s in incoming:
             return 1
         if allow_join and s in supported_joins and search in ("guided", "hybrid", "learned"):
+            return 0
+        if allow_acyl and _carbon_meeting(s, carbon_pairs):
             return 0
         if allow_acyl and ((prepared_halides and _halide_meeting(s, prepared_halides, stock)) or
                            (prepared_acyl and _acyl_meeting(s, prepared_acyl, stock))):

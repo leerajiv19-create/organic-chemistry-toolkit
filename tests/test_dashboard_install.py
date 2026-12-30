@@ -405,6 +405,8 @@ def test_workspace_transfer_invalidates_previous_product_and_route():
     assert not field("Export HTML").disabled
     send("CCBr", "Retrosynthesis · Add to stock")
     assert field("Export HTML").disabled
+    send("CCBr", "Retrosynthesis · Add to stock")
+    assert field("In stock · separate with ;").value.split("; ")[-2:] == ["CCBr", "CCBr"]
 
 
 def test_offline_index_examples(monkeypatch, tmp_path):

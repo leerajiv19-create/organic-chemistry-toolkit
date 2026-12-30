@@ -6,7 +6,7 @@ import pytest
 from rdkit import Chem
 
 import organic_chemistry_toolkit as kit
-from organic_chemistry_toolkit._ionic_reagent import _ionic_profile
+from organic_chemistry_toolkit._ionic_reagent import _free_anion, _ionic_profile
 from organic_chemistry_toolkit._product_review import _review
 from organic_chemistry_toolkit._reaction_audit import _ledger, _relationships, _sites
 
@@ -22,6 +22,21 @@ def test_explicit_ions_keep_identity_and_template():
     assert kit.solve_synthesis_puzzle(["CCBr", "CCOC"], ["C[O-]"])["status"] == "one match"
 
 
+@pytest.mark.parametrize("salt,profile", [
+    ("[Na+].[O-]C(C)(C)C", "NaOtBu"),
+    ("CC(C)(C)[O-].[Na+]", "NaOtBu"),
+    ("[K+].CC(C)(C)[O-]", "KOtBu"),
+])
+def test_tert_butoxide_counterion_is_not_a_smiles(salt, profile):
+    assert _free_anion(salt) == "CC(C)(C)[O-]"
+    assert _ionic_profile(salt) == profile
+    actual = kit.predict_reaction("CC(Br)CC", salt, "DMF")
+    named = kit.predict_reaction("CC(Br)CC", profile, "DMF")
+    assert actual["reagent"] == named["reagent"]
+    assert not actual["candidates"].empty
+    assert actual["candidates"].products.tolist() == named["candidates"].products.tolist()
+
+
 def test_local_sites_and_charge_isotope_ledger():
     sites = " ".join(_sites(Chem.MolFromSmiles("CC(C)(C)Br")))
     assert "tertiary crowding" in sites and "beta H" in sites
@@ -29,6 +44,64 @@ def test_local_sites_and_charge_isotope_ledger():
     assert _ledger([parse("CCBr"), parse("[OH-]")], [parse("CCO"), parse("[Br-]")]) == {}
     assert _ledger([parse("CCBr"), parse("[OH-]")], [parse("CCO")]) == {"charge": 1, "Br": -1}
     assert _ledger([parse("[2H]O")], [parse("O")]) == {"2H": -1, "H": 1}
+
+
+@pytest.mark.parametrize("salt", [
+    "[K+].[13CH3][18O-]", "[18O-][13CH3].[Na+]", "[13CH3][18O-]",
+])
+def test_tracer_uses_intact_partner_and_balances_both_paths(salt):
+    substrate = "C[C@H]([81Br])CC"
+    result = kit.predict_reaction(substrate, salt, "DMF")
+    assert result["resolved_partner"] == "[13CH3][18O-]"
+    rows = result["candidates"]
+    assert set(rows.mechanism) == {"SN2", "E2"}
+    ether, = rows.query("mechanism == 'SN2'").itertuples()
+    assert ether.products == (Chem.CanonSmiles("C[C@@H]([18O][13CH3])CC"),)
+    assert ether.changes["coproducts"] == ("[81Br-]",)
+    for row in rows.query("mechanism == 'E2'").itertuples():
+        assert row.changes["coproducts"] == ("[81Br-]", "[13CH3][18OH]")
+    for check in result["audit"]["independent"]:
+        assert check["mechanism"] == check["net_balance"] == "pass"
+    steps = kit.generate_mechanism(substrate, salt, "DMF", show=False)["steps"]
+    assert len(steps) == len(rows) and steps.verified.all()
+    assert set(steps.independent_electrons) == {"pass"}
+    assert all("[81Br-]" in s and "[13CH3]" in s and "[18O]" in s for s in steps.after)
+
+
+def test_labeled_thiolate_retains_remote_configuration_and_charge_balance():
+    result = kit.predict_reaction("CCBr", "[Na+].[34S-]C[C@H](C)CC", "DMF")
+    row, = result["candidates"].itertuples()
+    assert row.products == (Chem.CanonSmiles("CC[34S]C[C@H](C)CC"),)
+    check, = result["audit"]["independent"]
+    assert check["isotope_positions"] == check["stereo"] == check["net_balance"] == "pass"
+
+
+def test_reject_swapped_isotope_positions_despite_matching_inventory():
+    from organic_chemistry_toolkit._independent_review import _verify
+
+    result = kit.predict_reaction("CCCBr", "[K+].[13CH3]C[O-]", "DMF")
+    inputs = list(map(Chem.MolFromSmiles, ["CCCBr", result["resolved_partner"]]))
+    rows = result["candidates"]
+    for i, row in rows.iterrows():
+        if row.mechanism == "SN2":
+            rows.at[i, "products"] = ("CCCO[13CH2]C",)
+        else:
+            row.changes["coproducts"] = ("[Br-]", "C[13CH2]O")
+    checks = _verify(result, inputs)
+    assert len(checks) == 2
+    assert all(c["net_balance"] == "pass" and c["status"] == "fail" for c in checks)
+
+
+def test_tracer_abstention_and_mixture_boundaries():
+    salt = "[K+].[13CH3][O-]"
+    result = kit.predict_reaction("CCBr", salt, "water")
+    assert result["resolved_partner"] == "[13CH3][O-]" and result["candidates"].empty
+    assert any("exchange" in note for note in result["notes"])
+    with pytest.raises(ValueError, match="Partner"):
+        kit.predict_reaction("CCBr", salt, second="C[O-]")
+    for raw in ("[13CH3:1][O-]", "[Li+].[13CH3][O-]", salt + ".CO",
+                "[K+].[18OH-]", "[13CH3]C(=O)[O-]", "[13CH3][O-] solvent"):
+        assert _free_anion(raw) is None
 
 
 @pytest.mark.parametrize("reagent", ["NaOH", "NaCN", "NaOMe", "NaSH", "NaOAc", "NaSMe"])

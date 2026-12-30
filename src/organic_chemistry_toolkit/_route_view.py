@@ -7,6 +7,7 @@ from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from .mechanisms import mechanism_library
+from . import _enol_ether
 from .planning import reaction_outcomes
 
 
@@ -71,6 +72,8 @@ def _bond_changes(step):
     # The planner stores only formed/changed sites. Recover broken bonds and
     # orders from the exact forward outcome, never a connectivity-only match.
     first, *second = step["inputs"]
+    if step["reaction"] in _enol_ether._MODES and len(step["inputs"]) == 3:
+        second = second[:1]
     report = reaction_outcomes(first, step["reaction"], *second, explain=True)
     for row in report["ranked_outcomes"]:
         if step["forward_product"] not in row["products"]:
@@ -95,6 +98,12 @@ def _sources(step):
         if origin:
             kind, start, atom = origin
             source += f" ({kind} {start}, atom {atom})"
+        if step.get("portion_batches"):
+            entries = [str(trace[index][0]+1) for _, trace in step["portion_batches"] if index in trace]
+            if entries:
+                source += " · stock entry " + " / ".join(entries)
+        elif isinstance(step.get("carbon_portions"), dict):
+            source += f" · stock entry {step['carbon_portions'][index][0] + 1}"
         lines.append(f"C[{index}] ← {source}")
     return "; ".join(lines) or "Not mapped"
 
@@ -120,6 +129,12 @@ def _grignard_guide(product):
 def _guidance(reaction, product=None):
     from ._carboxylate449 import _STEPS
 
+    if reaction == _enol_ether._NAME:
+        return ("Alkoxide removes an alpha hydrogen. The enolate forms C=C while the carbonyl "
+                "oxygen bonds to the alkyl carbon and the halide leaves. Carbon attack competes.")
+    if reaction == _enol_ether._CARBON:
+        return ("Base removes an alpha hydrogen. The enolate carbon attacks the alkyl carbon "
+                "while the leaving group departs. Oxygen attack can compete.")
     if reaction in _STEPS:
         return ("Carboxylate SN2: base removes the acid proton. A carboxylate oxygen attacks "
                 "the primary alkyl carbon from the back as the carbon–halogen bond breaks "
@@ -164,6 +179,25 @@ def _details(step):
         ("Changed bonds (template edits)", _bond_changes(step)),
         ("Carbon sources (zero-based atom indices)", _sources(step)),
     ]
+    if step["reaction"] == _enol_ether._NAME:
+        fields.append(("Ether oxygen histories", "; ".join(
+            f"O[{i}] ← input 1 atom {j}" for i,j in step["ether_oxygen_origins"])))
+        if isinstance(step.get("ether_oxygen_stock"), tuple):
+            fields.append(("Original stock oxygen", "; ".join(
+                f"O[{i}] ← stock entry {slot+1} atom {j}" for i,slot,j in step["ether_oxygen_stock"])))
+    if isinstance(step.get("stock_slots"), tuple):
+        fields.append(("Input portions", ", ".join(
+            "prepared ketone" if slot is None else f"stock entry {slot+1}" for slot in step["stock_slots"])))
+    elif isinstance(step.get("input_portions"), tuple):
+        fields.append(("Input portions", ", ".join(
+            "intermediate" if slot is None else f"stock entry {slot+1}" for slot in step["input_portions"])))
+        for number, (slots, _) in enumerate(step.get("portion_batches", ())[1:], 2):
+            fields.append((f"Prepare portion {number}", ", ".join(
+                "intermediate" if i is None else f"stock entry {i+1}" for i in slots)))
+    if isinstance(step.get("mapped_edits"), dict):
+        edit = step["mapped_edits"]
+        fields.append(("Changed product atoms (zero-based)", ", ".join(map(str, edit["product_sites"]))
+                       or "No mapped heavy-atom change"))
     if step["new_cc_bonds"]:
         fields.append(("New mapped C–C bonds", ", ".join(f"{a}–{b}" for a, b in step["new_cc_bonds"])))
     if variants := step.get("target_stereoisomers"):
@@ -214,6 +248,44 @@ def _replay(step):
     unavailable = "No arrow replay matched this exact template and forward product. See the mechanism guide."
     profile = step.get("reagent_profile") or step["conditions"].split(" · ")[0]
     reaction = step["reaction"]
+    if reaction == _enol_ether._NAME or (reaction == _enol_ether._CARBON and
+            (len(step["inputs"]) == 3 or step.get("settings", {}).get("alkoxide"))):
+        import pandas as pd
+        from .electron_flow import _point
+        from ._route_playback import _playback
+
+        mode = _enol_ether._MODES[reaction]
+        if (step.get("check", "exact_match") != "exact_match"
+                or step.get("product", step["forward_product"]) != step["forward_product"]):
+            return unavailable
+        if salt := step.get("settings", {}).get("alkoxide"):
+            from .route_planner import _step
+            if (len(step["inputs"]) != 2 or step["conditions"] != reaction
+                    or set(step["settings"]) != {"alkoxide"}):
+                return unavailable
+            net = _step(step["inputs"], reaction, step["forward_product"], "Ordered capture")
+            if not net or net["check"] != "exact_match" or net["inputs"] != step["inputs"]:
+                return unavailable
+            molecules = tuple(map(Chem.MolFromSmiles, step["inputs"]))
+            step = _enol_ether._ordered(net, salt, tuple(_enol_ether._replay(*molecules, salt)))
+            if not step:
+                return unavailable
+        paths = _enol_ether._checked(step)
+        frames = [dict(path=i, step=j, mechanism=reaction, action=f["title"],
+                       mode=mode, alpha=p["alpha"], site=p["site"],
+                       mapped_before=f["before"], mapped_after=f["after"], transfers=f["arrows"],
+                       drawing_arrows=f["drawing"], electrons_per_arrow=2,
+                       arrow_guide="; ".join(f"{_point(a)} → {_point(b)}" for a,b in f["arrows"]))
+                  for i,p in enumerate(paths,1) if p["mode"]==mode and p["product"]==step["forward_product"]
+                  for j,f in enumerate(p["steps"],1)]
+        if not frames:
+            return unavailable
+        return (f"<b>Matching model: ketone activation then {mode} capture</b>"
+                "<p>The halide enters after proton transfer. Equivalent sites are separate paths.</p>"
+                "<p>Choose stage 1 and press Play transfer. Then select stage 2 and play again. "
+                "Drag the slider to compare before and after. Drawing numbers start at zero: "
+                "ketone, alkoxide salt, explicit H, then alkyl halide.</p>"
+                + _playback(pd.DataFrame(frames)))
     if reaction in {"Grignard addition", "ester Grignard acyl substitution"}:
         from ._grignard_replay import _ESTER, _intermediate
         from ._grignard_scope import _DRY
@@ -314,8 +386,15 @@ def _route_view(w, result, use_structure, *, exact_target=None, replan=None, ope
         explanation = html("")
 
         def inspect(_):
+            explanation.value = ""
             try:
-                explanation.value = wrap(_replay(chains[selector.value][pick.value]))
+                chain = chains[selector.value]
+                from ._meet import _consistent
+                if not _consistent(chain.values()):
+                    raise ValueError("Check stock portions and atom origins.")
+                if not _enol_ether._continuous(chain.values()):
+                    raise ValueError("Check the prepared ketone, stock portions and atom origins.")
+                explanation.value = wrap(_replay(chain[pick.value]))
             except (ValueError, RuntimeError) as exc:
                 explanation.value = "Replay unavailable: " + escape(str(exc))
 

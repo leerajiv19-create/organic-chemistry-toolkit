@@ -13,7 +13,7 @@ from organic_chemistry_toolkit.mechanisms import _clear_arc
 def test_playback_proton_shuttle_and_editable_export():
     flow = generate_mechanism("CC(=O)[18OH]", "EtOH, H+, heat", show=False)
     view = _player(w, flow, 1)
-    controls, nav, caption, panels, ledger = view.children
+    controls, nav, caption, panels, animation, ledger = view.children
     back, play, forward, slider = nav.children
     assert back.disabled and slider.max == 6 and "moves from atom" in ledger.value
     start = bytes(panels.children[0].value)
@@ -42,6 +42,22 @@ def test_path_switch_clears_export_and_restarts():
     path.value = 1
     assert not link.value and view.children[1].children[1].disabled
     assert flow["steps"].iloc[0].mapped_after in view.children[-1].value
+
+
+def test_exchange_replays_both_steps_and_exports_tracer():
+    flow = generate_mechanism("CCBr", "[K+].[13CH3][O-]", "methanol", show=False)
+    selected, = [r.Index + 1 for r in flow["candidates"].itertuples()
+                 if r.mechanism == "SN2" and r.changes["alcohol_exchange"]]
+    view = _player(w, flow, selected)
+    controls, nav, caption, panels, _, ledger = view.children
+    assert "Step 1 of 2" in caption.value and "13C" in ledger.value
+    nav.children[2].click()
+    assert "Step 2 of 2" in caption.value and bytes(panels.children[0].value).startswith(b"\x89PNG")
+    controls.children[1].click()
+    payload = controls.children[2].value.split("base64,")[1].split('"')[0]
+    document = ET.fromstring(b64decode(payload))
+    assert len(document.findall(".//scheme/step")) == 2
+    assert document.findall(".//n[@Isotope='13']")
 
 
 def test_misassigned_isotope_is_not_shown_as_a_proton_transfer():

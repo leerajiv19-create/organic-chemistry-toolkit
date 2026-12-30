@@ -158,7 +158,16 @@ def _playback(course, unit, pages, inputs, stats, render):
                 stats["migrations"] += 1
             if render:
                 for end, mol in enumerate((before, after)):
-                    _check_image(_arrow_panel(step, full=True, after=bool(end)), mol)
+                    animation = {}
+                    _check_image(_arrow_panel(step, full=True, after=bool(end), animation=animation), mol)
+                    assert animation["image"] and animation["single"] == (step.electrons_per_arrow == 1)
+                    assert len(animation["tracks"]) == (0 if end else len(step.transfers))
+                    for track in animation["tracks"]:
+                        assert track["start"] != track["end"]
+                        for point in ("start", "end"):
+                            x, y = track[point]
+                            assert 0 <= x <= animation["width"] and 0 <= y <= animation["height"]
+                    stats["animated arrows"] += len(animation["tracks"])
                     stats["arrow panels"] += 1
 
 

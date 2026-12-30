@@ -22,7 +22,10 @@ def _families():
             f">>[C:1](=[O:2])Br.[{free}:4]",
             "Add the acyl bromide to the free amine with a hindered tertiary "
             "base under cool, dry conditions. HBr denotes the acid equivalent "
-            "before capture. Check hydrolysis and alpha stereochemical stability.",
+            "before capture. Check hydrolysis and alpha stereochemical stability. "
+            "For haloacetyl donors check subsequent displacement and isolate the haloamide. "
+            "With aminobenzoic acids compare carboxylate acylation and cyclization; "
+            "the neutral acid assumes workup.",
             ("CC(=O)Br", amine), (amide, "Br"),
         )
 
@@ -49,6 +52,9 @@ def _families():
 def _restrictions():
     halide = "[C,S,P](=O)[F,Cl,Br,I]"
     nh = "[NH,NH2,nH]"
+    # A carbamate NH can be retained while a free amine reacts. Do not
+    # count it as a second free amine, or relax the donor-side NH screen.
+    active = "[NH,NH2,nH;!$(NC(=O)O[C;X4])]"
     common = {
         "charged partner": "[!+0]",
         "isotopic hydrogen": "[#1;!0*]",
@@ -62,9 +68,13 @@ def _restrictions():
     }
     return {name: {
         **common,
-        "additional N-H": nh + "." + nh,
+        "additional N-H": active + "." + active,
         "N-H and acyl halide": nh + "." + halide,
-        "competing hydroxyl": "[OH]",
+        "alkyl halide": "[CX4;!$([CH2]C(=O)Br)][Cl,Br,I]",
+        "multiple alkyl halides": "[CX4][Cl,Br,I].[CX4][Cl,Br,I]",
+        "competing hydroxyl": "[OH;!$(OC(=O)c1ccccc1)]",
+        "multiple hydroxyls": "[OH].[OH]",
+        "acid on acyl donor": "[OH].C(=O)Br",
         "aldehyde or ketone": "[$([CH]=O),$([#6]C(=O)[#6])]",
         "Michael acceptor": "C=CC(=O)",
     } if name in (_PRIMARY, _SECONDARY) else {

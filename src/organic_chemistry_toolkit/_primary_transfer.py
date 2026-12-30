@@ -129,7 +129,15 @@ def _restrictions(*, compare_sites=True):
     # attack. Never extend that allowance to the electrophile itself.
     for tail in ("Br", "I", "Cl"):
         for name in _RING_SITES[tail]:
+            # Mild carbonate conditions: allow a single alpha-haloketone
+            # or an azole-bound formyl group, not generic carbonyl mixtures.
+            del rules[name]["aldehyde or ketone"]
             rules[name].update({
+                "other aldehyde": "[CH;!$(C-c1[nH]aaa1);!$(C-c1a[nH]aa1)]=O",
+                "aldehyde on electrophile": f"[CH]=O.{halide}",
+                "other ketone": "[CX3;$(C(-[#6])-[#6]);!$(C-[CH2][Br,Cl,I])]=O",
+                "multiple carbonyls including aldehyde or ketone": "[CX3;H1,$(C(-[#6])-[#6])]=O.C=O",
+                "protic competitor with carbonyl": "[NH2,OH].[CX3;H1,$(C(-[#6])-[#6])]=O",
                 "other protic group": "[O,N;!H0;!$([OH]c1ccccc1);!$([NH2][c;r5])]",
                 "competing amine": "[NX3;+0;!$(NC=O);!$(NS(=O)=O);!$([NH2][c;r5])]",
                 "protic electrophile": f"[OH,NH2].{halide}",

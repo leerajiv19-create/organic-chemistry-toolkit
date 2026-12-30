@@ -201,12 +201,15 @@ def _lecture_view(w, course, topic):
 
     def display():
         from ._lecture_structures import _illustration
+        from ._step_animation import _movie, _movie_button
 
         unit, (pages, name, stages, *inputs) = entries[choose.value]
         lines = "".join(f"<li>{escape(text)}</li>" for text in stages.split("|"))
         summary = w.HTML(f"<b>{escape(name)}</b><ol>{lines}</ol>")
         lesson.children = (summary,)
         if not inputs:
+            if file := _movie(course, unit, entries[choose.value][1], 1):
+                lesson.children += (_movie_button(w, file),)
             lesson.children += (_illustration(w, course, unit, pages),)
             return
         report = current.get("report") or _flow(inputs)
@@ -262,15 +265,25 @@ def _lecture_view(w, course, topic):
                                   layout=w.Layout(max_width="100%")))
             overview.children = tuple(panels)
 
-        player = _player(w, report, selected, overview=outline, path_labels=labels)
+        row = entries[choose.value][1]
+
+        def movie(rows):
+            from ._lecture_arrows import _conditions, _shown_products
+            number = rows[0].path
+            active = branches.get(number, inputs)
+            products = _shown_products(active, report, number)
+            if file := _movie(course, unit, row, number, rows, _conditions(active), products):
+                yield _movie_button(w, file)
+
         notes = "".join(f"<li>{escape(str(n))}</li>" for n in report["notes"])
         intro = ("Choose a separate worked example under Replay path. Check its starting structure "
                  "and conditions before comparing products." if branches else
                  f"Practice model · initial path {selected} illustrates the lesson. "
                  "Other paths are alternatives, not later steps.")
-        lesson.children += (w.HTML(intro +
-                                   f"<details><summary>Model assumptions</summary><ul>{notes}</ul></details>"),
-                            player, overview)
+        assumptions = w.HTML(intro + f"<details><summary>Model assumptions</summary><ul>{notes}</ul></details>")
+        player = _player(w, report, selected, overview=outline, path_labels=labels,
+                         spoilers=(summary, assumptions, overview), movie=movie)
+        lesson.children += (assumptions, player, overview)
 
     topic.observe(select_topic, names="value")
     choose.observe(reset, names="value")

@@ -19,6 +19,7 @@ from .prediction import _aqueous_ring_capture, _normalize, predict_reaction
 _carbonyl_keys = {"Grignard", "ethylene glycol/H+", "TsOH (cat)", "secondary amine/H+"}
 _surface_keys = ("H2/Pd-C", "H2/Pt-C")
 _ACYL_REDUCTIONS = {"LiAlH4 ester reduction", "LiAlH4 lactone reduction", "LiAlH4 acid chloride reduction"}
+_exchange_donors = {"NaI": "[I-]", "KI": "[I-]", "NaBr": "[Br-]"}
 _donors = {
     "tetrahydridoaluminate": None, "ethynyl anion": None,
     "LiAlH4 (first addition)": None,
@@ -41,6 +42,7 @@ _donors = {
     "aluminate collapse": None,
     "aqueous HCl, heat (amide)": None,
     "LDA (1 equiv)": None,
+    "LDA then alkyl halide then water then NaBH4": None,
     "Excess H2O, catalytic H+": None,
     "H3O+ (first protonation)": None,
     "enol protonation (first step)": None,
@@ -97,6 +99,7 @@ _donors = {
     "alkoxide/OTs": None,  # the incoming oxygen belongs to the supplied partner
     "NaBH4": "[B-]([H])([H])([H])[H].O",
     "NaBH4 (excess)": None,
+    "NaBH4/CeCl3": None,
     "LiAlH4": "[Al-]([H])([H])([H])[H].O",
     "NaOH": "[OH-]",
     "NaOH/H2O (excess)": None,
@@ -129,6 +132,7 @@ _donors = {
     "dimethylamine": "N(C)C",
     "NaSH": "[SH-]",
     "NaSMe": "[S-]C",
+    "NaCCH": "[C-]#C",
     "NaSPh": "[S-]c1ccccc1",
     "NaOAc": "[O-]C(=O)C",
     "acyl chloride + nucleophile": None,
@@ -235,6 +239,9 @@ def _propagate(m, moves):
 
 
 def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
+    from . import _alkylate_reduce
+    if key == _alkylate_reduce._KEY:
+        return _alkylate_reduce._path(m, partner, row)
     if "terminal_opening" in row.changes:
         from ._acid_epoxide import _terminal_path
         return _terminal_path(m, key, row)
@@ -326,7 +333,7 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if "alcohol_shift" in row.changes:
         from ._alcohol_shift import _path as alcohol_shift
         return alcohol_shift(m, key, row)
-    if row.changes.get("fused_epoxide"):
+    if row.changes.get("opening_replay"):
         from ._acid_epoxide import _path as alcoholysis
         return alcoholysis(m, key, row)
     if "ether_capture" in row.changes:
@@ -443,6 +450,9 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     if key == "LiAlH4" and row.template in _ACYL_REDUCTIONS:
         from ._carbonyl_flow import _acyl_reduction
         return _acyl_reduction(m, row)
+    if key == "NaBH4/CeCl3":
+        from ._carbonyl_flow import _luche_path
+        return _luche_path(m, row)
     if key == "NaBH4 (excess)":
         if row.template == "polycarbonyl reduction":
             from ._carbonyl_flow import _polycarbonyl_path
@@ -484,7 +494,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     d = m.GetNumAtoms()
     params = Chem.SmilesParserParams()
     params.removeHs = False
-    donor = partner if _donors[key] is None else Chem.MolFromSmiles(_donors[key], params)
+    donor_text = _exchange_donors[key] if key in _exchange_donors else _donors[key]
+    donor = partner if donor_text is None else Chem.MolFromSmiles(donor_text, params)
     if key == "NaCl" and kind in {"SN1", "E1"}:
         donor = Chem.MolFromSmiles("OC.OC.[Cl-]")
     if aqueous_hx:
@@ -500,10 +511,17 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         water = d + donor.GetNumAtoms()
         donor = Chem.CombineMols(donor, Chem.MolFromSmiles("[OH3+]" if key == "Me2Cu(CN)Li2" else "O"))
     state = Chem.Mol(m) if key == "Curtius" else Chem.CombineMols(m, donor)
+    swap = row.changes.get("alcohol_exchange")
     if key == "alkoxide or thiolate":
         d += next(atom.GetIdx() for atom in donor.GetAtoms() if atom.GetFormalCharge() == -1)
+        if swap is not None:
+            alcohol = Chem.MolFromSmiles(row.changes["net_inputs"])
+            solvent_o = state.GetNumAtoms() + next(a.GetIdx() for a in alcohol.GetAtoms() if a.GetAtomicNum() == 8)
+            state = Chem.CombineMols(state, alcohol)
     # Freeze implicit hydrogens, exposing only transferred ones in drawings.
     expose = []
+    if swap:
+        expose.append(solvent_o)
     if key == "Beckmann":
         expose.extend([d, d + 1])
     elif key == "Baeyer-Villiger":
@@ -561,6 +579,12 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
         steps.append((title, state, moves, result))
         state = result
         return state
+
+    if swap:
+        h = hydrogen(solvent_o)
+        step("Solvent transfers a proton to the supplied alkoxide",
+             (d, (d, h), .35), ((solvent_o, h), solvent_o, -.35))
+        d = solvent_o
 
     def backside(carbon, leaving, title, donor_atom=d, source_bond=None):
         neighbors = [n.GetIdx() for n in state.GetAtomWithIdx(carbon).GetNeighbors()]
@@ -985,11 +1009,22 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     elif kind in {"SN2", "SN1", "E1", "E2"}:
         a = sites[2] if kind in ("E1", "E2") else sites[1]
         neighbors = [n.GetIdx() for n in m.GetAtomWithIdx(a).GetNeighbors()]
-        elements = (8,) if row.template.startswith("sulfonate") else (9, 17, 35, 53)
-        x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in elements)
+        if row.template.startswith(("sulfonate", "alkyl sulfonate")):
+            leaving = [o for c, o, *_ in m.GetSubstructMatches(Chem.MolFromSmarts("[CX4]OS(=O)(=O)[#6]"))
+                       if c == a]
+            if len(leaving) != 1:
+                raise ValueError("Expected one sulfonate oxygen at the reacting carbon.")
+            x = leaving[0]
+        else:
+            x = next(i for i in neighbors if m.GetAtomWithIdx(i).GetAtomicNum() in (9, 17, 35, 53))
         departure = ((a, x), x, -0.45)
         if kind == "SN2":
-            backside(a, x, "Backside attack and simultaneous departure")
+            title = "Backside attack and simultaneous departure"
+            if key in _exchange_donors:
+                title = ("Iodide" if key != "NaBr" else "Bromide") + " attacks as the " + (
+                    "C–O bond breaks to release sulfonate" if m.GetAtomWithIdx(x).GetAtomicNum() == 8
+                    else "original halide leaves")
+            backside(a, x, title)
         else:
             if kind in ("SN1", "E1"):
                 step("Ionization to a planar carbocation", departure)
@@ -1037,6 +1072,8 @@ def _path(m, key, row, face=0, partner=None, aqueous_hx=False):
     else:
         raise ValueError("No verified arrow sequence for this transformation.")
     products = _fragments(state)
+    if swap is not None and Counter(products) != _required(row.products + row.changes["coproducts"]):
+        raise ValueError("Alcohol exchange replay disagrees with the complete product mixture.")
     if key in {"Furan [4+2]", "Diels-Alder"}:
         if Counter(map(Chem.CanonSmiles, products)) != Counter(map(Chem.CanonSmiles, row.products)):
             raise ValueError("Cycloaddition products differ from the predicted stereoisomer.")
@@ -1110,6 +1147,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     Recognized prediction-only reagents retain candidates with status "no mechanism".
     NaCN, NaN3 and Me2Cu(CN)Li2 open selected epoxides. NaBH4 and LiAlH4 cover aldehydes and ketones.
     NaBH4 (excess) illustrates one order of transfers followed by protonation at workup.
+    Luche illustrates formal 1,2 hydride transfer and workup without cerium speciation.
+    For LDA then alkyl halide then water then NaBH4, supply the halide as
+    second and leave new faces unresolved to replay both operations.
     RLi adds to simple carbonyls or opens a terminal epoxide before internal displacement of chloride.
     LiAlH4 ester, lactone and acid chloride replay includes two hydride transfers before workup.
     Simple N–H carboxamides have a formal amidate and imine pathway.
@@ -1173,7 +1213,9 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                 or not 1 <= path_number <= len(candidates)):
             raise ValueError("Choose a one-based path number from the candidate list.")
         notes.append(f"Only path {path_number} was requested. This selection does not change the ranking.")
-    if key not in _donors and key not in _surface_keys and not _available(report):
+    exchange = key in _exchange_donors and not candidates.empty and candidates.template.isin(
+        {f"alkyl sulfonate SN2 ({key})", "halide to bromide" if key == "NaBr" else "halide to iodide"}).all()
+    if key not in _donors and key not in _surface_keys and not exchange and not _available(report):
         notes.append(f"{key} is recognized for prediction, but arrow replay is not supported.")
         if show:
             print(notes[-1])
@@ -1259,6 +1301,12 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
     if key == "D2O":
         notes.append("Net transfer from D2O to a preformed Grignard. MgX+ and OD− represent the salt "
                      "for atom and charge balance; coordination and aggregation are not modeled.")
+    if exchange:
+        notes.append("The incoming halide and the departing anion are explicit. The alkali cation is "
+                     "a spectator. The arrows show one displacement, not the position of equilibrium.")
+    if key == "NaCCH":
+        notes.append("Acetylide can attack carbon or remove a beta hydrogen. Use a dry medium. "
+                     "Elimination gives acetylene; the sodium counterion is omitted.")
     if key == "NaNH2":
         notes.append("The replay assumes one equivalent of sodium amide in liquid ammonia; Na+ is omitted.")
     if key in _CYCLIC_HCL:
@@ -1292,12 +1340,21 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
         notes.append("Acyl reduction takes two hydride transfers. Separate AlH4− donors are bookkeeping, not "
                      "required equivalents. Water represents later workup; coordination and subsequent "
                      "inorganic reactions are omitted.")
+    elif key == "NaBH4/CeCl3":
+        notes.append("Formal Luche 1,2 transfer. BH4− represents a hydride donor and water represents later "
+                     "workup. Cerium coordination, actual boron species and competing 1,4 pathways are omitted. "
+                     "The arrows do not select a face.")
     elif key in {"NaBH4", "LiAlH4"}:
         notes.append("Formal single hydride transfer. Water represents later workup only; metal coordination and subsequent inorganic reactions omitted.")
     if key == "NaBH4 (excess)":
         notes.append("One illustrative order, not a rate prediction. A separate BH4− represents each "
                      "hydride transfer for bookkeeping, not required equivalents. Water represents "
                      "later workup; boron coordination and actual borate species are omitted.")
+    if key == "LDA then alkyl halide then water then NaBH4":
+        notes.append("Ledger inventory only: the halide enters after enolization. Isolate the neutral "
+                     "ketone after aqueous workup before adding borohydride. Water drawn in the ledger "
+                     "supplies the final proton. Separated salts are retained for atom accounting. "
+                     "No C/O or facial preference or boron speciation is inferred.")
     if not radical and key not in {"D2O", "KH", "NaH", "RLi", "KF"}:
         notes.append(
             "Schematic 2D arrows; explicit transferring H is representative. Some counterions may be omitted. Only selected shifts are modeled. Paths are formal possibilities, not evidence that unstable cations form."
@@ -1316,7 +1373,7 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
                 "", "nh3", "nh3(l)", "ammonia", "liquidammonia", "liquidnh3"}:
             notes.append(f"Path {path} withheld: only liquid ammonia is supported for this replay.")
             continue
-        if "acid_epoxide" in r.changes and not r.changes.get("fused_epoxide"):
+        if "acid_epoxide" in r.changes and not r.changes.get("opening_replay"):
             notes.append(f"Path {path} withheld: acidic epoxide opening is prediction only.")
             continue
         if r.mechanism == "bridged elimination":
@@ -1327,6 +1384,12 @@ def generate_mechanism(substrate, reagent, solvent="", temperature=None, *, show
             notes.append(f"Path {path} withheld: a direct E2 sketch would skip alcohol deprotonation and workup.")
             continue
         try:
+            if r.mechanism == "E2":
+                from ._independent_review import _fixed_anti_endpoint
+                anti = _fixed_anti_endpoint(m, r)
+                if anti is not None and not Chem.MolFromSmiles(r.products[0]).HasSubstructMatch(
+                        anti, useChirality=True):
+                    raise ValueError("Product contradicts fixed anti geometry or retained configuration.")
             if key == "NaNH2" and "conjugated_enone" in r.changes:
                 from ._base_paths import _halo_ketone
                 if not any(t["sites"] == r.sites and t["products"] == r.products

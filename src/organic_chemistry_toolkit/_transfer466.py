@@ -9,7 +9,8 @@ _BOC = "aromatic amine protection with explicit Boc2O"
 _AZINES = ("fluoroazine substitution with a free amine",
            "bromoazine substitution with a free amine",
            "methylsulfonyl azine substitution with a free amine",
-           "chloroazine substitution with an aromatic amine")
+           "chloroazine substitution with an aromatic amine",
+           "iodoazine substitution with a free amine")
 _STEPS = (_CYANO, _NITRILE, *_AZINES, _PHOSGENE, _UREA, _CARBAMATE, _BOC)
 
 
@@ -48,6 +49,7 @@ def _families():
         (_AZINES[2], "[S;D4;+0:2](=[O:4])(=[O:5])-[CH3:6]", "S(=O)(=O)C",
          "[S:2](=[O:4])(-[OH:5])-[C:6]", "CS(=O)(=O)c1ccncc1", "CS(=O)O"),
         (_AZINES[3], "[Cl:2]", "Cl", "[ClH:2]", "Clc1ccncc1", "Cl"),
+        (_AZINES[4], "[I:2]", "I", "[IH:2]", "Ic1cnccn1", "I"),
     ):
         aromatic = name == _AZINES[3]
         nucleophile = "[NH2;D1;+0;$(N-c):3]" if aromatic else free
@@ -57,9 +59,12 @@ def _families():
             site + "-!@" + adduct + ">>[c:1]" + restore + ".[N:3]",
             "Net SNAr ortho or para to azine nitrogen. Free primary or secondary amine, "
             "base, polar medium. Formal acid before neutralization. Check other activated "
-            "sites, repeat substitution and ester aminolysis. No site preference assigned.",
+            "sites, repeat substitution and ester aminolysis. No site preference assigned." +
+            (" Check sufficient ring activation; iodide alone does not ensure displacement."
+             if name == _AZINES[4] else ""),
             (example, "Nc1ccccc1" if aromatic else "CNC"),
-            ("c1ccc(Nc2ccncc2)cc1" if aromatic else "CN(C)c1ccncc1", other),
+            ("c1ccc(Nc2ccncc2)cc1" if aromatic else
+             "CN(C)c1cnccn1" if name == _AZINES[4] else "CN(C)c1ccncc1", other),
         )
     nco = "[NH0;X2;+0;$(N-[CX4,c]):1]=[C;D2;+0:2]=[O;D1;+0:3]"
     yield (

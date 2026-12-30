@@ -50,10 +50,10 @@ def _families():
     # Ring closure replaces X by the tethered oxygen. Keep atom order
     # at the adjacent carbon and invert only at the attacked alpha carbon.
     for name, x in zip(_MORPHOLINONES, ("Cl", "Br", "I")):
-        chain = ("[OH;D1;+0:1]-[CH2;R0:2]-[CX4;H1,H2;R0:3]-[NX3;+0;H0;R0;$(N([CX4])[CX4]):4]"
+        chain = ("[OH;D1;+0:1]-[CX4;H1,H2;R0;!$(C(-O)(-[!#6])):2]-[CX4;H1,H2;R0:3]-[NX3;+0;H0;R0;$(N([CX4])[CX4]):4]"
                  "-[C;R0:5](=[O:6])-[C@;X4;R0;H1,H2;!$(C-[CX4;H0]);!$(C-[O,N,S,F]):7]")
         ring = "[OH0:1]1-[C:2]-[C:3]-[N:4]-[C:5](=[O:6])-[C@@:7]-1"
-        cut = ("[O;R1:1]1-[CH2;R1:2]-[CX4;H1,H2;R1:3]-[N;H0;R1:4]-"
+        cut = ("[O;R1:1]1-[CX4;H1,H2;R1:2]-[CX4;H1,H2;R1:3]-[N;H0;R1:4]-"
                "[C;R1:5](=[O:6])-[C@@;X4;H1,H2;R1:7]-1")
         yield (
             name, chain + f"-[{x}:8]>>" + ring + ".[*H:8]",

@@ -10,6 +10,7 @@ from rdkit.Chem.rdMolDescriptors import CalcMolFormula
 
 from .puzzles import _operation, _predict, _structure, _profiles, _partners, coupling_library, _is_profile
 from ._route_reagents import _resolve_geometry
+from . import _enol_ether
 
 
 def _example():
@@ -26,6 +27,11 @@ def _linear_example():
 
 
 def _conditions(edge):
+    if edge[3].partition(" | ")[0] in _enol_ether._MODES and " | " in edge[3]:
+        salt = edge[3].split(" | ", 1)[1]
+        if len(edge) != 4 or not _enol_ether._salt(salt):
+            raise ValueError("Supply one primary Na/K alkoxide salt after |. Dry THF is fixed.")
+        return dict(alkoxide=salt)
     if len(edge) == 4:
         return {}
     solvent, temperature = edge[4:]
@@ -136,8 +142,36 @@ def _splice(board, index, insert):
     return new
 
 
+def _portion_steps(steps):
+    """Give every consumed batch its own editable preparation and node."""
+    from collections import defaultdict, deque
+
+    prepared = defaultdict(deque)
+    number = 0
+    for step in sorted(steps, key=lambda s: s["step"]):
+        if "portion_batches" not in step:
+            yield step
+            continue
+        for slots, _ in step["portion_batches"]:
+            number += 1
+            parents = []
+            for text, slot in zip(step["inputs"],slots,strict=True):
+                if slot is None:
+                    if not prepared[text]:
+                        raise ValueError("Missing prepared portion.")
+                    parents.append(prepared[text].popleft())
+            prepared[step["product"]].append(number)
+            yield dict(step,step=number,depends_on=tuple(parents),input_portions=slots)
+
+
 def _from_route(steps):
     """Use explicit dependencies, not a guessed left-to-right order."""
+    steps = tuple(steps)
+    from ._meet import _consistent
+    if not _consistent(steps):
+        raise ValueError("Inconsistent stock portions or atom origins.")
+    if not _enol_ether._continuous(steps):
+        raise ValueError("Inconsistent ordered capture: check intermediate, portions and atom origins.")
     nodes, edges, products, stock, heights = [], [], {}, {}, {}
 
     def add(text, level):
@@ -145,22 +179,33 @@ def _from_route(steps):
         nodes.append([text, min(level*290+15, 4000), heights[level]*180+20])
         return len(nodes)-1
 
-    for step in sorted(steps, key=lambda s: s["step"]):
-        if step["check"] != "exact_match" or len(step["inputs"]) not in (1, 2):
+    for step in _portion_steps(steps):
+        structures = step["inputs"]
+        operation = step.get("reagent_profile") or step["reaction"]
+        if operation == _enol_ether._NAME or (operation == _enol_ether._CARBON and len(structures) == 3):
+            if not _enol_ether._checked(step):
+                raise ValueError("Transfer requires a verified ketone activation and halide capture.")
+            # Keep both coupling nodes editable. Preserve the exact salt on
+            # the arrow so saving and reopening cannot silently replace it.
+            operation += " | " + structures[2]
+            structures = structures[:2]
+        if step["check"] != "exact_match" or len(structures) not in (1, 2):
             raise ValueError("Transfer requires exact stereo and one or two inputs at every step.")
         inputs = []
-        for s in step["inputs"]:
-            j = next((products[d] for d in step["depends_on"] if nodes[products[d]][0] == s), None)
+        for slot, s in enumerate(structures):
+            j = next((products[d] for d in step["depends_on"] if nodes[products[d]][0] == s
+                      and ("input_portions" not in step or products[d] not in inputs)), None)
             if j is None:
-                if s not in stock:
-                    stock[s] = add(s, 0)
-                j = stock[s]
+                key = (s, step["input_portions"][slot]) if "input_portions" in step else s
+                if key not in stock:
+                    stock[key] = add(s, 0)
+                j = stock[key]
             inputs.append(j)
         if not all(products[d] in inputs for d in step["depends_on"]):
             raise ValueError("A route dependency cannot be mapped to an exact input.")
         out = products[step["step"]] = add(step["forward_product"], step["stage"])
         profile = step.get("reagent_profile")
-        edge = [inputs[0], inputs[1] if len(inputs) == 2 else None, out, profile or step["reaction"]]
+        edge = [inputs[0], inputs[1] if len(inputs) == 2 else None, out, operation]
         if profile:
             from ._route_reagents import _inputs
 
@@ -203,7 +248,8 @@ def _solve(board, *, budget=500, top=10):
     options = {}
     for i, edge in enumerate(edges):
         partner, op = edge[1], edge[3]
-        _conditions(edge)
+        if "alkoxide" in _conditions(edge):
+            op = op.split(" | ", 1)[0]
         names = [_operation(op.strip())] if op.strip() not in ("", "?") else pool or _profiles
         options[i] = [key for key in names if (partner is not None) ==
                       (key in (_partners if key in _profiles else coupling_library))]

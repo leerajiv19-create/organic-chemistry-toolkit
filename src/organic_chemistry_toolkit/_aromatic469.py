@@ -42,6 +42,13 @@ def _families():
                 scope = "$(n1:n:a:a:a:1),$(n1:a:n:a:a:1)"
                 if names == _SULFONYL:
                     scope += ",$(n1ccc2ccccc12)"
+                    # One or two pyridine-like nitrogens on the fused
+                    # six-membered ring do not provide a second N-H.
+                    from itertools import combinations
+                    for count in (1, 2):
+                        for sites in combinations(range(4), count):
+                            edge = "".join("[nH0;D2]" if i in sites else "c" for i in range(4))
+                            scope += f",$(n1ccc2{edge}c12)"
                     donor, residue = "c1ccc2[nH]ccc2c1", "n1ccc2ccccc12"
                 nh = nh.replace(":3]", f";{scope}:3]")
                 linked = linked.replace(":3]", f";{scope}:3]")
@@ -64,8 +71,10 @@ def _families():
             name,
             aryl + f"-[Br;D1;+0:2].[NH;D2;+0;{site}:3]>>[c:1]-[NH0:3].[BrH:2]",
             aryl + f"-!@[NH0;D3;+0;{site}:3]>>[c:1]Br.[NH:3]",
-            _COUPLING + "Compare O coupling, ring opening and epimerization at "
-            "enolizable sites. No selectivity assigned.",
+            _COUPLING + ("Use limiting lactam for mono-coupling. Check further "
+                         "arylation and tertiary alcohol compatibility. " if name == _LACTAM else "")
+            + "Compare O coupling, ring opening and epimerization at enolizable sites. "
+            "No selectivity assigned.",
             ("Brc1ccccc1", ring), ("c1ccccc1" + ring, "Br"),
         )
 
@@ -92,6 +101,13 @@ def _restrictions():
     for name in (_OXAZOLIDINONE, _LACTAM):
         rules[name] = {**coupling, "other protic group": "[OH,SH,nH,NH2]",
                        "multiple NH": "[NH].[NH]"}
+    # Compare both bromides in a dibromide; still reject a bromide on
+    # the lactam itself. Allow only hindered tertiary alcohol spectators.
+    del rules[_LACTAM]["multiple aryl bromides"]
+    rules[_LACTAM].update({
+        "additional bromides": "cBr.cBr.cBr",
+        "other protic group": "[SH,nH,NH2,$([OH;!$(O-[CX4;H0]([#6])([#6])[#6])])]",
+    })
     for name in _SULFONYL:
         rules[name] = {**common, "multiple sulfonyl halides": "S(=O)(=O)Cl.S(=O)(=O)[F,Cl,Br,I]",
                        "tethered chloride": "[nH].S(=O)(=O)Cl"}

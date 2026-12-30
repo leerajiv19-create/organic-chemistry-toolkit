@@ -33,7 +33,8 @@ def _families():
         carbonate + im.format(5) + ">>[C:1]-[OH:2].[C:3](=[O:4])(-[n:5])-n1ccnc1",
         "Activate a primary or secondary alcohol with carbonyldiimidazole "
         "(CDI) under dry conditions. Form the imidazolyl carbonate before "
-        "adding amine. Check competing carbonate formation and residual CDI.",
+        "adding amine. Check competing carbonate formation and residual CDI. "
+        "With a remote Boc-protected amine, avoid strong base and check for N-acylation.",
         ("CCO", "O=C(n1ccnc1)n1ccnc1"), ("CCOC(=O)n1ccnc1", "c1cnc[nH]1"),
     )
     yield (
@@ -44,7 +45,8 @@ def _families():
         ">>[C:1]-[O:2]-[C:3](=[O:4])n1ccnc1.[NH2:6]-[*:7]",
         "Add the free primary amine to preformed imidazolyl carbonate. "
         "Nucleophilic acyl substitution releases imidazole. Check hydrolysis "
-        "and competing acylation; no substitution at the alcohol carbon.",
+        "and competing acylation; no substitution at the alcohol carbon. "
+        "If a remote Boc group is present, verify that it remains intact.",
         ("CCOC(=O)n1ccnc1", "CN"), ("CCOC(=O)NC", "c1cnc[nH]1"),
     )
 
@@ -60,14 +62,22 @@ def _restrictions():
         "anhydride": "C(=O)OC(=O)",
         "isocyanate or isothiocyanate": "N=C=[O,S]",
     }
+    boc = "[NH;D2]([CX4])C(=O)OC([CH3])([CH3])[CH3]"
+    other = "[C;!$(C(=O)([NH][CX4])OC([CH3])([CH3])[CH3])]=O"
     cdi = {**common, "charged partner": "[!+0]", "acyl halide": "C(=O)[F,Cl,Br,I]",
-           "multiple carbonyls": "C=O.C=O", "aromatic NH": "[nH]"}
+           "aromatic NH": "[nH]"}
     return {
         _NCS: {**common, "competing nucleophile": "[NH,NH2,nH,OH]",
                "multiple acyl halides": "C(=O)[F,Cl,Br,I].C(=O)[F,Cl,Br,I]",
                "other charge": "[!+0;!$([S-]C#N)]"},
-        _ACTIVATE: {**cdi, "protic nitrogen": "[NH,NH2]", "multiple hydroxyls": "[OH].[OH]"},
-        _CAPTURE: {**cdi, "competing hydroxyl": "[OH]", "multiple NH sites": "[NH,NH2].[NH,NH2]",
+        _ACTIVATE: {**cdi, "multiple carbonyls": "C=O.C=O",
+                    "protic nitrogen": f"[NH,NH2;!$({boc})]", "multiple hydroxyls": "[OH].[OH]",
+                    "nearby carbamate NH": "[NH]~*~*~[OH]", "six-membered closure": "[NH]~*~*~*~[OH]"},
+        _CAPTURE: {**cdi, "multiple carbonyls": f"{other}.{other}",
+                   "multiple carbamates": "C=O.C=O.C=O",
+                   "nearby carbamate NH": "[NH]~*~*~OC(=O)n",
+                   "six-membered closure": "[NH]~*~*~*~OC(=O)n",
+                   "competing hydroxyl": "[OH]", "multiple NH sites": "[NH,NH2].[NH,NH2]",
                    "amine on activated carbonate": "[NH2].OC(=O)n",
                    "aldehyde or ketone": "[$([CH]=O),$(C(=O)([#6])[#6])]"},
     }

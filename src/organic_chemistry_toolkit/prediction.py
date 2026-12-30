@@ -15,13 +15,13 @@ from ._advanced_families import _S_OXYGENS, _SULFOXIDE
 from .chmc42 import _ring_face, trans_diaxial
 from .planning import _alkene_substitution_score, _bond_geometries, _stereospecific_alkene_addition, reaction_outcomes
 from .planning import _reaction_outcomes
-from .templates import reaction_conditions
+from .templates import _PRIMARY_AMINE_SITE, reaction_conditions
 from .composition import verify_smiles
 from . import _exam_transformations as _exam_rx
 from ._bromoether_stereo import _variants as _bromoether_variants
 from ._product_review import _formula, _review
 from ._path_assessment import _DIRECT, _DIRECT_HX, _assess, _minor_groups
-from ._exam_stereo import _exam_variants
+from ._exam_stereo import _exam_variants, _methylene_variants
 from ._reaction_audit import _audited
 from ._alkene_workups import _aryl_alkene, _aryl_hydration, _cleave_all, _deuterate, _hydrocarbon, _permanganate
 from ._base_paths import _displace, _halo_ketone, _haloalcohol, _hot_deoxygenation, _hydroxide, _ring_capture, _vinyl_halide
@@ -52,6 +52,7 @@ from . import _allylic_competition as _competition
 from ._borohydride import _carbonyl_plan
 from ._acid_epoxide import _predict as _acid_epoxide, _terminal as _terminal_opening
 from ._reagent_interpreter import _LDA
+from . import _alkylate_reduce, _mixed_prediction
 from . import _pair_paths
 from . import _polar_prediction
 from . import _reagent466
@@ -726,6 +727,12 @@ _add(_LDA, "enolate C-alkylation",
      "Compare possible alpha sites. No prediction of C/O ratio or repeated alkylation.",
      "O=C1CCCCC1", "enolate alkylation")
 _partners[_LDA] = "CCBr"
+_add(_alkylate_reduce._KEY, _alkylate_reduce._NAME,
+     "Alkylate the planar enolate before reducing the isolated ketone.",
+     "One saturated ketone, methyl or primary bromide/iodide. Solvent and temperature refer "
+     "to enolization only. Neutral isolation; no site or face ranking.",
+     "CCC(C)=O", "enolate alkylation", "NaBH4 ketone reduction")
+_partners[_alkylate_reduce._KEY] = "CCBr"
 _add(_williamson._KEY, "ether formation", "Hydride deprotonates oxygen before SN2 alkylation.",
      "One alcohol or phenol in dry ether or THF, then methyl or primary alkyl bromide or iodide.",
      "CC(C)O", _williamson._NAME)
@@ -1437,9 +1444,11 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     medium = _normalize(context.solvent)
     features = [_features(m)] + ([_features(partner)] if partner is not None else [])
     carbonyl_plan = _carbonyl_plan(m, features[0], key, medium, temperature)
+    _mixed_prediction._mild_plan(m, features[0], carbonyl_plan, medium, temperature)
     medium_blocks = context.exclusions(key, _organometals)
     blocks, cautions = _compatibility(key, medium, features)
     blocks.extend(medium_blocks)
+    blocks.extend(_mixed_prediction._conflicts(m, key, features[0], medium))
     water = medium in {"water", "h2o", "aqueous"}
     if key == "KMnO4/heat" and temperature is not None and temperature <= 25:
         blocks.append("A cold or room-temperature entry conflicts with the hot oxidation profile.")
@@ -1484,6 +1493,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         special = _grignard_scope._predict(m, partner, scope, notes)
     elif blocks:
         special = []
+    elif key == _alkylate_reduce._KEY:
+        special = _alkylate_reduce._predict(m, partner, medium, temperature, notes, enumerate_faces)
     elif key in {"NaOEt", "HCl", "HBr", "H2O/H+"} and (
             opening := _terminal_opening(m, key, medium, notes)) is not None:
         special = opening
@@ -1786,7 +1797,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 notes.append(stop)
             else:
                 branches = [(profile.templates[-1], profile.family, 0)]
-    elif key in {"primary amine/H+", "secondary amine/H+"} and partner.HasSubstructMatch(
+    elif key == "primary amine/H+" and not partner.HasSubstructMatch(Chem.MolFromSmarts(_PRIMARY_AMINE_SITE)):
+        notes.append("Requires a free primary alkylamine or arylamine. An amide or urea nitrogen cannot serve as that site.")
+        branches = []
+    elif key == "secondary amine/H+" and partner.HasSubstructMatch(
             Chem.MolFromSmarts("[N]-[C,S,P](=[O,S,N])")):
         notes.append("Acylated or related deactivated nitrogen partners are outside the amine model.")
         branches = []
@@ -1968,6 +1982,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
             mechanism = "alcohol substitution"
         elif rx.endswith("alkyne hydrobromination"):
             mechanism = "alkyne addition"
+        if rx == "aromatic bromination" and key == "Br2/FeBr3" and m.HasSubstructMatch(
+                Chem.MolFromSmarts("o1cccc1")):
+            notes.append("The furan ring is Lewis acid sensitive. Do not assume FeBr3 compatibility.")
+            continue
         # E1 reuses the connectivity rule but cannot inherit an E2 constraint.
         # For E2 the profile checks chairs and mapped anti geometry below.
         report = sequence or _reaction_outcomes(
@@ -1979,6 +1997,10 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                       or (rx == "Grignard nitrile addition" and "nitrile" not in features[0]))
         if report["blocked"] and not irrelevant:
             notes.extend(report["blocked_reasons"])
+        if report.get("conditional_site"):
+            notes.append("The competing primary alcohol can also oxidize. Each product assumes only "
+                         "one site reacts; selective isolation is not established. Protect the other "
+                         "alcohol for a selective route or consider further oxidation.")
         ranked_rows = (
             _second_addition(report, partner) if rx in _ACYL_STEPS else report["ranked_outcomes"]
         )
@@ -2208,6 +2230,9 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 isotope = oxygens[0].GetIsotope()
                 hydroxyl = f"[{isotope}OH]" if isotope else "O"
                 changes.update(net_inputs="P(Br)(Br)Br", coproducts=(hydroxyl + "P(Br)Br",))
+            elif key == "H2O/H+" and rx == "epoxide hydrolysis":
+                from ._acid_epoxide import _hydrolysis
+                changes.update(_hydrolysis(m, sites, medium, products))
             elif rx == "epoxide reduction":
                 changes.update(net_inputs="[AlH4-].O", coproducts=("[AlH3]", "[OH-]"))
                 reason = ("Backside hydride delivery at the less hindered terminal CH2 releases ring strain. "
@@ -2292,6 +2317,11 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                     rows.append(variant)
             else:
                 rows.append(candidate)
+    if key in {"PCC", "Jones"} and {r["template"] for r in rows} == {
+            f"{key} primary alcohol oxidation", f"{key} secondary alcohol oxidation"}:
+        for row in rows:
+            row["changes"]["conditional_site"] = True
+            row["selectivity"] = "Conditional single-site oxidation; the other alcohol remains available."
     if (key == "ICH2ZnI/ether" and medium in {"", "ether", "diethylether"}
             and temperature is None and len(rows) == 2 and not incomplete):
         faces = [_angular_methyl_face(row["products"][0]) for row in rows]
@@ -2365,8 +2395,6 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                 r["selectivity"] = (f"Backside attack at C[{attacked}] gives a "
                                     + ("diaxial" if attacked == favored_site else "diequatorial")
                                     + " pair in the locked chair.")
-    if any(r["geometry_options"] for r in rows):
-        notes.append("geometry_options lists possible E/Z drawings. The product ranking does not rank those geometries.")
     if incomplete:
         notes.append("Incomplete or invalid enumeration; rankings withheld.")
     kinetic_pair = (key == "HCl (kinetic)" and not medium and (temperature is None or temperature <= 0)
@@ -2423,6 +2451,8 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     _compare_pi_sites(m, key, rows, medium, temperature, notes)
     _conjugated_capture._hx_comparison(m, key, medium, temperature, rows, notes)
     competing_effects = _compare_sites(m, key, rows, notes)
+    if rows and _mixed_prediction._competition(m, key, features[0], rows, medium, temperature, notes):
+        competing_effects = True
     convergent = _conjugated_capture._convergent_capture(m, key, medium, temperature, rows, notes)
     if key == "HCl":
         _conjugated_capture._aryl_priority(m, medium, temperature, rows, notes)
@@ -2430,6 +2460,9 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         notes.append(carbonyl_plan["reason"])
         if carbonyl_plan["aldehydes"] and carbonyl_plan["ketones"] and key == "NaBH4":
             competing_effects = not carbonyl_plan["preferred_sites"]
+        if "retained_amides" in carbonyl_plan and len(rows) > 1:
+            # A site preference does not distinguish faces of that carbonyl.
+            competing_effects = True
     if key == "KMnO4/heat" and m.HasSubstructMatch(Chem.MolFromSmarts("C=C")):
         competing_effects = True
         if any(r["template"] == "benzylic oxidation" for r in rows):
@@ -2478,13 +2511,17 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
                             for r in rows if r["top"]))
     evidence = _endpoint_preference._preference(m, partner, key, rows, medium, temperature)
     if (carbonyl_plan and carbonyl_plan["supported"]
-            and (carbonyl_plan["retained_esters"] or carbonyl_plan["retained_acetals"])
+            and (carbonyl_plan["retained_esters"] or carbonyl_plan["retained_acetals"]
+                 or carbonyl_plan.get("retained_amides") or carbonyl_plan.get("retained_nitriles"))
             and medium in {"meoh", "methanol", "ch3oh", "etoh", "ethanol", "ch3ch2oh"}
             and len(carbonyl_plan["preferred_sites"]) == 1 and rows
             and all(r["top"] and r["template"] in {"NaBH4 ketone reduction", "NaBH4 aldehyde reduction"}
                     for r in rows)):
         group = "aldehyde" if carbonyl_plan["aldehydes"] else "ketone"
         spectator = "protected site" if carbonyl_plan["retained_acetals"] else "resonance-stabilized ester"
+        if "retained_amides" in carbonyl_plan:
+            spectator = "isolated " + " and ".join(label for label, field in (
+                ("amide", "retained_amides"), ("nitrile", "retained_nitriles")) if carbonyl_plan[field])
         evidence = (f"The {group} is favored over the {spectator} under mild conditions. "
                     "This preference concerns connectivity only; no face or diastereomer ratio is assigned.")
     ranked = (
@@ -2493,10 +2530,12 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
         and not incomplete
         and not competing_sites
         and not competing_effects
+        and not any(r["changes"].get("conditional_site") for r in rows)
         and not any(r["changes"].get("fused_epoxide") or "terminal_opening" in r["changes"] for r in rows)
         and not shift_risk
         and key not in {"Furan [4+2]", "Diels-Alder", _dipolar_capture._KEY, _nitrone._KEY}
         and key not in _base_equilibria._KEYS
+        and key != _alkylate_reduce._KEY
         and key not in _metathesis._KEYS
         and (key not in _exam_rx._CYCLIC_HCL or kinetic_pair)
         and not (water and key in {"HCl", "HBr"})
@@ -2521,6 +2560,14 @@ def predict_reaction(substrate, reagent, solvent="", temperature=None, second=No
     inventory = Chem.CombineMols(m, partner) if key in {
         "Furan [4+2]", "Diels-Alder", "PBr3 then Mg then carbonyl", "primary amine/H+"
     } else m
+    if enumerate_faces and key in {"NaOEt", "NaOMe", "NaOPr", "KOtBu", "NaOtBu", "NaOH", _pair_paths._PAIR}:
+        expanded = [v for r in rows for v in _methylene_variants(m, r)]
+        if len(expanded) > len(rows):
+            notes.append("Both anti alignments are shown. A site preference does not rank E against Z.")
+            rows = expanded
+            unique = sum(r["top"] for r in rows) == 1
+    if any(r["geometry_options"] for r in rows):
+        notes.append("geometry_options lists possible E/Z drawings. The product ranking does not rank those geometries.")
     rows, excluded = _review(inventory, rows, hint, key, medium, partner=partner)
     if key in _self_aldol._KEYS or key in _substitution_sites._HOT or key == _diene_exchange._KEY or (
             key == "NaCN" and any("solvent_substitution" in r["changes"] for r in rows)):

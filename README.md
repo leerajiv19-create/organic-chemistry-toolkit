@@ -25,11 +25,26 @@ terminal carbon, then water protonate the alkoxide. Compare `HCl` or `HBr`
 with the solvent blank, then with `water` to include competing diol
 formation. `H2O/H+` uses water as nucleophile and regenerates hydronium.
 Try `C[C@H]1CO1` to see how attacking different carbons affects configuration.
-The model covers simple terminal alkyl epoxides and does not rank acid attack sites.
+For an internal epoxide, try `C[C@H]1[C@H](CC)O1` with `H2O/H+`,
+`MeOH/H+` or `EtOH/H+`. Watch the attacked carbon invert while the
+other C–O bond stays in place. With `C1CCC2OC2C1` and `H2O/H+`, the
+model assumes cis fusion and shows both mirror-image trans diols.
 
 For enamine formation try `CC=O`, `CC(C)=O` or `CC(C)C=O` with
 `secondary amine/H+` and partner `CNC`. Follow the hydrogen removed next
-to the iminium carbon in the final step. If a reagent such as `PCC` or
+to the iminium carbon in the final step. With `CCC(C)=O`, removing H
+on one side gives a terminal alkene. The other side gives E and Z
+alternatives. Each path releases water and regenerates acid.
+
+**Compare competing sites.** Try `CC(=O)Cl` with `acyl chloride + nucleophile`
+and partner `NCCO`. Nitrogen attack gives an amide and oxygen attack gives
+an ester. Both paths assume triethylamine captures acid. These are initial
+products; the ester may transfer its acyl group to nitrogen.
+For `OCCC(O)C` with `PCC` or `Jones`, compare what happens if only one
+alcohol reacts. Neither result establishes selective isolation. Try
+`PCC (excess)` to oxidize both sites. See the [worked examples](examples/competing_sites.py).
+
+If a reagent such as `PCC` or
 `mCPBA` has prediction support only, the Python result retains candidates
 and reports `no mechanism` with an empty step table.
 
@@ -42,15 +57,285 @@ flow = octk.generate_mechanism("CC1CO1", "NaOEt", solvent="EtOH", show=False)
 print(flow["steps"][["action", "before", "after"]])
 ```
 
-### New in 1.11.8: practice and check mechanisms
+**Trace a ring closure.** In **Retro → Compare routes**, use `Cc1cc(N)n(-c2ccccc2)n1`
+as the target with `CC(=O)CC#N` and `NNc1ccccc1` as stock. The two
+hydrazine nitrogens become neighbors in the ring. The nitrile nitrogen
+becomes the amino group outside the ring. To check the net reaction in Python:
+
+```python
+import organic_chemistry_toolkit as octk
+
+rule = "5-aminopyrazole formation from a beta-ketonitrile and an arylhydrazine"
+print(octk.reaction_outcomes("CC(=O)CC#N", rule, "NNc1ccccc1")["outcomes"])
+```
+
+**Compare two ways to make a benzothiazole.** Use `CCc1nc2ccccc2s1`
+as the target and `Nc1ccccc1S` as one starting material. With `CCC(=O)O`
+the model closes the ring with formal loss of two waters. Switch to `CCC=O`:
+the first product still has a saturated carbon between nitrogen and sulfur.
+Oxidation is a separate step. [Run both routes](examples/ring_routes.py).
+
+For **aromatic bromination**, compare C4 on the neutral aminopyrazole above
+with the phenyl ring. A favored site is a qualitative prediction for one
+substitution. Strong competing donors can leave the sites unranked.
+For electron playback, try `CC1(C)CO1` with `MeOH/H+` or `EtOH/H+`.
+Compare the two attack sites and follow the proton back to the solvent.
+
+**Which bottle supplied the carbon?** In **Retro → Compare routes**, try
+`COc1ccc([13CH2]Br)cc1` with `COc1ccc(Br)cc1`, `CN(C)[13CH]=O` and
+`BrC(Br)(Br)Br` as stock. The label starts on dimethylformamide (DMF).
+Follow it through the aldehyde and alcohol to the final bromide. Carbon
+tetrabromide supplies bromine, but its carbon leaves as bromoform.
+[Run the example](examples/explicit_donors.py) to check the atom origins
+and compare two possible orientations of an unsymmetrical pyrazole.
+
+In **Reactions → Named template**, compare `O=Cc1ccc(F)cc1` and
+`O=Cc1cccc(F)c1` with `CCNC` under **ortho- or para-fluorobenzaldehyde
+substitution with a secondary amine**. The first aldehyde activates
+fluoride displacement. The second is meta, outside this rule. With
+`Cn1cncc1` and `O=C1CCC(=O)N1Br`, compare both ring bromination sites
+under **pyrrole or imidazole ring bromination with NBS**. No radical
+initiator is assumed.
+
+**Which nitrogen closes the ring?** In **Retro → Compare routes**, enter
+`Cc1csc(Nc2ccccc2)n1` with `CC(=O)CBr` and `NC(=S)Nc1ccccc1` as stock.
+One nitrogen of the thiourea becomes part of the ring. The other stays
+outside. Closing through the other nitrogen gives a different structure,
+not a resonance drawing. Water and the acid equivalent are coproducts.
+[Run both ring examples](examples/competing_closures.py), including a
+two-step example that follows labelled carbon and nitrogen.
+
+**Compare two routes to an ether.** Try `CCC[18O]c1ccccc1` with
+`[18OH]c1ccccc1`, `CCCO` and `CS(=O)(=O)Cl`. The two-step route activates
+the alcohol before substitution. The ether oxygen comes from the phenol.
+Elimination can give propene instead. A one-step Mitsunobu route uses
+different reagents. Check the conditions and which stock portions each
+route consumes.
+
+**Why make an ester just to remove it?** In **Retro → Compare routes**,
+try `CCOC(=O)c1ccc(COC)nc1` with `CCOC(=O)c1ccc(C)nc1`,
+`OOC(=O)c1cccc(Cl)c1`, `CC(=O)OC(C)=O` and `CI`. Allow four steps.
+Oxidizing the pyridine nitrogen enables the Boekelheide rearrangement,
+which puts an acetate on the neighboring side chain. Ethanolysis releases
+the alcohol before methylation. The original ethyl ester can exchange
+with ethanol without changing its structure. The route does not prove
+which individual oxygen atoms survive.
+
+[Run the acetate, triazole and sulfur examples](examples/acetate_routes.py).
+For the triazole, compare the thiol and thione drawings. A proton moves
+between sulfur and nitrogen, so these are tautomers. In the displacement
+example, the labelled sulfur comes from the thiol, not the leaving group.
+
+**Which nitrogen reacts?** In **Reactions → Named template → Coupling**,
+enter `CS(=O)(=O)Cl` first and `Nc1ccc(Nc2ccccc2)cc1` second. Compare
+the primary aniline and secondary aryl amine sulfonylation templates.
+Each uses one portion of the same sulfonyl chloride. They show competing
+products, so do not add both products to a single reaction equation.
+
+**When should I remove a protecting group?** In **Single reaction**, try
+`Cc1ccn(C2CCCCO2)n1` with `azole N-THP deprotection`. The recovered N–H
+is on the nitrogen that held THP. An alternative N–H tautomer is a different
+drawing. The planner also handles N-Boc and conditional N-PMB cleavage.
+[Run the nitrogen examples](examples/nitrogen_masks.py) to compare three
+alkylation sites and see why a cyclic amine can stay masked until the last step.
+
+**Where did the carbonyl carbon come from?** In **Reactions → Named template
+→ Coupling**, use `CCN` and `O=[13C](Cl)Oc1ccccc1` with `primary amine
+capture of phenyl chloroformate`. Use the resulting carbamate first and
+`N1CCCCC1` second for `O-phenyl carbamate aminolysis with a secondary amine`.
+The label stays in the urea. Phenol leaves in the second step.
+
+[Run the carbonyl transfer examples](examples/carbonyl_transfer.py) to
+compare this route with two other cases. When methyl iodide reacts with
+an amino-4-pyridone, the ring nitrogen, oxygen and amino group give
+alternative products. When both groups of a methyl/ethyl diester are
+hydrolyzed, the diacid, methanol and ethanol form together after workup.
+
+**Which oxygen moves?** In **Reactions → Named template → Coupling**, choose
+`sulfide to sulfoxide with a peroxyacid`. Enter `CCSC` and `CC(=O)O[18OH]`.
+The terminal oxygen (labelled 18) ends up on sulfur. The rest of the donor
+becomes acetic acid. To reach a sulfone, use a second portion of peracid.
+
+[Run the oxygen and ring examples](examples/oxygen_transfer.py) to follow
+the label and compare two ways to make an isoxazoline. With an aldoxime
+and a terminal alkene, the two orientations give different products.
+Neither is marked as preferred.
+
+**Where can bromine attach?** In **Reactions → Named template → Coupling**,
+select `dialkyl ketone alpha bromination with bromine`. Enter `CCC(C)=O`
+and `BrBr`. The two carbons next to the carbonyl can each react. The
+two product groups are alternatives; `Br` in each group represents HBr.
+[Run the halide examples](examples/halide_sites.py) to compare these sites,
+substitute an activated iodoazine with an amine and trace an alkyl iodide
+through a three-step benzothiophene synthesis.
+
+**Does the oxygen stay or leave?** In **Reactions → Named template → Coupling**,
+choose `phenol triflation with triflic anhydride`. Use `[18OH]c1ccccc1` and
+`O=S(=O)(C(F)(F)F)OS(=O)(=O)C(F)(F)F`. The labelled oxygen remains on
+the phenyl ring and forms a bond to sulfur. Now try `secondary alkylamine
+substitution with primary mesylate` using `CNC` and `CCC[18O]S(C)(=O)=O`.
+The amine attacks carbon, and the labelled oxygen leaves with the mesylate.
+[Run both examples and compare pyrrole acetylation sites](examples/sulfonyl_transfer.py).
+
+**Can the product tell you which ester you started with?** Hydrolysing
+methyl or ethyl propanoate gives the same acid. Try `octk.retrosynthesis("CCC(=O)O")`
+to see possible starting materials. [Run the stock example](examples/reverse_stock.py)
+to see how the planner uses a labelled propyl ester instead. Follow the
+carbon-13 label into the alcohol released during hydrolysis.
+
+**Where does the nitrile nitrogen go?** In **Reactions → Named template →
+Coupling**, start with `CCC#[15N]`. Choose `nitrile addition of hydrogen
+sulfide to a primary thioamide` and enter `S` (hydrogen sulfide in SMILES).
+The label stays on the thioamide. Now choose `nitrile condensation with
+cysteamine to a thiazoline` and enter `NCCS`. The ring gets its nitrogen
+from cysteamine and the label leaves in ammonia.
+[Run the isotope comparison](examples/nitrile_atoms.py).
+
+**Which nitrogen gets protected?** In **Reactions → Named template →
+Coupling**, choose `mono-Boc transfer to an alkylamine with an aniline or phenol`.
+Enter `NCCc1ccc(N)cc1` and `CC(C)(C)OC(=O)OC(=O)OC(C)(C)C`. One nitrogen
+is on the side chain and the other is attached directly to the ring. Both
+can react. [Follow a two-step plan](examples/competing_amines.py) that
+requires isolating one of the two products before acylating the other nitrogen.
+
+**Where does the alcohol oxygen go?** In **Reactions → Named template →
+Coupling**, choose `primary alcohol fluorination with DAST`. Try `CCC[18OH]`
+with `CCN(CC)S(F)(F)F`. The oxygen-18 label ends up on sulfur in this
+net model. [Run the comparison](examples/alcohol_transfers.py) to see
+how a diol instead keeps both oxygens in a five- or six-membered ring.
+
+**DMF or DMF-DMA?** In **Reactions → Named template → Coupling**, try
+`activated ketone methylene condensation with DMF-DMA` with `CCOC(=O)CC(C)=O`
+and `CO[13CH](OC)N(C)C`. The carbon-13 label moves into the new double
+bond. [Follow it into a pyrimidine ring](examples/formyl_donors.py) and
+compare with DMF, which supplies an aldehyde carbon in a different reaction.
+
+**Which ketone could give pentane?** Both pentan-2-one and pentan-3-one
+can give the same chain when C=O becomes CH₂. [Try the stock check](examples/ketone_restoration.py):
+the labelled carbon stays in the chain, while the oxygen leaves it.
+In **Reactions → Named template → Single reaction**, compare `Wolff-Kishner reduction`
+on `CCC(=O)CC` with `ionic deoxygenation of a diaryl or propargylic benzylic alcohol`
+on `CC#C[C@H]([18OH])c1ccccc1`. The second example starts from an alcohol.
+Find oxygen-18 in the formal water product. The triple bond might also
+react, or the chain might rearrange to an allene.
+
+**Where does the phenol oxygen come from?** In **Reactions → Named template
+→ Coupling**, choose `diazonium hydrolysis with explicit water`. Enter
+`[15N]#[N+]c1ccc(F)cc1` and `[18OH2]`. Oxygen-18 appears in the phenol;
+nitrogen-15 leaves with the other nitrogen as N₂. [Run both steps](examples/diazonium_water.py)
+to see why the planner forms the diazonium ion just before hydrolysis.
+
+**Which bromine is replaced?** In **Reactions → Named template → Coupling**,
+choose `aryl bromide coupling with a primary alkylamine`. Enter
+`Cc1ccc(Br)cc1Br` and `CCN` (ethylamine). Either brominated ring carbon
+can form the C–N bond. The two products are alternatives; the toolkit
+doesn't predict which predominates. `Br` in each group represents HBr
+before the base captures it. [Run the three-step example](examples/aryl_amination.py)
+to see why a bromine on a side chain needs separate treatment.
+
+**Where does the nitrogen go?** In **Reactions → Named template → Coupling**,
+choose `nitrile condensation with ethylenediamine to an imidazoline`.
+Enter `CC[13C]#[15N]` and `NCCN`. The carbon-13 becomes a ring carbon,
+but nitrogen-15 leaves in ammonia. Both ring nitrogens come from `NCCN`.
+Compare this with reduction in [the worked example](examples/nitrile_fates.py):
+the nitrogen stays attached to carbon. The example also shows how to inspect
+competing nitrogen sites before choosing a protecting group.
+
+**Can the same bromine donor react at two different places?** Enter
+`COc1ccc(C)cc1` and `O=C1CCC(=O)N1Br` (NBS) in **Named template → Coupling**.
+Choose `activated benzene ring bromination with NBS` for polar conditions,
+then `benzylic methyl bromination with NBS` for radical conditions.
+The first replaces a ring hydrogen; the second changes `CH3` to `CH2Br`.
+In both cases succinimide is a coproduct. [Run the comparison](examples/halogen_sites.py)
+and follow a labelled nitrogen through the related iodine transfer.
+
+**Which oxygen stays in the ring?** In **Named template → Coupling**,
+choose `oxazole formation from an alpha-bromo ketone and primary amide`.
+Enter `CC(=[17O])CBr` and `CCC(=[18O])N`. In this model the amide oxygen
+becomes ring oxygen and the ketone oxygen leaves in water. The labels
+show the assumed atom mapping; oxygen exchange could change the experimental
+result. [Run the example](examples/partner_atoms.py) to see both labels.
+
+**Where does the alcohol oxygen go?** In **Reactions → Named template →
+Coupling**, select **N-acyl oxazolidinone methanolysis**. Enter
+`CC[C@H](C)C(=O)N1C(=O)OC[C@@H]1Cc1ccccc1` and `C[18OH]`. Look for
+`[18O]` in the ester. The other product is the recovered chiral auxiliary,
+the ring that was temporarily attached to the acyl group. The model assumes
+no oxygen exchange or epimerization. [Run the example](examples/auxiliary_atoms.py)
+or try ethanolysis with `CC[18OH]` to make the ethyl ester instead.
+
+**Which atom forms the bond?** Under **Named template → Coupling**,
+select **aryl iodide coupling at sulfur or nitrogen of an aminothiophenol**.
+Use `Fc1ccc(I)cc1` and `[15NH2]c1cccc([34SH])c1`. Find the carbon that
+lost iodine. In one candidate it bonds to sulfur-34; in the other it bonds
+to nitrogen-15. Neither site is ranked first. [Run the example](examples/competing_sites.py)
+to compare those alternatives and see how two amines can compete for
+one Boc protecting group.
+
+**Which oxygen enters the ring?** In **Reactions → Named template → Coupling**,
+choose **isoxazole from a 1,3-diketone and hydroxylamine**. Try `CCC(=O)CC(C)=O`
+and `[15NH2][18OH]`. Oxygen-18 and nitrogen-15 stay together in the ring.
+The two ketone oxygens leave in two water molecules. Compare the two possible
+positions of the ethyl group. [Run the example](examples/ring_partners.py)
+to also trace an epoxide opening and an aryl triflate coupling.
+
+**Which benzyl group leaves?** In **Reactions → Named template → Coupling**,
+select `N-debenzylative carbamoylation of a cyclic amine with a chloroformate`.
+Enter `Fc1ccc([13CH2]N2CCCCC2)cc1` and `O=C(Cl)OCc1ccccc1`. The carbon-13
+label follows the group originally attached to nitrogen into benzyl chloride.
+The other benzyl group stays on oxygen in the carbamate. These two products
+form together. [Run the example](examples/temporary_carbons.py) to compare
+an ester route where a benzyl group enters and leaves before the final step
+is complete. The planner needs that reagent even though none of its carbons
+end up in the target.
+
+**Which oxygen leaves?** In **Reactions → Named template → Coupling**,
+choose `crossed aldol condensation of an aryl methyl ketone and aromatic aldehyde`.
+Enter `CC(=[18O])c1ccccc1` and `[17O]=Cc1ccccc1`. Oxygen-18 stays on the
+ketone. In the formal atom map, oxygen-17 leaves in water. The enone and
+water form together. [Run the example](examples/oxygen_fates.py) to compare
+two alternative products when a pyridone reacts through nitrogen or oxygen.
+
+**What happens to an ester during ring formation?** In **Reactions → Named
+template → Coupling**, choose `Hantzsch thiazole formation with a thioamide`.
+Enter `CC(=O)CCl` and `CC[13C](=O)[18O]CC(N)=S`. The ester stays intact as
+the ring forms. Run `ester hydrolysis` on the product: oxygen-18 stays
+with the alcohol and carbon-13 leaves in the acid. [Run the two-step
+example](examples/thiazole_esters.py). The ring alone cannot tell you
+whether the starting ketone carried chlorine or bromine.
+
+**Which electron pair moves?** Under **Reactions → Predict**, try
+`CCOS(C)(=O)=O` with `NaI` in acetone. Play the two arrows together:
+iodide attacks carbon while the C–O bond electrons go to oxygen.
+For `CCCBr` with `NaCCH` in dry THF, compare attack at carbon (SN2)
+with removal of a neighboring hydrogen (E2). The second path produces
+acetylene as well as propene. [Run the checks](examples/exchange_arrows.py).
+
+### Practice and check mechanisms in 1.11.9
+
+Try **Reactions → Predict** with `CCC(C)=O`, partner `CCBr`, dry THF
+and −78 °C. Choose the sequence below. Either carbon beside the ketone
+can react. Compare the two C-alkylation paths without assuming which
+predominates. Isolate the ketone after the aqueous workup before reducing
+it. The replay keeps later reagents visible for atom tracking.
+
+```python
+import organic_chemistry_toolkit as octk
+
+flow = octk.generate_mechanism("CCC(C)=O",
+    "LDA then alkyl halide then water then NaBH4",
+    second="CCBr", solvent="THF", temperature=-78, show=False)
+print(flow["steps"][["path", "action", "independent_electrons"]])
+```
 
 Open **Reactions → Mechanism editor** and choose **CHMB41** or **CHMB42**
 under **Practice**. Draw arrows by tapping their sources and destinations.
 Use **Check step** for immediate feedback or **Check mechanism** to grade
 all the arrows in your selected path. [Try a worked example](COURSE_STUDIO.md#practice-in-the-mechanism-editor).
 
-In [Course Studio](COURSE_STUDIO.md), 172 of 180 examples now have arrow
-playback. Try **CHMB42 → L. 2 · Aromatic directing effects → Full mechanism
+In [Course Studio](COURSE_STUDIO.md), 175 of 180 examples now have arrow
+playback. The other five are illustrated walkthroughs. Gold highlights
+show where the reaction happens. Try **CHMB42 → L. 2 · Aromatic directing effects → Full mechanism
 → Resonance after**. Compare the drawings without moving the nuclei. In
 Lecture 3, a fishhook represents one electron in a fragmenting molecular ion.
 
@@ -72,17 +357,17 @@ The planner checks routes against supplied stock. The experimental
 precursor model remains under evaluation and is not included.
 
 Watch the [schematic SN2 inversion](examples/animations/BacksideAttack.mp4)
-without installing Manim. To render locally, run `python examples/animations/verify_sn2.py`
-with the toolkit installed, then `python -m manim -qm examples/animations/sn2.py BacksideAttack`
+without installing Manim. Follow the two electron pairs, then compare the
+stereocenters side by side. The [storyboard](examples/animations/scenes.md)
+explains the pause at the transition state. To render locally, run `python examples/animations/verify_sn2.py`
+with the toolkit installed, then `python -m manim -qh --fps 30 examples/animations/sn2.py BacksideAttack`
 in an environment with Manim Community 0.22.1.
 
-### New in 1.11.7: lecture mechanisms, synthesis and spectroscopy
+For CHMB41 and CHMB42, [build the offline mechanism library](examples/animations/README.md).
+Search 180 lessons, compare paths and replay individual steps. The library
+includes 242 electron-flow videos and five illustrated overviews.
 
-Open **CHMB41** or **CHMB42** and choose a [lecture mechanism](COURSE_STUDIO.md).
-Gold highlights show where the reaction happens. Of 180 examples, 98
-offer curved-arrow playback and 82 use illustrated walkthroughs. This
-release also improves Freeform editing, sugar projections, offline proton
-NMR estimates and reaction planning. [See the changes](CHANGELOG.md).
+[See earlier releases](CHANGELOG.md).
 
 | I want to… | Where to go |
 |---|---|
@@ -130,6 +415,89 @@ print(report["candidates"][["mechanism", "products", "rank"]])
 blocked = octk.predict_reaction("O=CCCO", "Grignard", "THF", second="C[Mg]Br")
 print(blocked["reactivity"]["blocked"])  # Free OH consumes reagent.
 ```
+
+**Which alcohol was oxidized?** In **Predict**, try `[18OH]CC=CC(O)C`
+with `MnO2`. Both alcohols are next to the double bond. Oxidizing the
+left one puts oxygen-18 in the aldehyde. Oxidizing the right one leaves
+the label on the alcohol and forms a ketone. These are single-site
+alternatives; the model doesn't choose between them.
+
+```python
+import organic_chemistry_toolkit as octk
+
+report = octk.predict_reaction("[18OH]CC=CC(O)C", "MnO2", show=False)
+print(report["candidates"][["products", "rank"]])
+print(report["audit"]["independent"])
+```
+
+The independent check reconstructs the carbonyl at the reported site.
+It checks the product, not individual electron transfers on manganese dioxide.
+
+**Does reduction keep the alkene?** Enter `C/C=C/[13C](=[18O])C[C@H](OC)C`
+and `Luche` in **Predict**. Follow carbon-13 and oxygen-18 from the
+carbonyl to the alcohol. The existing alkene geometry and remote
+configuration should survive. The new alcohol centre has no assigned face,
+so a partial stereo check is appropriate.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.predict_reaction("C/C=C/[13C](=[18O])C[C@H](OC)C", "Luche", show=False)
+print(r["candidates"][["products", "rank"]])
+print(r["audit"]["independent"][0]["isotope_positions"])
+flow = octk.generate_mechanism("C/C=C/[13C](=[18O])C[C@H](OC)C", "Luche", show=False)
+print(flow["steps"][["action", "independent_electrons"]])
+```
+
+In **Index → generate_mechanism**, choose `NaBH4/CeCl3` and replay
+the same example. The first arrow pair shows
+hydride addition to carbon and movement of the carbonyl π pair onto
+oxygen. Workup then protonates oxygen. The formal drawing uses
+borohydride and water; it omits cerium coordination and does not
+identify the actual boron species in solution.
+
+To follow a labeled atom, try **Typed reagent** `[K+].[13CH3][18O-]`
+with **Substrate** `C[C@H](Br)CC` and **Solvent** `DMF`. Leave **Partner**
+blank. The carbon-13 and oxygen-18 enter the ether together in substitution.
+In elimination they stay in the methanol coproduct. The potassium ion is
+a spectator and is omitted from this reaction ledger.
+
+```python
+import organic_chemistry_toolkit as octk
+
+report = octk.predict_reaction("C[C@H](Br)CC", "[K+].[13CH3][18O-]", "DMF")
+for row in report["candidates"].itertuples():
+    print(row.mechanism, row.products, row.changes["coproducts"])
+```
+
+### Which molecule supplies the ether oxygen?
+
+Change **Solvent** to `methanol`. In the product list, compare **direct**
+and **after exchange**, then click **Explain selected path**. Direct
+attack puts both labels in the ether. After proton exchange, ordinary
+methanol supplies the attacking oxygen and the labels stay in the
+methanol coproduct. Check **Compare stereochemistry** to see both possible
+alkene geometries where either methylene hydrogen can align for elimination.
+
+```python
+flow = octk.generate_mechanism("CCBr", "[K+].[13CH3][O-]", "methanol", show=False)
+for row in flow["candidates"].itertuples():
+    print(row.Index + 1, row.products, row.changes["active_oxygen"])
+print(flow["steps"][["path", "step", "action"]])
+```
+
+`active_oxygen` gives the input slot and atom index, starting at zero.
+Slot 0 is the substrate, 1 the supplied anion, and 2 the solvent as
+written in `changes["net_inputs"]`. `product_origins` and
+`coproduct_origins` use the same numbering.
+
+For simple open-chain alkyl chlorides, bromides and iodides, try sodium
+methoxide in ethanol or sodium ethoxide in methanol. When the alcohol
+and supplied alkoxide match, select **alkoxide or thiolate** and enter
+`CC[O-]` as **Partner** in ethanol to compare both atom histories for
+the same ether. The usual named ethoxide profile in ethanol retains its
+standard product comparison. These paths do not predict equilibrium
+fractions or a product ratio.
 
 ### Reading printed conditions
 
@@ -340,9 +708,9 @@ centers are specified and only one beta hydrogen is available. On a
 cyclohexane, a substituted beta carbon can lack the required trans hydrogen.
 The E1 model does not impose this E2 constraint.
 
-Open the [retrosynthesis notebook](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.8/examples/Retrosynthesis.ipynb),
-[step-by-step setup](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.8/tools/RETROSYNTHESIS.md) or
-[1.11.8 PDF guide](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.8/Organic_Chemistry_Toolkit_V1.11.8_Guide.pdf).
+Open the [retrosynthesis notebook](examples/Retrosynthesis.ipynb),
+[step-by-step setup](tools/RETROSYNTHESIS.md) or
+[1.11.9 PDF guide](Organic_Chemistry_Toolkit_V1.11.9_Guide.pdf).
 
 The [Dashboard field guide](DASHBOARD_FIELDS.md) explains
 screen labels and every function parameter, including units and defaults.
@@ -393,6 +761,67 @@ no account, download or extra installation. See the
 Compare the oxygen in acetate with the one in ethanol. Then try **Ester aminolysis**.
 In **Plan routes**, [remove one ester while retaining another](REASONING.md#can-i-remove-one-ester-and-keep-another)
 and follow the two different ethyl groups through the route.
+
+**Which oxygen forms an enol ether?** In **Retro → Compare routes**, enter
+`COC(C)=CC(C)=O` and stock `CC(=O)CC(C)=O; CI; CC[O-].[Na+]`.
+Set one step and enable competition review. Keep the salt together as one
+entry. The ketone reacts with ethoxide in dry THF before methyl iodide
+enters. The enolate can bond through carbon or either oxygen.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.plan_retrosynthesis("COC(C)=CC(C)=O",
+    ["CC(=O)CC(C)=O", "CI", "CC[O-].[Na+]"], max_steps=1,
+    carbon_stock=True, review_competition=True, show=False)
+step = r["steps"].iloc[0]
+print(step.conditions, step.ether_oxygen_origins)
+print(r["competition"][["intended_set", "alternative_sets", "preference"]])
+```
+
+The pairs `(1, 2)` and `(1, 6)` mean that product oxygen 1 could come
+from either ketone oxygen. Indices use the displayed canonical SMILES,
+starting at zero. The inputs are listed as ketone, halide and salt;
+`conditions` gives the order of addition. Inspect the route's arrow
+replay to see the proton move and the halide leave. This terminal
+operation covers simple acyclic ketones and the shared site of
+1,3-diketones. It does not choose a major product or E/Z geometry.
+**Open in Studio** keeps the salt on the arrow after `|`, for example
+`ketone enolate O-alkylation | CC[O-].[Na+]`. The ketone and halide
+remain editable structures. Keep the salt on the arrow to recheck
+activation rather than just the two-structure net transformation.
+
+**Can the planner make the ketone first?** Set **Depth** to 2. For
+`COC(C)=C(C)C(C)=O`, enter
+`CC(=O)CC(C)=O; CI; CC[O-].[Na+]; CI; CC[O-].[Na+]`.
+The first methyl bonds to carbon. A fresh portion of ethoxide removes
+the remaining middle hydrogen, then the second methyl bonds to oxygen.
+Use **Replay arrows** on each step to compare the two attacks.
+
+```python
+import organic_chemistry_toolkit as octk
+
+stock = ["CC(=O)CC(C)=O", "CI", "CC[O-].[Na+]", "CI", "CC[O-].[Na+]"]
+r = octk.plan_retrosynthesis("COC(C)=C(C)C(C)=O", stock,
+    max_steps=2, max_nodes=30, carbon_stock=True,
+    review_competition=True, show=False)
+print(r["steps"][["reaction", "stock_slots", "product"]])
+print(r["steps"].iloc[-1].carbon_portions)
+```
+
+Here `stock_slots` is `(0, 1, 2)` then `(None, 3, 4)`. `None` means
+the prepared ketone. `carbon_portions` gives each carbon's stock slot
+and atom index in the canonical stock SMILES. `ether_oxygen_stock`
+gives the product oxygen, original ketone slot and original oxygen.
+Python counts from zero; the dashboard numbers stock entries from one.
+The two-stage planner counts repeated portions for this sequence.
+Freeform checks the reactions but does not track inventory quantities.
+
+In **Compare routes**, click **Replay arrows**. In **Freeform**, choose
+the solved arrow under **Inspect**, then click **Replay arrow**. Press
+**Play transfer** for proton removal, switch to stage 2 for halide
+capture, or drag the slider to inspect the arrows. The two stages use
+the same atom numbers. The static diagrams remain below the player.
 
 **Can the molecule close a ring?** In **Reasoning**, try
 [Ring closure with inversion](REASONING.md#can-one-molecule-close-a-ring).
@@ -1533,6 +1962,83 @@ ring substitution tuple represents the acid trapped by the base.
   Change to the 1,4-dichloride entry and `CC(C)(Cl)CCC(C)(C)Cl` to
   make a six-membered ring. Elimination and rearrangement can compete.
 
+**What if a reaction has no reverse rule?** In **Retro → Compare routes**,
+try `CCNC(C)=CC(C)=O` with `CC(=O)CC(C)=O; CCN`. Choose **Search order →
+bidirectional**, one step and **Trace all target carbon to stock**. The
+planner checks whether the pieces on opposite sides of a target bond
+match available reactants. Here the two carbons of ethylamine join the
+five-carbon diketone through nitrogen.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.plan_retrosynthesis("CCNC(C)=CC(C)=O", ["CC(=O)CC(C)=O", "CCN"],
+    search="bidirectional", max_steps=1, max_nodes=30, carbon_stock=True,
+    review_competition=True, show=False)
+print(r["steps"][["reaction", "input_portions", "traced_portions"]])
+print(r["steps"].iloc[0].mapped_edits)
+```
+
+This experimental search requires exact stereo and one stock entry per
+structural portion. Repeat identical inputs in the list. `input_portions`
+uses zero-based stock positions, with `None` for a prepared molecule.
+`traced_portions` pairs each traced product carbon with its stock position
+and atom index. Turn on full tracing to reject untraced target carbons.
+The stock-side search and reverse search share the node limit. A local
+graph model helps order cuts; the actual forward reaction has to work.
+
+In `mapped_edits`, `product_sites` uses zero-based product indices.
+`bonds` lists the two atom map numbers, old order and new order; zero
+means absent. Maps count from **one** across the step inputs in order.
+`charge_h` records changes in charge and hydrogen count. `omitted` means
+absent from this main product, not destroyed. An incomplete atom map
+leaves the edit report empty. These net changes are not a mechanism.
+
+**Try a salt.** Enter `CCOCCC` from `CC[O-].[Na+]; CCCBr`. Keep
+the sodium ion in the same stock entry as ethoxide. Check the ether,
+the expelled bromide and the sodium ion. Propene is a possible competing
+elimination product, not another product formed alongside the ether.
+The same search accepts simple primary alkoxides or acetylides with
+Na/K and accessible primary or methyl halides and sulfonates.
+
+**Why repeat a stock entry?** Compare these two searches:
+
+```python
+import organic_chemistry_toolkit as octk
+
+for copies in (1, 2):
+    r = octk.plan_retrosynthesis("CCC(O)(CC)CCC",
+        ["CCCC(=O)O", "CO"] + ["CCBr"] * copies, search="bidirectional",
+        max_steps=4, max_nodes=30, first_match=True, carbon_stock=True, show=False)
+    print(copies, r["found"], r["limited"])
+    if r["found"]:
+        print(r["steps"][["reaction", "portion_batches"]])
+```
+
+Prepare the ester and the Grignard reagent separately. The first ethyl
+group replaces methoxy; the second adds to the resulting ketone before
+workup. `portion_batches` records both ethyl bromide entries in one
+preparation. `input_portions` and `traced_portions` describe its first
+portion; the final alcohol traces the two ethyl groups separately.
+Freeform expands repeated preparations into separate editable arrows.
+After editing the scheme, rerun the planner to check quantities again.
+
+**Join two prepared fragments.** Try `CCN1CCC(CC)CC1` from
+`OC(C)C1CCNCC1; CCO` with four operations. One branch dehydrates the
+amino alcohol; the other converts ethanol to a leaving-group partner.
+Inspect the two parents of the amine alkylation. Hydrogenation then
+removes the remaining alkene. Check the notes about protonation during
+dehydration, possible further alkylation and nitrogen binding the catalyst.
+
+```python
+import organic_chemistry_toolkit as octk
+
+r = octk.plan_retrosynthesis("CCN1CCC(CC)CC1", ["OC(C)C1CCNCC1", "CCO"],
+    search="bidirectional", max_steps=4, max_nodes=30, first_match=True,
+    carbon_stock=True, review_competition=True, show=False)
+print(r["steps"][["reaction", "depends_on", "cautions"]])
+```
+
 **Which bond should I disconnect?** Try **Search order → hybrid** in
 the same panel. This experimental option uses a small graph model trained
 on patent reactions. It looks at the product to prioritize bonds that
@@ -1699,7 +2205,22 @@ and [before/after benchmarks](benchmarks/phase5/README.md).
 
 ## Install from PyPI
 
-Use Python 3.11 or later on Windows, macOS or Linux. In a terminal, run:
+Use Python 3.11 or later on Windows, macOS or Linux. **Starting without
+Jupyter?** Run both commands in a terminal in your Python environment:
+
+```sh
+python -m pip install "organic-chemistry-toolkit[dashboard]" "jupyterlab>=4,<5"
+python -m jupyterlab
+```
+
+In the browser, choose **Notebook → Python 3**. Run this cell with **Shift+Enter**:
+
+```python
+import organic_chemistry_toolkit as octk
+octk.dashboard()
+```
+
+**Already have Jupyter?** To upgrade in its environment, run in a terminal:
 
 ```sh
 python -m pip install --upgrade "organic-chemistry-toolkit[dashboard]"
@@ -2182,6 +2703,12 @@ octk.dashboard("CHMB41")  # or "CHMB42" or "CHMC42"
 Open **CHMB41** or **CHMB42** and choose a **Lecture mechanism**. The
 **Reaction** tab shows the starting material, reagents and product. Select
 **Full mechanism** for the steps.
+Choose **Animate electrons → Play transfer** or scrub the slider. Turn on
+**Predict first** before advancing to hide the next answer. Tap the electron
+source and destination, then **Check prediction**. Try **Ch. 7 · Dissolving-metal
+reduction** to see fishhooks alternate with paired arrows. **Watch path video**
+appears when the matching local movie is available. See the
+[setup instructions](examples/animations/README.md).
 Try **Ch. 6 · 1,2-Hydride shift** or
 **L. 9 · Aldol condensation by E1cb**. Read the reagents above the straight
 reaction arrow. **Gold** highlights the reaction site. In playback it follows
@@ -5117,7 +5644,7 @@ These are guided structure checks, not a prediction of exam performance.
 
 ## Documentation
 
-📖 [V1.11.8 User Guide (PDF)](https://github.com/leerajiv19-create/organic-chemistry-toolkit/blob/v1.11.8/Organic_Chemistry_Toolkit_V1.11.8_Guide.pdf)
+📖 [V1.11.9 User Guide (PDF)](Organic_Chemistry_Toolkit_V1.11.9_Guide.pdf)
 
 The package guide includes:
 - All 189 functions with examples

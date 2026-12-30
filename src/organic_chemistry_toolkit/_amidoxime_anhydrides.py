@@ -57,7 +57,8 @@ def _families():
                 "Heat with symmetric anhydride in the matching acid, then aqueous workup. "
                 "Assume accessible amidoxime geometry and tautomerization. Net O-acylation "
                 "then amino N attack gives the ring after dehydration. Compare N-acylation, "
-                "incomplete closure and transient mixed anhydride formation at a free acid.",
+                "incomplete closure and transient mixed anhydride formation at a free acid. "
+                "Check survival of any tertiary amide; its oxygen may also be acylated.",
                 (example, tail + "C(=O)OC(=O)" + tail),
                 ("CCc1noc(" + tail + ")n1", "O", tail + "C(=O)O"),
             )
@@ -74,7 +75,8 @@ def _restrictions():
                   "other NH": "C#N.[NH,NH2,nH]"} for name in _OTHER_SITE},
         **{name: {**common, "additional N-OH": "[OH]N.[OH]N", "nitrile": "C#N",
                   "other NH": "[nH,NH,NH2;!$([NH2]C(=N[OH])-[#6]);!$([NH]([OH])C=[NH]);!$([NH]=C(N[OH])-[#6])]",
-                  "other carbonyl": "N[OH].[C;!$(C(=O)[OH]);!$(C(=O)O[CH3]);!$(C(=O)O[CH2][CH3])]=O",
+                  "other carbonyl": "N[OH].[C;!$(C(=O)[OH]);!$(C(=O)O[CH3]);!$(C(=O)O[CH2][CH3]);"
+                                    "!$(C(-[#6])(=O)-!@N([CX4])[CX4])]=O",
                   "multiple substrate carbonyls": "N[OH].C=O.C=O",
                   "ortho cyclization": "N~C-c1c(C(=O)O)cccc1"} for name in _CLOSURES},
     }

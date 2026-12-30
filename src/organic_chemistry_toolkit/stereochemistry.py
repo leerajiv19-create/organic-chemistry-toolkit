@@ -18,7 +18,12 @@ def _positive(x):
 
 def cip_priority(name, center):
     """Show direct ligands, atomic numbers, next shell and RDKit legacy CIP order. Complex stereoligands can require additional rules."""
+    # Legacy _CIPRank considers atom maps. Recompute without tracking labels
+    # on an index-preserving copy, including the appended hydrogen ligands.
     m = Chem.AddHs(molecule(name))
+    for atom in m.GetAtoms():
+        atom.SetAtomMapNum(0)
+    # Also populate ranks for prochiral sites such as carbonyl faces.
     Chem.AssignStereochemistry(m, cleanIt=True, force=True, flagPossibleStereoCenters=True)
     rows = []
     for a in m.GetAtomWithIdx(int(center)).GetNeighbors():

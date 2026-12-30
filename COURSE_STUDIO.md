@@ -41,21 +41,42 @@ even when the whole molecule is neutral. In **CHMB42 → L. 10 · Malonic
 ester synthesis**, follow the negative charge through enolate formation
 and compare it with the state after the new C–C bond forms.
 
-- **Arrow playback** (172 examples): compare before and after drawings,
+- **Arrow playback** (175 examples): compare before and after drawings,
   charges and moving hydrogens. **Replay path** switches to a competing
   pathway and updates the whole sequence. **Export CDXML** saves the selected
   path. Some replays start after activation or summarize a workup; read
   the numbered explanation and model assumptions.
-- **Illustrated walkthrough** (8 examples): read the numbered explanation
+- **Illustrated walkthrough** (5 examples): read the numbered explanation
   alongside selected structures. These are teaching drawings, not independently
   replayed electron transfers. For example, **Ch. 7 · Lindlar reduction**
   shows the net effect of adding hydrogen on a catalyst surface.
 
+In **CHMB41 Ch. 6, pp. 47–48**, follow the oxygen of water into malic
+acid. The fumarase example supplies the product face and uses generic
+proton sites. In **CHMB42 L. 2, pp. 43–44**, follow nitrogen loss and
+chlorine transfer in a formal copper radical model for Sandmeyer
+chlorination. These are worked models; the drawings do not identify
+enzyme residues or establish the copper species present in solution.
+
 ### Try the new playback controls
+
+Under **Full mechanism**, select **Animate electrons → Play transfer**.
+Pause or drag the slider to follow simultaneous arrows. **Next step** moves
+to the next intermediate. The same controls work in **Reactions → Explain
+selected path** for supported custom inputs. For a full clip with atom
+motion, use **Watch path video** with the [local video library](examples/animations/README.md).
+
+Turn on **Predict first** before advancing. Select the electron source and
+destination for each arrow, then **Check prediction**. You can also type
+`2-10>1` to send the pair from bond 2–10 to atom 1 in step 2 of the CHMB41
+hydride shift lecture path. **Reveal transfer** shows the answer without
+marking a correct prediction. Changing steps clears this quick attempt.
+For saved attempts across a whole path, use the mechanism editor below.
 
 1. In **CHMB42 → L. 2 · Aromatic directing effects**, open **Full mechanism**.
    After the first attack, select **Resonance after**. Use **Compare** to
-   follow the same numbered atoms. The ortho and para paths each have four
+   follow the same numbered atoms. Check **Animate electron pairs** and
+   press play. Only electron placement changes. The ortho and para paths each have four
    modeled drawings, including oxygen donation. The meta path has three.
    Changing steps clears the comparison. The viewer lists checked electron
    shifts for supported closed-shell states, with a 24-drawing limit.
@@ -66,13 +87,17 @@ and compare it with the state after the new C–C bond forms.
    path**. Check the starting amine again: these are separate experiments.
 4. In **L. 10 · Robinson annulation**, step through the eight transfers
    and find where the second ring closes.
+5. In **CHMB41 → Ch. 7 · Dissolving-metal reduction**, alternate one-electron
+   reduction with proton transfer. Each Na supplies one solvated electron.
+   The three fishhooks in step 1 describe one reduction, including the
+   redistribution of a π pair. Compare the final E alkene with Lindlar reduction.
 
 ### Practice in the mechanism editor
 
 Open **Reactions → Mechanism editor**. Under **Practice**, choose **CHMB41**
 or **CHMB42**, then a chapter or lecture and a lesson. The first number
 in a lesson is the PDF page or range. Choose **Path** before drawing:
-switching paths or lessons clears your attempts. The eight lessons marked
+switching paths or lessons clears your attempts. The five lessons marked
 **view only** have illustrations in the course tabs but no automatic grading.
 
 For example, choose **CHMB42 → Lecture 11 → 68–69 · Side-chain radical
