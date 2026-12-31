@@ -200,10 +200,18 @@ def check(root):
                 expect(node).to_have_value("CCBr")
                 dropdown("Node").select_option(label="M2")
                 expect(node).to_have_value("CCCO")
-                def apply_example():
+                def apply_example(expected_edge=None):
                     click("Run example")
+                    # The preceding answer can still have an active Apply
+                    # button while the kernel computes the new scheme.
+                    if expected_edge:
+                        expect(page.locator('svg[aria-label="Solved scheme"]:visible [data-edge="3"] title')
+                               ).to_have_text(expected_edge, timeout=30000)
                     click("Apply scheme")
                     expect(page.locator('svg[aria-label="Solved scheme"]:visible')).to_have_count(0)
+                    if expected_edge:
+                        expect(page.locator('svg[aria-label="Reaction board"]:visible [data-edge="3"] title')
+                               ).to_have_text(expected_edge, timeout=30000)
 
                 dropdown("Example collection").select_option(label="CHMB41")
                 dropdown("Studio example").select_option(label="Ch 7 · Assemble Z-pent-2-ene")
@@ -228,7 +236,9 @@ def check(root):
                         expect(panel).to_have_js_property("complete", True)
                         assert panel.evaluate("img => img.naturalWidth > 0")
                 dropdown("Studio example").select_option(label="Advanced · E/Z fork")
-                apply_example()
+                expect(page.get_by_text("Use two portions of the same alkyne", exact=False).filter(
+                    visible=True).first).to_be_visible(timeout=15000)
+                apply_example("A4: dissolving metal reduction")
                 dropdown("Edit arrow").select_option(label="A4")
                 expect(page.get_by_role("combobox", name="Operation", exact=True)).to_have_value(
                     "dissolving metal reduction", timeout=15000)
