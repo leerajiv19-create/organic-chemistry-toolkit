@@ -70,7 +70,7 @@ def check(args):
         run("-c", "import organic_chemistry_toolkit as octk, sys; from pathlib import Path; "
             "assert Path(octk.__file__).is_relative_to(sys.prefix), octk.__file__; "
             f"assert octk.__version__ == {version!r}; print(octk.__version__, octk.__file__)")
-        run("-m", "pip", "install", "--quiet", "pytest")
+        run("-m", "pip", "install", "--quiet", "pytest>=8.2")
         run("-c", "from organic_chemistry_toolkit.chmc42 import course_checks; "
             "checks = course_checks(); assert checks.passed.all(), checks[~checks.passed]; "
             "print('CHMC42 checks:', len(checks))")
@@ -169,8 +169,11 @@ def check(args):
         if args.browser:
             tests.append("dashboard")
         verify_inputs()
-        run("-m", "pytest", "-q", "--tb=short", "--basetemp", home / "pytest",
-            *(ROOT / "tests" / f"test_{name}.py" for name in tests))
+        # Hundreds of absolute paths can exceed the Windows command-line limit.
+        selection = home / "installed-tests.txt"
+        paths = (ROOT / "tests" / f"test_{name}.py" for name in tests)
+        selection.write_text("".join(f"{path}\n" for path in paths), encoding="utf8")
+        run("-m", "pytest", "-q", "--tb=short", "--basetemp", home / "pytest", f"@{selection}")
         if args.browser:
             run("-m", "pip", "install", "--quiet", "jupyterlab>=4,<5", "playwright")
             # Playwright creates its own disposable browser profile. Keep the
